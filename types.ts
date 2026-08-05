@@ -582,3 +582,108 @@ export interface GridUpdateResponse {
 	/** Brief explanation of what changed */
 	reasoning?: string;
 }
+
+// ============================================================================
+// SISTEMA DE CENA — orçamento de interações, relógios e graus de resultado
+// ============================================================================
+//
+// Contrato congelado antes da paralelização. Existe para resolver dois defeitos
+// estruturais do motor anterior:
+//
+// 1. **Diálogo eterno.** Não havia contador de cena, condição de saída nem estado
+//    "cena encerrada". O prompt do GM instruía o NPC a sempre aguardar a resposta
+//    do jogador, sem nenhuma regra oposta. Uma conversa podia durar para sempre.
+// 2. **Resolução binária.** O sistema de destino proibia explicitamente redação de
+//    sucesso parcial e mandava falha catastrófica — eliminando o meio-termo, que é
+//    onde mora o RPG interessante.
+
+/** Por que uma cena terminou. Registrado para o GM não repetir a mesma saída. */
+export type SceneExitReason =
+	| 'objective_met'
+	| 'objective_failed'
+	| 'budget_exhausted'
+	| 'location_changed'
+	| 'player_disengaged'
+	| 'escalated';
+
+/** Ciclo de vida de uma cena. */
+export type SceneStatus = 'active' | 'closing' | 'closed';
+
+/** Natureza da cena — define quantas interações ela merece. */
+export type SceneKind = 'dialogue' | 'exploration' | 'combat' | 'downtime' | 'travel';
+
+/**
+ * Orçamento de interações de uma cena.
+ *
+ * `spent` é incrementado pelo motor a cada turno, NUNCA pelo modelo — o modelo
+ * relata intenção, o motor conta. Quando `spent >= softLimit` o GM recebe pressão
+ * para convergir; em `spent >= hardLimit` o motor força o encerramento,
+ * independentemente do que o modelo devolver.
+ */
+export interface SceneBudget {
+	/** Turnos já gastos nesta cena. */
+	spent: number;
+	/** A partir daqui o GM é instruído a convergir para uma saída. */
+	softLimit: number;
+	/** Teto absoluto: o motor encerra a cena, com ou sem cooperação do modelo. */
+	hardLimit: number;
+}
+
+/**
+ * Relógio de pressão (clock). Avança com o tempo ficcional ou com a falha do
+ * jogador, e dispara uma consequência ao encher. É o antídoto para a estagnação:
+ * enquanto o jogador conversa, algo se move contra ele.
+ */
+export interface StoryClock {
+	id: string;
+	/** O que acontece quando encher. Escrito para o jogador poder inferir. */
+	name: string;
+	filled: number;
+	segments: number;
+	/** Visível na UI, ou pressão silenciosa que o jogador só sente. */
+	hidden: boolean;
+	/** Turno em que foi criado. */
+	createdTurn: number;
+	/** Consequência aplicada ao encher. */
+	payoff: string;
+}
+
+/** Estado da cena corrente. Persistido junto com a história. */
+export interface SceneState {
+	id: string;
+	kind: SceneKind;
+	status: SceneStatus;
+	/** O que está em jogo aqui, em uma frase. Serve de critério de saída. */
+	objective: string;
+	/** IDs dos personagens no palco. */
+	participantIds: string[];
+	locationId: string;
+	budget: SceneBudget;
+	startedTurn: number;
+	exitReason?: SceneExitReason;
+	/** Relógios ativos nesta cena. */
+	clocks: StoryClock[];
+}
+
+/**
+ * Grau de resultado de uma ação. Substitui o par sucesso/falha absoluto.
+ *
+ * `success_at_cost` e `partial` são os graus mais frequentes por desenho: é neles
+ * que a ficção avança sem que o jogador ganhe de graça nem perca o turno à toa.
+ */
+export type OutcomeDegree =
+	| 'critical_success'
+	| 'success'
+	| 'success_at_cost'
+	| 'partial'
+	| 'failure_forward'
+	| 'critical_failure';
+
+/** Resultado resolvido de uma ação, produzido pelo motor antes de narrar. */
+export interface ActionOutcome {
+	degree: OutcomeDegree;
+	/** Custo/complicação aplicado — vazio só em sucesso limpo. */
+	cost?: string;
+	/** Relógios que avançaram por causa deste resultado. */
+	advancedClockIds?: string[];
+}
