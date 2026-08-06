@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { FateToast } from '../../components/FateToast/FateToast';
-import { FateEventType, DEFAULT_THEME_COLORS } from '../../types';
+import { OutcomeDegree, DEFAULT_THEME_COLORS } from '../../types';
+import { Z_INDEX_CLASS } from '../../constants/tokens';
 
 // Mock lucide-react icons
 jest.mock('lucide-react', () => ({
@@ -27,10 +28,10 @@ describe('FateToast', () => {
   });
 
   describe('rendering', () => {
-    it('should render good toast with sparkles icon', () => {
+    it('should render a critical success with the sparkles icon', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -40,10 +41,10 @@ describe('FateToast', () => {
       expect(screen.getByText('GOOD FORTUNE')).toBeInTheDocument();
     });
 
-    it('should render bad toast with alert icon', () => {
+    it('should render a critical failure with the alert icon', () => {
       render(
         <FateToast
-          type="bad"
+          degree="critical_failure"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -53,22 +54,32 @@ describe('FateToast', () => {
       expect(screen.getByText('MISFORTUNE')).toBeInTheDocument();
     });
 
-    it('should not render neutral toast', () => {
-      const { container } = render(
-        <FateToast
-          type="neutral"
-          onClose={mockOnClose}
-          labels={defaultLabels}
-        />
-      );
+    /**
+     * Os outros quatro graus sao o andamento normal da cena e nao param a tela.
+     * O tipo da prop ja os proibe; a guarda de runtime existe porque o grau
+     * chega de `resolveAction`, que devolve os seis.
+     */
+    it('should not render the four non-critical degrees', () => {
+      const nonCritical: OutcomeDegree[] = ['success', 'success_at_cost', 'partial', 'failure_forward'];
 
-      expect(container.firstChild).toBeNull();
+      for (const degree of nonCritical) {
+        const { container } = render(
+          <FateToast
+            degree={degree as any}
+            onClose={mockOnClose}
+            labels={defaultLabels}
+          />
+        );
+
+        expect(container.firstChild).toBeNull();
+      }
     });
 
-    it('should display hint when provided', () => {
+    /** No sucesso critico a dica e o `goodHint` da opcao; no fracasso, o `badHint`. */
+    it('should display the good hint on a critical success', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           hint="You found a treasure!"
           onClose={mockOnClose}
           labels={defaultLabels}
@@ -78,10 +89,23 @@ describe('FateToast', () => {
       expect(screen.getByText('You found a treasure!')).toBeInTheDocument();
     });
 
+    it('should display the bad hint on a critical failure', () => {
+      render(
+        <FateToast
+          degree="critical_failure"
+          hint="The trap springs shut"
+          onClose={mockOnClose}
+          labels={defaultLabels}
+        />
+      );
+
+      expect(screen.getByText('The trap springs shut')).toBeInTheDocument();
+    });
+
     it('should not display hint section when not provided', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -95,10 +119,10 @@ describe('FateToast', () => {
   });
 
   describe('styling', () => {
-    it('should have green/emerald styling for good toast', () => {
+    it('should have the theme success colour on a critical success', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -110,10 +134,10 @@ describe('FateToast', () => {
       expect(panel).toHaveStyle({ borderColor: DEFAULT_THEME_COLORS.success });
     });
 
-    it('should have red styling for bad toast', () => {
+    it('should have the theme danger colour on a critical failure', () => {
       render(
         <FateToast
-          type="bad"
+          degree="critical_failure"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -122,13 +146,31 @@ describe('FateToast', () => {
       const panel = screen.getByTestId('alert-icon').parentElement;
       expect(panel).toHaveStyle({ borderColor: DEFAULT_THEME_COLORS.danger });
     });
+
+    /**
+     * O toast ficava em `z-50`, a mesma camada dos dialogos — um critico levantado
+     * com um modal aberto renderizava por baixo dele. Agora vem do token.
+     */
+    it('should sit on the toast stacking layer, not the modal one', () => {
+      const { container } = render(
+        <FateToast
+          degree="critical_success"
+          onClose={mockOnClose}
+          labels={defaultLabels}
+        />
+      );
+
+      const wrapper = container.firstChild as HTMLElement;
+      expect(wrapper.className).toContain(Z_INDEX_CLASS.toast);
+      expect(wrapper.className).not.toContain('z-50');
+    });
   });
 
   describe('auto-close behavior', () => {
     it('should auto-close after 4 seconds', async () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -150,7 +192,7 @@ describe('FateToast', () => {
     it('should not call onClose before 4 seconds', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -169,7 +211,7 @@ describe('FateToast', () => {
     it('should close when close button is clicked', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -189,7 +231,7 @@ describe('FateToast', () => {
     it('should trigger exit animation before calling onClose', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -210,23 +252,31 @@ describe('FateToast', () => {
     });
   });
 
-  describe('different types', () => {
-    const types: FateEventType[] = ['good', 'bad', 'neutral'];
+  describe('different degrees', () => {
+    const degrees: OutcomeDegree[] = [
+      'critical_success',
+      'critical_failure',
+      'success',
+      'success_at_cost',
+      'partial',
+      'failure_forward',
+    ];
+    const CRITICAL = ['critical_success', 'critical_failure'];
 
-    types.forEach(type => {
-      it(`should handle type "${type}" correctly`, () => {
+    degrees.forEach(degree => {
+      it(`should handle degree "${degree}" correctly`, () => {
         const { container } = render(
           <FateToast
-            type={type}
+            degree={degree as any}
             onClose={mockOnClose}
             labels={defaultLabels}
           />
         );
 
-        if (type === 'neutral') {
-          expect(container.firstChild).toBeNull();
-        } else {
+        if (CRITICAL.includes(degree)) {
           expect(container.firstChild).not.toBeNull();
+        } else {
+          expect(container.firstChild).toBeNull();
         }
       });
     });
@@ -236,7 +286,7 @@ describe('FateToast', () => {
     it('should have a clickable close button', () => {
       render(
         <FateToast
-          type="good"
+          degree="critical_success"
           onClose={mockOnClose}
           labels={defaultLabels}
         />
@@ -244,6 +294,31 @@ describe('FateToast', () => {
 
       const button = screen.getByRole('button');
       expect(button).toBeInTheDocument();
+    });
+
+    /** O `<button>` cru virou o atomo `CloseButton`, que sempre nomeia a si mesmo. */
+    it('should name the close button, which comes from the CloseButton atom', () => {
+      render(
+        <FateToast
+          degree="critical_failure"
+          onClose={mockOnClose}
+          labels={defaultLabels}
+        />
+      );
+
+      expect(screen.getByRole('button', { name: 'MISFORTUNE' })).toBeInTheDocument();
+    });
+
+    it('should announce itself as a polite live region', () => {
+      render(
+        <FateToast
+          degree="critical_success"
+          onClose={mockOnClose}
+          labels={defaultLabels}
+        />
+      );
+
+      expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     });
   });
 });

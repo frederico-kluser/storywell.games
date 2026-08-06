@@ -1,5 +1,5 @@
 /**
- * @fileoverview FateToast organism — the fate-roll notification.
+ * @fileoverview FateToast organism — the critical-outcome notification.
  *
  * Migrated to the design system: the emerald/red Tailwind literals now come from
  * the runtime theme (`success` / `danger`), the close button is
@@ -12,18 +12,34 @@
  * delay before `onClose`), and `Toast` has no exit animation — swapping it in
  * would have made the toast disappear instantly.
  *
+ * The data contract is the resolution one: since B1 (`rollFate` → `resolveAction`)
+ * the toast is driven by an `OutcomeDegree`, not by the old ternary
+ * `FateEventType`. See {@link FateToastDegree}.
+ *
  * @module components/FateToast
  */
 
 import React, { useEffect, useState } from 'react';
 import { Sparkles, AlertTriangle } from 'lucide-react';
-import { FateEventType } from '../../types';
+import { OutcomeDegree } from '../../types';
 import { useColorsSafe } from '../../hooks/useThemeColors';
 import { DURATION_MS, ICON_SIZE_CLASS, Z_INDEX_CLASS } from '../../constants/tokens';
 import { CloseButton, Text } from '../atoms';
 
+/**
+ * Os únicos dois graus que abrem toast.
+ *
+ * Dos seis graus de `OutcomeDegree`, quatro — `success`, `success_at_cost`,
+ * `partial` e `failure_forward` — são o andamento normal da cena: o jogador lê
+ * o que aconteceu na narração, e parar a tela para anunciar "sucesso parcial" é
+ * ruído. O toast fica reservado ao que sai da curva.
+ */
+export type FateToastDegree = Extract<OutcomeDegree, 'critical_success' | 'critical_failure'>;
+
 interface FateToastProps {
-	type: FateEventType;
+	/** O grau crítico que abriu o toast. */
+	degree: FateToastDegree;
+	/** `goodHint` no sucesso crítico, `badHint` no fracasso crítico. */
 	hint?: string;
 	onClose: () => void;
 	labels: {
@@ -35,7 +51,9 @@ interface FateToastProps {
 /** Alpha suffix that turns a theme colour into the pale panel background. */
 const PANEL_ALPHA = '1f';
 
-export const FateToast: React.FC<FateToastProps> = ({ type, hint, onClose, labels }) => {
+const CRITICAL_DEGREES: readonly OutcomeDegree[] = ['critical_success', 'critical_failure'];
+
+export const FateToast: React.FC<FateToastProps> = ({ degree, hint, onClose, labels }) => {
 	const colors = useColorsSafe();
 	const [isVisible, setIsVisible] = useState(false);
 	const [isExiting, setIsExiting] = useState(false);
@@ -59,10 +77,11 @@ export const FateToast: React.FC<FateToastProps> = ({ type, hint, onClose, label
 		}, DURATION_MS.normal);
 	};
 
-	// Don't render neutral toasts
-	if (type === 'neutral') return null;
+	// Os outros quatro graus não abrem toast. O tipo já proíbe; esta guarda cobre
+	// o chamador sem tipo, já que `resolveAction` devolve os seis.
+	if (!CRITICAL_DEGREES.includes(degree)) return null;
 
-	const isGood = type === 'good';
+	const isGood = degree === 'critical_success';
 	const toneColor = isGood ? colors.success : colors.danger;
 	const Icon = isGood ? Sparkles : AlertTriangle;
 

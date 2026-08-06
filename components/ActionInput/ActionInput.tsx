@@ -1,16 +1,38 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, MoreHorizontal, Sparkles, AlertTriangle, X, Check } from 'lucide-react';
 import { VoiceInput } from '../VoiceInput';
-import { FateToast } from '../FateToast';
-import { GameState, Language, ActionOption, FateResult } from '../../types';
+import { FateToast, FateToastDegree } from '../FateToast';
+import { ActionOutcome, GameState, Language, ActionOption, FateResult } from '../../types';
 import {
 	generateActionOptions,
-	rollFate,
+	resolveAction,
+	toFateResult,
 	analyzeCustomAction,
 	CustomActionAnalysisResult,
 } from '../../services/ai/openaiClient';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { Spinner } from '../atoms';
+
+/** O que o toast precisa saber, ou `null` quando o desfecho não abre toast. */
+interface FateToastState {
+	degree: FateToastDegree;
+	hint?: string;
+}
+
+/**
+ * Dos seis graus, só os dois críticos param a tela — e a dica que aparece é a
+ * que o modelo escreveu para aquele lado: `goodHint` no sucesso crítico,
+ * `badHint` no fracasso crítico.
+ */
+const toastFor = (option: ActionOption, outcome: ActionOutcome): FateToastState | null => {
+	if (outcome.degree === 'critical_success') {
+		return { degree: 'critical_success', hint: option.goodHint };
+	}
+	if (outcome.degree === 'critical_failure') {
+		return { degree: 'critical_failure', hint: option.badHint };
+	}
+	return null;
+};
 
 interface ActionInputProps {
 	apiKey: string;
@@ -50,8 +72,7 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 	const [isLoadingOptions, setIsLoadingOptions] = useState(false);
 	const [showCustomInput, setShowCustomInput] = useState(false);
 	const [lastMessageCount, setLastMessageCount] = useState(0);
-	const [lastFateResult, setLastFateResult] = useState<FateResult | null>(null);
-	const [showFateToast, setShowFateToast] = useState<FateResult | null>(null);
+	const [showFateToast, setShowFateToast] = useState<FateToastState | null>(null);
 
 	// Custom action confirmation states
 	const [isAnalyzingAction, setIsAnalyzingAction] = useState(false);
@@ -65,7 +86,6 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		// Only regenerate if we have messages and the count changed (new turn happened)
 		if (currentMessageCount > 0 && currentMessageCount !== lastMessageCount && !isProcessing) {
 			setLastMessageCount(currentMessageCount);
-			setLastFateResult(null); // Clear fate result when new options load
 			loadOptions();
 		}
 	}, [activeStory.messages.length, isProcessing, activeStory.id, activeStory.turnCount]);
@@ -105,17 +125,14 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		setInputValue(option.text);
 		setIsCollapsed(true); // Auto-collapse menu on mobile after selection
 
-		// Roll the fate dice!
-		const fateResult = rollFate(option);
-		setLastFateResult(fateResult);
+		// O motor resolve a ação: seis graus, mais posição e efeito.
+		const outcome = resolveAction(option);
 
-		// Show toast for non-neutral results
-		if (fateResult.type !== 'neutral') {
-			setShowFateToast(fateResult);
-		}
+		// Só os dois graus críticos param a tela.
+		setShowFateToast(toastFor(option, outcome));
 
-		// Send immediately when clicking an option - pass both message and fate result
-		await onSendMessage(option.text, fateResult);
+		// Send immediately when clicking an option - pass both message and outcome
+		await onSendMessage(option.text, toFateResult(option, outcome));
 		setShowCustomInput(false);
 	};
 
@@ -170,14 +187,11 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 			badHint: customActionAnalysis.badHint,
 		};
 
-		// Roll the fate dice!
-		const fateResult = rollFate(customOption);
-		setLastFateResult(fateResult);
+		// O motor resolve a ação: seis graus, mais posição e efeito.
+		const outcome = resolveAction(customOption);
 
-		// Show toast for non-neutral results
-		if (fateResult.type !== 'neutral') {
-			setShowFateToast(fateResult);
-		}
+		// Só os dois graus críticos param a tela.
+		setShowFateToast(toastFor(customOption, outcome));
 
 		// Save action before clearing state
 		const actionToSend = pendingCustomAction;
@@ -188,8 +202,8 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		setPendingCustomAction('');
 		setInputValue('');
 
-		// Send the action with fate result
-		await onSendMessage(actionToSend, fateResult);
+		// Send the action with the resolved outcome
+		await onSendMessage(actionToSend, toFateResult(customOption, outcome));
 	};
 
 	// Cancel confirmation and allow retry
@@ -563,7 +577,7 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		<>
 			{showFateToast && (
 				<FateToast
-					type={showFateToast.type}
+					degree={showFateToast.degree}
 					hint={showFateToast.hint}
 					onClose={() => setShowFateToast(null)}
 					labels={{

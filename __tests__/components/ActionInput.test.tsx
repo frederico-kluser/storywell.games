@@ -26,7 +26,9 @@ jest.mock('../../services/ai/openaiClient', () => ({
     { text: 'Check inventory', goodChance: 5, badChance: 0, goodHint: 'Find item', badHint: '' },
     { text: 'Rest', goodChance: 0, badChance: 0, goodHint: '', badHint: '' }
   ]),
-  rollFate: jest.fn().mockReturnValue({ type: 'neutral' }),
+  // O meio-termo: nao abre toast, e traduz para 'neutral' na ponte do prompt.
+  resolveAction: jest.fn().mockReturnValue({ degree: 'success_at_cost', position: 'risky', effect: 'standard' }),
+  toFateResult: jest.fn().mockReturnValue({ type: 'neutral' }),
   analyzeCustomAction: jest.fn().mockResolvedValue({
     goodChance: 15,
     badChance: 15,

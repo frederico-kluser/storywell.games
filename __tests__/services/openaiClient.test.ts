@@ -1,5 +1,5 @@
-import { rollFate } from '../../services/ai/openaiClient';
-import { ActionOption, FateResult, GameState } from '../../types';
+import { resolveAction, toFateResult } from '../../services/ai/openaiClient';
+import { ActionOption, GameState, OutcomeDegree } from '../../types';
 
 // Mock OpenAI module
 jest.mock('openai', () => {
@@ -99,7 +99,17 @@ const createMockGameState = (): GameState => ({
 });
 
 describe('openaiClient', () => {
-	describe('rollFate', () => {
+	/**
+	 * `rollFate` devolvia bom/ruim/neutro; `resolveAction` devolve os seis graus
+	 * de `OutcomeDegree` mais `position` e `effect`, que são OBRIGATÓRIOS.
+	 *
+	 * A ordem das faixas mudou de ruim → bom → resto para **ruim → meio → bom**.
+	 * A distribuição marginal é a MESMA (`badChance`% de fracasso crítico,
+	 * `goodChance`% de sucesso crítico — há um teste abaixo que mede isso), mas o
+	 * grau que um sorteio específico produz é outro. Três testes morreram por
+	 * causa disso e estão marcados um a um com o que afirmavam antes.
+	 */
+	describe('resolveAction', () => {
 		// Use fixed seed for deterministic tests
 		let mockRandom: jest.SpyInstance;
 
@@ -111,8 +121,45 @@ describe('openaiClient', () => {
 			mockRandom.mockRestore();
 		});
 
-		it('should return bad fate when roll is within bad chance', () => {
-			mockRandom.mockReturnValue(0.05); // 5% roll
+		/**
+		 * A tabela de calibração de [GUIDELINES §3.2], copiada do documento com as
+		 * faixas que ele publica. Se alguma conta mudar, é aqui que se vê primeiro,
+		 * com o número do documento do lado.
+		 *
+		 * b = 15, g = 25, n = 60:
+		 *   critical_failure  0-3    4%
+		 *   failure_forward   4-14  11%
+		 *   partial          15-41  27%
+		 *   success_at_cost  42-74  33%
+		 *   success          75-93  19%
+		 *   critical_success 94-99   6%
+		 */
+		it('reproduces the calibration table published in the guidelines', () => {
+			const option: ActionOption = { text: 'Calibration', goodChance: 25, badChance: 15 };
+
+			const table: Array<[number, OutcomeDegree]> = [
+				[0, 'critical_failure'],
+				[3, 'critical_failure'],
+				[4, 'failure_forward'],
+				[14, 'failure_forward'],
+				[15, 'partial'],
+				[41, 'partial'],
+				[42, 'success_at_cost'],
+				[74, 'success_at_cost'],
+				[75, 'success'],
+				[93, 'success'],
+				[94, 'critical_success'],
+				[99, 'critical_success'],
+			];
+
+			for (const [roll, degree] of table) {
+				mockRandom.mockReturnValue(roll / 100);
+				expect({ roll, degree: resolveAction(option).degree }).toEqual({ roll, degree });
+			}
+		});
+
+		it('should return critical_failure at the very bottom of the bad band', () => {
+			mockRandom.mockReturnValue(0.01); // 1% — dentro de [0, 3)
 
 			const option: ActionOption = {
 				text: 'Open the chest',
@@ -122,14 +169,42 @@ describe('openaiClient', () => {
 				badHint: 'Trigger trap',
 			};
 
-			const result = rollFate(option);
+			const result = resolveAction(option);
 
-			expect(result.type).toBe('bad');
-			expect(result.hint).toBe('Trigger trap');
+			expect(result.degree).toBe('critical_failure');
+			expect(result.cost).toBe('Trigger trap');
 		});
 
-		it('should return good fate when roll is within good chance range', () => {
-			mockRandom.mockReturnValue(0.15); // 15% roll (after 10% bad range)
+		/**
+		 * O resto da banda ruim — três quartos dela — é `failure_forward`: falha,
+		 * mas a ficção anda. Antes isso era o mesmo `'bad'` do crítico.
+		 */
+		it('should return failure_forward on the rest of the bad band', () => {
+			mockRandom.mockReturnValue(0.05); // 5% — dentro de [3, 10)
+
+			const option: ActionOption = {
+				text: 'Open the chest',
+				goodChance: 20,
+				badChance: 10,
+				goodHint: 'Find gold',
+				badHint: 'Trigger trap',
+			};
+
+			const result = resolveAction(option);
+
+			expect(result.degree).toBe('failure_forward');
+			expect(result.cost).toBe('Trigger trap');
+		});
+
+		/**
+		 * REESCRITO 1/3 — era `should return good fate when roll is within good
+		 * chance range`, que afirmava `type === 'good'` para o mesmo sorteio de 15%.
+		 * Com bad 10 / good 20, a banda boa deixou de ser [10, 30) e passou a ser
+		 * o topo: 15% agora é miolo, não sucesso crítico. O documento prevê
+		 * exatamente esta quebra ([GUIDELINES §3.2], nota de migração).
+		 */
+		it('should return the middle band just above the bad band (was: good)', () => {
+			mockRandom.mockReturnValue(0.15); // 15% roll
 
 			const option: ActionOption = {
 				text: 'Search the room',
@@ -139,13 +214,30 @@ describe('openaiClient', () => {
 				badHint: 'Alert guards',
 			};
 
-			const result = rollFate(option);
+			const result = resolveAction(option);
 
-			expect(result.type).toBe('good');
-			expect(result.hint).toBe('Find treasure');
+			expect(result.degree).toBe('partial');
+			expect(result.cost).toBe('Alert guards');
 		});
 
-		it('should return neutral fate when roll is beyond both ranges', () => {
+		it('should return critical_success only at the very top of the range', () => {
+			mockRandom.mockReturnValue(0.97); // 97% roll, dentro de [95, 100)
+
+			const option: ActionOption = {
+				text: 'Search the room',
+				goodChance: 20,
+				badChance: 10,
+				goodHint: 'Find treasure',
+				badHint: 'Alert guards',
+			};
+
+			const result = resolveAction(option);
+
+			expect(result.degree).toBe('critical_success');
+			expect(result.cost).toBeUndefined();
+		});
+
+		it('should return a middle degree when roll is beyond both critical ranges', () => {
 			mockRandom.mockReturnValue(0.5); // 50% roll
 
 			const option: ActionOption = {
@@ -156,10 +248,9 @@ describe('openaiClient', () => {
 				badHint: 'Get lost',
 			};
 
-			const result = rollFate(option);
+			const result = resolveAction(option);
 
-			expect(result.type).toBe('neutral');
-			expect(result.hint).toBeUndefined();
+			expect(result.degree).toBe('success_at_cost');
 		});
 
 		it('should handle zero chance options', () => {
@@ -173,9 +264,11 @@ describe('openaiClient', () => {
 				badHint: '',
 			};
 
-			const result = rollFate(option);
+			const result = resolveAction(option);
 
-			expect(result.type).toBe('neutral');
+			// Sem banda ruim nem boa, o turno inteiro é miolo.
+			expect(result.degree).toBe('partial');
+			expect(result.cost).toBeUndefined();
 		});
 
 		it('should handle maximum chances', () => {
@@ -189,15 +282,20 @@ describe('openaiClient', () => {
 				badHint: 'Big penalty',
 			};
 
-			const result = rollFate(option);
+			const result = resolveAction(option);
 
-			// With 55% roll: roll (55) >= badChance (50), so not bad
-			// roll (55) < badChance + goodChance (100), so it's good
-			expect(result.type).toBe('good');
+			// Com 100% distribuídos não sobra miolo: [0,50) é ruim, [50,100) é bom.
+			// 55% cai no lado bom, como caía antes — agora com o grau nomeado.
+			expect(result.degree).toBe('success');
 		});
 
-		it('should correctly calculate boundary between bad and good', () => {
-			// Exactly at the boundary
+		/**
+		 * REESCRITO 2/3 — era `should correctly calculate boundary between bad and
+		 * good`. Afirmava, com good 30 / bad 20: 19.9% ruim, 20% BOM, 49.9% BOM,
+		 * 50% NEUTRO. A banda boa saiu de [20, 50) para o topo, e tudo entre 20 e
+		 * 70 virou miolo — as três fronteiras de cima mudaram de resposta.
+		 */
+		it('should correctly calculate the six band boundaries (was: bad/good only)', () => {
 			const option: ActionOption = {
 				text: 'Boundary test',
 				goodChance: 30,
@@ -206,21 +304,29 @@ describe('openaiClient', () => {
 				badHint: 'Bad',
 			};
 
-			// Test at 19.9% (bad)
+			// 19.9% — última fração da banda ruim (era 'bad', segue no lado ruim)
 			mockRandom.mockReturnValue(0.199);
-			expect(rollFate(option).type).toBe('bad');
+			expect(resolveAction(option).degree).toBe('failure_forward');
 
-			// Test at 20% (good starts)
+			// 20% — antes era onde o BOM começava; agora começa o miolo
 			mockRandom.mockReturnValue(0.2);
-			expect(rollFate(option).type).toBe('good');
+			expect(resolveAction(option).degree).toBe('partial');
 
-			// Test at 49.9% (still good)
+			// 49.9% — antes ainda era BOM; agora é a metade cara do miolo
 			mockRandom.mockReturnValue(0.499);
-			expect(rollFate(option).type).toBe('good');
+			expect(resolveAction(option).degree).toBe('success_at_cost');
 
-			// Test at 50% (neutral starts)
+			// 50% — antes era onde o NEUTRO começava; agora ainda é miolo
 			mockRandom.mockReturnValue(0.5);
-			expect(rollFate(option).type).toBe('neutral');
+			expect(resolveAction(option).degree).toBe('success_at_cost');
+
+			// 70% — a banda boa começa aqui, colada no teto
+			mockRandom.mockReturnValue(0.7);
+			expect(resolveAction(option).degree).toBe('success');
+
+			// 92% — o último quarto da banda boa é o crítico
+			mockRandom.mockReturnValue(0.92);
+			expect(resolveAction(option).degree).toBe('critical_success');
 		});
 
 		it('should handle edge case with very low roll', () => {
@@ -234,11 +340,16 @@ describe('openaiClient', () => {
 				badHint: 'b',
 			};
 
-			const result = rollFate(option);
-			expect(result.type).toBe('bad');
+			const result = resolveAction(option);
+			expect(result.degree).toBe('critical_failure');
 		});
 
-		it('should handle edge case with very high roll', () => {
+		/**
+		 * REESCRITO 3/3 — era `should handle edge case with very high roll`, que
+		 * afirmava `neutral` para 99.9%. O topo do intervalo passou a ser onde mora
+		 * a banda boa: com good 10, o crítico é [97, 100).
+		 */
+		it('should handle edge case with very high roll (was: neutral)', () => {
 			mockRandom.mockReturnValue(0.999);
 
 			const option: ActionOption = {
@@ -249,8 +360,192 @@ describe('openaiClient', () => {
 				badHint: 'b',
 			};
 
-			const result = rollFate(option);
-			expect(result.type).toBe('neutral');
+			const result = resolveAction(option);
+			expect(result.degree).toBe('critical_success');
+		});
+
+		/**
+		 * A reordenação não pode ter mexido em QUANTO cada família sai — só em qual
+		 * sorteio produz qual grau. `b`, `g` e `n` continuam valendo o mesmo, e por
+		 * isso nenhuma calibração precisou ser refeita. Varredura de 0.1%.
+		 */
+		it('keeps b, g and n exactly as they were before the reordering', () => {
+			const option: ActionOption = {
+				text: 'Distribution',
+				goodChance: 30,
+				badChance: 20,
+				goodHint: 'g',
+				badHint: 'b',
+			};
+
+			const STEPS = 1000;
+			const count: Record<string, number> = {};
+
+			for (let i = 0; i < STEPS; i++) {
+				mockRandom.mockReturnValue(i / STEPS);
+				const degree = resolveAction(option).degree;
+				count[degree] = (count[degree] ?? 0) + 1;
+			}
+
+			const bad = (count.critical_failure ?? 0) + (count.failure_forward ?? 0);
+			const middle = (count.partial ?? 0) + (count.success_at_cost ?? 0);
+			const good = (count.success ?? 0) + (count.critical_success ?? 0);
+
+			expect({ bad: bad / STEPS, middle: middle / STEPS, good: good / STEPS }).toEqual({
+				bad: 0.2,
+				middle: 0.5,
+				good: 0.3,
+			});
+		});
+
+		/** O miolo é o jogo: com a calibração típica ele é mais da metade do turno. */
+		it('makes partial and success_at_cost the most frequent degrees, by design', () => {
+			const option: ActionOption = { text: 'Typical', goodChance: 25, badChance: 15 };
+
+			const STEPS = 1000;
+			const count: Record<string, number> = {};
+			for (let i = 0; i < STEPS; i++) {
+				mockRandom.mockReturnValue(i / STEPS);
+				const degree = resolveAction(option).degree;
+				count[degree] = (count[degree] ?? 0) + 1;
+			}
+
+			const middle = (count.partial ?? 0) + (count.success_at_cost ?? 0);
+			expect(middle / STEPS).toBeCloseTo(0.6, 5);
+			expect(count.success_at_cost).toBeGreaterThan(count.critical_success ?? 0);
+			expect(count.partial).toBeGreaterThan(count.critical_failure ?? 0);
+		});
+
+		/**
+		 * `position` e `effect` são OBRIGATÓRIOS em `ActionOutcome` — não são
+		 * opcionais no tipo, e não podem faltar em nenhum caminho de retorno.
+		 */
+		it('always fills position and effect, on every degree', () => {
+			const option: ActionOption = {
+				text: 'Any',
+				goodChance: 30,
+				badChance: 20,
+				goodHint: 'g',
+				badHint: 'b',
+			};
+
+			for (const roll of [0.0, 0.1, 0.199, 0.2, 0.5, 0.699, 0.7, 0.99]) {
+				mockRandom.mockReturnValue(roll);
+				const outcome = resolveAction(option);
+				expect(outcome.position).toBe('risky');
+				expect(outcome.effect).toBe('standard');
+			}
+		});
+
+		it('derives effect from position, one to one', () => {
+			mockRandom.mockReturnValue(0.5);
+			const option: ActionOption = { text: 'Any', goodChance: 20, badChance: 20, goodHint: 'g', badHint: 'b' };
+
+			expect(resolveAction(option, { position: 'controlled' }).effect).toBe('limited');
+			expect(resolveAction(option, { position: 'risky' }).effect).toBe('standard');
+			expect(resolveAction(option, { position: 'desperate' }).effect).toBe('great');
+		});
+
+		/** A posição não muda o GRAU — muda o preço. O grau sai só do sorteio. */
+		it('does not let position change the degree', () => {
+			mockRandom.mockReturnValue(0.5);
+			const option: ActionOption = { text: 'Any', goodChance: 20, badChance: 20, goodHint: 'g', badHint: 'b' };
+
+			const degrees = (['controlled', 'risky', 'desperate'] as const).map(
+				(position) => resolveAction(option, { position }).degree
+			);
+
+			expect(new Set(degrees).size).toBe(1);
+		});
+
+		/**
+		 * Degrau 0 é Rotineiro — `types.ts` diz, com todas as letras, "SEM sorteio,
+		 * resultado 'success'". Se `Math.random` for chamado, a regra sumiu.
+		 */
+		it('does not roll at all on rung 0 (routine)', () => {
+			const option: ActionOption = { text: 'Open an unlocked door', goodChance: 20, badChance: 20, badHint: 'b' };
+
+			const outcome = resolveAction(option, { finalRung: 0 });
+
+			expect(outcome.degree).toBe('success');
+			expect(outcome.cost).toBeUndefined();
+			expect(mockRandom).not.toHaveBeenCalled();
+		});
+
+		it('reads finalRung from the option when the caller did not pass one', () => {
+			const option: ActionOption = {
+				text: 'Routine',
+				goodChance: 20,
+				badChance: 20,
+				difficulty: {
+					rung: 0,
+					finalRung: 0,
+					reason: 'porta destrancada',
+					modifiers: [],
+					goodChance: 20,
+					badChance: 20,
+				},
+			};
+
+			expect(resolveAction(option).degree).toBe('success');
+			expect(mockRandom).not.toHaveBeenCalled();
+		});
+
+		it('prefers the declared cost over the risk hint', () => {
+			mockRandom.mockReturnValue(0.5);
+			const option: ActionOption = {
+				text: 'Bribe the guard',
+				goodChance: 20,
+				badChance: 20,
+				badHint: 'the guard remembers your face',
+				costs: '20 moedas',
+			};
+
+			expect(resolveAction(option).cost).toBe('20 moedas');
+		});
+
+		it('rolls exactly once per resolution', () => {
+			mockRandom.mockReturnValue(0.5);
+			const option: ActionOption = { text: 'Any', goodChance: 20, badChance: 20, goodHint: 'g', badHint: 'b' };
+
+			resolveAction(option);
+
+			expect(mockRandom).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	/**
+	 * A ponte com o prompt do Mestre, que ainda fala `FateResult` e não pode ser
+	 * tocado nesta onda. A tradução tem de ser exata: `gameMaster.prompt.ts` lê
+	 * `'good'` como CRITICAL SUCCESS e `'bad'` como CRITICAL FAILURE.
+	 */
+	describe('toFateResult', () => {
+		const option: ActionOption = {
+			text: 'Any',
+			goodChance: 20,
+			badChance: 20,
+			goodHint: 'a porta cede',
+			badHint: 'a tranca range alto',
+		};
+
+		it('maps critical_success to a good fate carrying the good hint', () => {
+			const fate = toFateResult(option, { degree: 'critical_success', position: 'risky', effect: 'standard' });
+
+			expect(fate).toEqual({ type: 'good', hint: 'a porta cede' });
+		});
+
+		it('maps critical_failure to a bad fate carrying the bad hint', () => {
+			const fate = toFateResult(option, { degree: 'critical_failure', position: 'risky', effect: 'standard' });
+
+			expect(fate).toEqual({ type: 'bad', hint: 'a tranca range alto' });
+		});
+
+		it('maps the other four degrees to neutral, with no hint', () => {
+			const middle: OutcomeDegree[] = ['success', 'success_at_cost', 'partial', 'failure_forward'];
+
+			for (const degree of middle) {
+				expect(toFateResult(option, { degree, position: 'risky', effect: 'standard' })).toEqual({ type: 'neutral' });
+			}
 		});
 	});
 
