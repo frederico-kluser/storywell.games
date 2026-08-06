@@ -3,33 +3,46 @@
 exports[`CharacterZoomModal rendering should match snapshot when open 1`] = `
 <div>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
     style="background-color: rgba(28, 25, 23, 0.6);"
   >
     <div
-      class="relative max-w-lg w-full animate-fade-in"
-      style="background-color: rgb(245, 245, 244); border: 2px solid #1c1917; box-shadow: 12px 12px 0px #1c1917;"
+      aria-labelledby="character-zoom-title-_r_3_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl md:max-w-lg"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 flex items-center justify-between"
-        style="background-color: rgb(255, 255, 255); border-bottom: 2px solid #d6d3d1;"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-lg font-black uppercase tracking-wide truncate"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="character-zoom-title-_r_3_"
           style="color: rgb(28, 25, 23);"
         >
           Gandalf the Grey
         </h2>
-        <button
-          class="p-1 transition-colors hover:opacity-70"
-          style="color: rgb(28, 25, 23);"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(28, 25, 23);"
+            title="Close"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
         class="p-4"
@@ -54,33 +67,46 @@ exports[`CharacterZoomModal rendering should match snapshot when open 1`] = `
 exports[`CharacterZoomModal rendering should match snapshot with URL image 1`] = `
 <div>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
     style="background-color: rgba(28, 25, 23, 0.6);"
   >
     <div
-      class="relative max-w-lg w-full animate-fade-in"
-      style="background-color: rgb(245, 245, 244); border: 2px solid #1c1917; box-shadow: 12px 12px 0px #1c1917;"
+      aria-labelledby="character-zoom-title-_r_5_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl md:max-w-lg"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 flex items-center justify-between"
-        style="background-color: rgb(255, 255, 255); border-bottom: 2px solid #d6d3d1;"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-lg font-black uppercase tracking-wide truncate"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="character-zoom-title-_r_5_"
           style="color: rgb(28, 25, 23);"
         >
           Gandalf the Grey
         </h2>
-        <button
-          class="p-1 transition-colors hover:opacity-70"
-          style="color: rgb(28, 25, 23);"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(28, 25, 23);"
+            title="Close"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
         class="p-4"
@@ -105,33 +131,46 @@ exports[`CharacterZoomModal rendering should match snapshot with URL image 1`] =
 exports[`CharacterZoomModal rendering should match snapshot with different character name 1`] = `
 <div>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
     style="background-color: rgba(28, 25, 23, 0.6);"
   >
     <div
-      class="relative max-w-lg w-full animate-fade-in"
-      style="background-color: rgb(245, 245, 244); border: 2px solid #1c1917; box-shadow: 12px 12px 0px #1c1917;"
+      aria-labelledby="character-zoom-title-_r_4_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl md:max-w-lg"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 flex items-center justify-between"
-        style="background-color: rgb(255, 255, 255); border-bottom: 2px solid #d6d3d1;"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-lg font-black uppercase tracking-wide truncate"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="character-zoom-title-_r_4_"
           style="color: rgb(28, 25, 23);"
         >
           Aragorn
         </h2>
-        <button
-          class="p-1 transition-colors hover:opacity-70"
-          style="color: rgb(28, 25, 23);"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(28, 25, 23);"
+            title="Close"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
         class="p-4"

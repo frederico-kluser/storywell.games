@@ -28,14 +28,18 @@ import {
 	Users,
 	Trash2,
 	Backpack,
-	X,
-	User,
 	Download,
 	Upload,
 	Volume2,
 	ImageIcon,
 } from 'lucide-react';
 import { version } from './package.json';
+import { FOCUS_RING_CLASS } from './constants/tokens';
+import { Avatar, CloseButton, Heading, Text, resolveAvatarSrc } from './components/atoms';
+import { EmptyState, Modal, ModalBody } from './components/molecules';
+
+/** Wires the player status dialog title to its `aria-labelledby`. */
+const STATUS_MODAL_TITLE_ID = 'player-status-modal-title';
 
 const CARD_INDEX_STORAGE_KEY = 'infinityStories.cardIndex';
 type CardIndexMap = Record<string, number>;
@@ -857,59 +861,55 @@ const App: React.FC = () => {
 			{/* Story Creation Loader */}
 			{creationPhase && <StoryCreationLoader phase={creationPhase} language={language} />}
 
-			{showStatus && player && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-					style={{ backgroundColor: `${colors.text}99` }}
+			{player && (
+				<Modal
+					isOpen={showStatus}
+					onClose={() => setShowStatus(false)}
+					size="lg"
+					backdrop="themed"
+					labelledBy={STATUS_MODAL_TITLE_ID}
+					contentClassName="md:max-w-lg"
 				>
+					<CloseButton onClose={() => setShowStatus(false)} tone="onLight" label="Close" floating className="z-10" />
 					<div
-						className="w-full max-w-lg relative animate-fade-in"
-						style={{
-							backgroundColor: colors.background,
-							border: `2px solid ${colors.borderStrong}`,
-							boxShadow: `12px 12px 0px ${colors.shadow}`,
-						}}
+						className="p-6 flex items-center gap-4 flex-shrink-0"
+						style={{ borderBottom: `2px solid ${colors.border}`, backgroundColor: colors.backgroundSecondary }}
 					>
+						{/*
+						 * The portrait opens `CharacterZoomModal`. Until now that component was
+						 * mounted but unreachable: `setZoomModalData` was only ever called with
+						 * `null`, so the zoom view could never open. This is the click that was
+						 * missing.
+						 */}
 						<button
-							onClick={() => setShowStatus(false)}
-							className="absolute top-2 right-2 p-2 transition-colors border border-transparent hover:opacity-70"
-							style={{ color: colors.text }}
+							type="button"
+							onClick={() => {
+								const src = resolveAvatarSrc(player.avatarBase64) ?? resolveAvatarSrc(player.avatarUrl);
+								if (src) setZoomModalData({ imageSrc: src, name: player.name });
+							}}
+							disabled={!player.avatarBase64 && !player.avatarUrl}
+							aria-label={`Zoom ${player.name}`}
+							title={`Zoom ${player.name}`}
+							className={`flex-shrink-0 ${FOCUS_RING_CLASS} disabled:cursor-default`}
 						>
-							<X className="w-5 h-5" />
+							<Avatar
+								src={player.avatarBase64}
+								url={player.avatarUrl}
+								name={player.name}
+								size="lg"
+								className="w-16 h-16"
+							/>
 						</button>
-						<div
-							className="p-6 flex items-center gap-4"
-							style={{ borderBottom: `2px solid ${colors.border}`, backgroundColor: colors.backgroundSecondary }}
-						>
-							<div
-								className="w-16 h-16 border-2"
-								style={{ borderColor: colors.borderStrong, backgroundColor: colors.backgroundAccent }}
-							>
-								{player.avatarBase64 ? (
-									<img
-										src={
-											player.avatarBase64.startsWith('data:')
-												? player.avatarBase64
-												: `data:image/png;base64,${player.avatarBase64}`
-										}
-										className="w-full h-full object-cover"
-									/>
-								) : player.avatarUrl ? (
-									<img src={player.avatarUrl} className="w-full h-full object-cover" />
-								) : (
-									<User className="w-full h-full p-2" style={{ color: colors.textSecondary }} />
-								)}
-							</div>
-							<div>
-								<h2 className="text-2xl font-black uppercase" style={{ color: colors.text }}>
-									{player.name}
-								</h2>
-								<div className="text-xs font-bold uppercase tracking-widest" style={{ color: colors.textSecondary }}>
-									{player.state}
-								</div>
-							</div>
+						<div>
+							<Heading id={STATUS_MODAL_TITLE_ID} level={2} size="lg" uppercase>
+								{player.name}
+							</Heading>
+							<Text as="div" size="xs" weight="bold" uppercase tone="secondary">
+								{player.state}
+							</Text>
 						</div>
-						<div className="p-6 space-y-6">
+					</div>
+					<ModalBody padding="p-6" spacing="space-y-6">
 							<div>
 								<h3
 									className="text-sm font-bold px-2 py-1 inline-block uppercase mb-3"
@@ -1002,19 +1002,12 @@ const App: React.FC = () => {
 											})}
 										</ul>
 									) : (
-										<div
-											className="h-full flex flex-col items-center justify-center gap-2"
-											style={{ color: colors.textSecondary }}
-										>
-											<Backpack className="w-8 h-8 opacity-20" />
-											<span className="text-xs uppercase font-bold">Bag Empty</span>
-										</div>
+										<EmptyState title="Bag Empty" icon={Backpack} className="h-full" />
 									)}
 								</div>
 							</div>
-						</div>
-					</div>
-				</div>
+						</ModalBody>
+				</Modal>
 			)}
 
 			{/* Error Modal */}

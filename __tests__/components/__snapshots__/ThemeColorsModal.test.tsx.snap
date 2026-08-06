@@ -3,19 +3,25 @@
 exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
 <div>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-    style="background-color: rgba(0, 0, 0, 0.5);"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.6);"
   >
     <div
-      class="w-full max-w-lg relative animate-fade-in max-h-[90vh] overflow-y-auto"
-      style="background-color: rgb(255, 255, 255); border: 2px solid #1c1917; box-shadow: 8px 8px 0px #1c1917;"
+      aria-labelledby="theme-colors-title-_r_2_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl md:max-w-lg"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 8px 8px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 flex justify-between items-center sticky top-0 z-10"
-        style="border-bottom: 2px solid #d6d3d1; background-color: rgb(231, 229, 228);"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-bold uppercase flex items-center gap-2"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="theme-colors-title-_r_2_"
           style="color: rgb(28, 25, 23);"
         >
           <span
@@ -25,36 +31,39 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
           </span>
           Theme Settings
         </h2>
-        <button
-          class="p-1 transition-colors hover:opacity-70"
-          style="color: rgb(120, 113, 108);"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(28, 25, 23);"
+            title="Close"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
-        class="p-6 space-y-6"
+        class="p-6 space-y-6 overflow-y-auto flex-1 min-h-0"
       >
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="palette-icon"
             >
               Palette
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Color Palette
-            </h3>
-          </div>
+            Color Palette
+          </h3>
           <div
             class="mb-3"
           >
@@ -62,43 +71,43 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
               class="flex gap-1 flex-wrap"
             >
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(245, 245, 244); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(245, 245, 244); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#f5f5f4"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#ffffff"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(231, 229, 228); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(231, 229, 228); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#e7e5e4"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#1c1917"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#1c1917"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(22, 101, 52); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(22, 101, 52); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#166534"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(217, 119, 6); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(217, 119, 6); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#d97706"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(220, 38, 38); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(220, 38, 38); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#dc2626"
               />
             </div>
@@ -107,10 +116,10 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
             class="flex gap-2 mb-3"
           >
             <textarea
-              class="flex-1 p-3 text-sm resize-none outline-none transition-all"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full resize-none disabled:opacity-50 disabled:cursor-not-allowed flex-1"
               placeholder="e.g., 'darker tones', 'more vibrant', 'cyberpunk neon'..."
               rows="2"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23); opacity: 1;"
+              style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-color: #d6d3d1;"
             />
             <button
               data-testid="voice-input"
@@ -122,8 +131,9 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
             class="flex gap-2"
           >
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 1;"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="refresh-icon"
@@ -133,9 +143,10 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
               Quick
             </button>
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="palette-icon"
@@ -146,37 +157,36 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
             </button>
           </div>
         </section>
-        <div
-          style="border-top: 1px solid #d6d3d1;"
+        <hr
+          aria-orientation="horizontal"
+          class="w-full"
+          role="separator"
+          style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1;"
         />
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="type-icon"
             >
               Type
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Font Style
-            </h3>
-          </div>
+            Font Style
+          </h3>
           <div
-            class="p-3 rounded-sm mb-3"
-            style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1;"
+            class="p-3 mb-3"
+            style="background-color: rgb(245, 245, 244); border-width: 2px; border-style: solid; border-color: #d6d3d1; border-radius: 0.125rem;"
           >
             <p
-              class="text-lg mb-1"
-              style="font-family: 'VT323', monospace; color: rgb(28, 25, 23);"
+              class="text-lg font-normal mb-1"
+              style="color: rgb(28, 25, 23); font-family: 'VT323', monospace;"
             >
               VT323
             </p>
             <p
-              class="text-xs"
+              class="text-xs font-normal"
               style="color: rgb(120, 113, 108);"
             >
               RETRO
@@ -188,10 +198,10 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
             class="flex gap-2 mb-3"
           >
             <textarea
-              class="flex-1 p-3 text-sm resize-none outline-none transition-all"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full resize-none disabled:opacity-50 disabled:cursor-not-allowed flex-1"
               placeholder="e.g., 'pixel font', 'elegant serif', 'sci-fi style'..."
               rows="2"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23); opacity: 1;"
+              style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-color: #d6d3d1;"
             />
             <button
               data-testid="voice-input"
@@ -203,8 +213,9 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
             class="flex gap-2"
           >
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 1;"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="refresh-icon"
@@ -214,9 +225,10 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
               Quick
             </button>
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="type-icon"
@@ -227,31 +239,33 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
             </button>
           </div>
         </section>
-        <div
-          style="border-top: 1px solid #d6d3d1;"
+        <hr
+          aria-orientation="horizontal"
+          class="w-full"
+          role="separator"
+          style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1;"
         />
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="type-icon"
             >
               Type
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Font Size
-            </h3>
-          </div>
+            Font Size
+          </h3>
           <div
             class="flex items-center justify-center gap-4"
           >
             <button
-              class="p-3 font-bold transition-all"
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 1;"
+              aria-label="Decrease text size"
+              class="inline-flex items-center justify-center transition-all hover:opacity-70 p-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; border-width: 2px; border-style: solid; box-shadow: 4px 4px 0px #1c1917;"
+              title="Decrease text size"
+              type="button"
             >
               <span
                 data-testid="minus-icon"
@@ -260,15 +274,23 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
               </span>
             </button>
             <div
-              class="px-6 py-3 min-w-[100px] text-center font-bold text-lg"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23);"
+              class="px-6 py-3 min-w-[100px] text-center"
+              style="background-color: rgb(245, 245, 244); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
             >
-              100
-              %
+              <span
+                class="text-lg font-bold"
+                style="color: rgb(28, 25, 23);"
+              >
+                100
+                %
+              </span>
             </div>
             <button
-              class="p-3 font-bold transition-all"
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 1;"
+              aria-label="Increase text size"
+              class="inline-flex items-center justify-center transition-all hover:opacity-70 p-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; border-width: 2px; border-style: solid; box-shadow: 4px 4px 0px #1c1917;"
+              title="Increase text size"
+              type="button"
             >
               <span
                 data-testid="plus-icon"
@@ -278,7 +300,7 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
             </button>
           </div>
           <p
-            class="text-xs text-center mt-2"
+            class="text-xs font-normal text-center mt-2"
             style="color: rgb(120, 113, 108);"
           >
             Adjust the overall text size (
@@ -289,7 +311,7 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
           </p>
         </section>
         <p
-          class="text-xs text-center pt-2"
+          class="text-xs font-normal text-center pt-2"
           style="color: rgb(120, 113, 108); border-top: 1px solid #d6d3d1;"
         >
           All changes are saved to this game only. Colors and fonts are generated based on your universe.
@@ -303,19 +325,25 @@ exports[`ThemeColorsModal rendering should match snapshot when open 1`] = `
 exports[`ThemeColorsModal rendering should match snapshot while generating colors 1`] = `
 <div>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-    style="background-color: rgba(0, 0, 0, 0.5);"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.6);"
   >
     <div
-      class="w-full max-w-lg relative animate-fade-in max-h-[90vh] overflow-y-auto"
-      style="background-color: rgb(255, 255, 255); border: 2px solid #1c1917; box-shadow: 8px 8px 0px #1c1917;"
+      aria-labelledby="theme-colors-title-_r_3_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl md:max-w-lg"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 8px 8px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 flex justify-between items-center sticky top-0 z-10"
-        style="border-bottom: 2px solid #d6d3d1; background-color: rgb(231, 229, 228);"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-bold uppercase flex items-center gap-2"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="theme-colors-title-_r_3_"
           style="color: rgb(28, 25, 23);"
         >
           <span
@@ -325,36 +353,39 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
           </span>
           Theme Settings
         </h2>
-        <button
-          class="p-1 transition-colors hover:opacity-70"
-          style="color: rgb(120, 113, 108);"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(28, 25, 23);"
+            title="Close"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
-        class="p-6 space-y-6"
+        class="p-6 space-y-6 overflow-y-auto flex-1 min-h-0"
       >
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="palette-icon"
             >
               Palette
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Color Palette
-            </h3>
-          </div>
+            Color Palette
+          </h3>
           <div
             class="mb-3"
           >
@@ -362,43 +393,43 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
               class="flex gap-1 flex-wrap"
             >
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(245, 245, 244); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(245, 245, 244); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#f5f5f4"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#ffffff"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(231, 229, 228); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(231, 229, 228); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#e7e5e4"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#1c1917"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#1c1917"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(22, 101, 52); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(22, 101, 52); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#166534"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(217, 119, 6); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(217, 119, 6); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#d97706"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(220, 38, 38); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(220, 38, 38); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#dc2626"
               />
             </div>
@@ -407,11 +438,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
             class="flex gap-2 mb-3"
           >
             <textarea
-              class="flex-1 p-3 text-sm resize-none outline-none transition-all"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full resize-none disabled:opacity-50 disabled:cursor-not-allowed flex-1"
               disabled=""
               placeholder="e.g., 'darker tones', 'more vibrant', 'cyberpunk neon'..."
               rows="2"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23); opacity: 0.5;"
+              style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-color: #d6d3d1;"
             />
             <button
               data-testid="voice-input"
@@ -424,9 +455,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
             class="flex gap-2"
           >
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              aria-busy="true"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="loader-icon"
@@ -436,9 +469,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
               Quick
             </button>
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              aria-busy="true"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="loader-icon"
@@ -449,37 +484,36 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
             </button>
           </div>
         </section>
-        <div
-          style="border-top: 1px solid #d6d3d1;"
+        <hr
+          aria-orientation="horizontal"
+          class="w-full"
+          role="separator"
+          style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1;"
         />
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="type-icon"
             >
               Type
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Font Style
-            </h3>
-          </div>
+            Font Style
+          </h3>
           <div
-            class="p-3 rounded-sm mb-3"
-            style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1;"
+            class="p-3 mb-3"
+            style="background-color: rgb(245, 245, 244); border-width: 2px; border-style: solid; border-color: #d6d3d1; border-radius: 0.125rem;"
           >
             <p
-              class="text-lg mb-1"
-              style="font-family: 'VT323', monospace; color: rgb(28, 25, 23);"
+              class="text-lg font-normal mb-1"
+              style="color: rgb(28, 25, 23); font-family: 'VT323', monospace;"
             >
               VT323
             </p>
             <p
-              class="text-xs"
+              class="text-xs font-normal"
               style="color: rgb(120, 113, 108);"
             >
               RETRO
@@ -491,11 +525,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
             class="flex gap-2 mb-3"
           >
             <textarea
-              class="flex-1 p-3 text-sm resize-none outline-none transition-all"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full resize-none disabled:opacity-50 disabled:cursor-not-allowed flex-1"
               disabled=""
               placeholder="e.g., 'pixel font', 'elegant serif', 'sci-fi style'..."
               rows="2"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23); opacity: 0.5;"
+              style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-color: #d6d3d1;"
             />
             <button
               data-testid="voice-input"
@@ -508,9 +542,10 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
             class="flex gap-2"
           >
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="refresh-icon"
@@ -520,9 +555,10 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
               Quick
             </button>
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="type-icon"
@@ -533,32 +569,34 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
             </button>
           </div>
         </section>
-        <div
-          style="border-top: 1px solid #d6d3d1;"
+        <hr
+          aria-orientation="horizontal"
+          class="w-full"
+          role="separator"
+          style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1;"
         />
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="type-icon"
             >
               Type
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Font Size
-            </h3>
-          </div>
+            Font Size
+          </h3>
           <div
             class="flex items-center justify-center gap-4"
           >
             <button
-              class="p-3 font-bold transition-all"
+              aria-label="Decrease text size"
+              class="inline-flex items-center justify-center transition-all hover:opacity-70 p-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; border-width: 2px; border-style: solid;"
+              title="Decrease text size"
+              type="button"
             >
               <span
                 data-testid="minus-icon"
@@ -567,16 +605,24 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
               </span>
             </button>
             <div
-              class="px-6 py-3 min-w-[100px] text-center font-bold text-lg"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23);"
+              class="px-6 py-3 min-w-[100px] text-center"
+              style="background-color: rgb(245, 245, 244); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
             >
-              100
-              %
+              <span
+                class="text-lg font-bold"
+                style="color: rgb(28, 25, 23);"
+              >
+                100
+                %
+              </span>
             </div>
             <button
-              class="p-3 font-bold transition-all"
+              aria-label="Increase text size"
+              class="inline-flex items-center justify-center transition-all hover:opacity-70 p-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; border-width: 2px; border-style: solid;"
+              title="Increase text size"
+              type="button"
             >
               <span
                 data-testid="plus-icon"
@@ -586,7 +632,7 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
             </button>
           </div>
           <p
-            class="text-xs text-center mt-2"
+            class="text-xs font-normal text-center mt-2"
             style="color: rgb(120, 113, 108);"
           >
             Adjust the overall text size (
@@ -597,7 +643,7 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
           </p>
         </section>
         <p
-          class="text-xs text-center pt-2"
+          class="text-xs font-normal text-center pt-2"
           style="color: rgb(120, 113, 108); border-top: 1px solid #d6d3d1;"
         >
           All changes are saved to this game only. Colors and fonts are generated based on your universe.
@@ -611,19 +657,25 @@ exports[`ThemeColorsModal rendering should match snapshot while generating color
 exports[`ThemeColorsModal rendering should match snapshot while generating font 1`] = `
 <div>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-    style="background-color: rgba(0, 0, 0, 0.5);"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.6);"
   >
     <div
-      class="w-full max-w-lg relative animate-fade-in max-h-[90vh] overflow-y-auto"
-      style="background-color: rgb(255, 255, 255); border: 2px solid #1c1917; box-shadow: 8px 8px 0px #1c1917;"
+      aria-labelledby="theme-colors-title-_r_4_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl md:max-w-lg"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 8px 8px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 flex justify-between items-center sticky top-0 z-10"
-        style="border-bottom: 2px solid #d6d3d1; background-color: rgb(231, 229, 228);"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-bold uppercase flex items-center gap-2"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="theme-colors-title-_r_4_"
           style="color: rgb(28, 25, 23);"
         >
           <span
@@ -633,36 +685,39 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
           </span>
           Theme Settings
         </h2>
-        <button
-          class="p-1 transition-colors hover:opacity-70"
-          style="color: rgb(120, 113, 108);"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(28, 25, 23);"
+            title="Close"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
-        class="p-6 space-y-6"
+        class="p-6 space-y-6 overflow-y-auto flex-1 min-h-0"
       >
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="palette-icon"
             >
               Palette
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Color Palette
-            </h3>
-          </div>
+            Color Palette
+          </h3>
           <div
             class="mb-3"
           >
@@ -670,43 +725,43 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
               class="flex gap-1 flex-wrap"
             >
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(245, 245, 244); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(245, 245, 244); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#f5f5f4"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#ffffff"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(231, 229, 228); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(231, 229, 228); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#e7e5e4"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#1c1917"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(28, 25, 23); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#1c1917"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(22, 101, 52); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(22, 101, 52); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#166534"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(217, 119, 6); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(217, 119, 6); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#d97706"
               />
               <div
-                class="w-8 h-8 rounded-sm"
-                style="background-color: rgb(220, 38, 38); border: 1px solid #d6d3d1;"
+                class="w-8 h-8"
+                style="background-color: rgb(220, 38, 38); border: 1px solid #d6d3d1; border-radius: 0.125rem;"
                 title="#dc2626"
               />
             </div>
@@ -715,11 +770,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
             class="flex gap-2 mb-3"
           >
             <textarea
-              class="flex-1 p-3 text-sm resize-none outline-none transition-all"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full resize-none disabled:opacity-50 disabled:cursor-not-allowed flex-1"
               disabled=""
               placeholder="e.g., 'darker tones', 'more vibrant', 'cyberpunk neon'..."
               rows="2"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23); opacity: 0.5;"
+              style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-color: #d6d3d1;"
             />
             <button
               data-testid="voice-input"
@@ -732,9 +787,10 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
             class="flex gap-2"
           >
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="refresh-icon"
@@ -744,9 +800,10 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
               Quick
             </button>
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="palette-icon"
@@ -757,37 +814,36 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
             </button>
           </div>
         </section>
-        <div
-          style="border-top: 1px solid #d6d3d1;"
+        <hr
+          aria-orientation="horizontal"
+          class="w-full"
+          role="separator"
+          style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1;"
         />
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="type-icon"
             >
               Type
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Font Style
-            </h3>
-          </div>
+            Font Style
+          </h3>
           <div
-            class="p-3 rounded-sm mb-3"
-            style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1;"
+            class="p-3 mb-3"
+            style="background-color: rgb(245, 245, 244); border-width: 2px; border-style: solid; border-color: #d6d3d1; border-radius: 0.125rem;"
           >
             <p
-              class="text-lg mb-1"
-              style="font-family: 'VT323', monospace; color: rgb(28, 25, 23);"
+              class="text-lg font-normal mb-1"
+              style="color: rgb(28, 25, 23); font-family: 'VT323', monospace;"
             >
               VT323
             </p>
             <p
-              class="text-xs"
+              class="text-xs font-normal"
               style="color: rgb(120, 113, 108);"
             >
               RETRO
@@ -799,11 +855,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
             class="flex gap-2 mb-3"
           >
             <textarea
-              class="flex-1 p-3 text-sm resize-none outline-none transition-all"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full resize-none disabled:opacity-50 disabled:cursor-not-allowed flex-1"
               disabled=""
               placeholder="e.g., 'pixel font', 'elegant serif', 'sci-fi style'..."
               rows="2"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23); opacity: 0.5;"
+              style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-color: #d6d3d1;"
             />
             <button
               data-testid="voice-input"
@@ -816,9 +872,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
             class="flex gap-2"
           >
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              aria-busy="true"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="loader-icon"
@@ -828,9 +886,11 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
               Quick
             </button>
             <button
-              class="flex-1 py-2 font-bold uppercase text-xs flex items-center justify-center gap-2 transition-all"
+              aria-busy="true"
+              class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+              type="button"
             >
               <span
                 data-testid="loader-icon"
@@ -841,32 +901,34 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
             </button>
           </div>
         </section>
-        <div
-          style="border-top: 1px solid #d6d3d1;"
+        <hr
+          aria-orientation="horizontal"
+          class="w-full"
+          role="separator"
+          style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1;"
         />
         <section>
-          <div
-            class="flex items-center gap-2 mb-3"
+          <h3
+            class="font-black flex items-center gap-3 text-sm uppercase tracking-tight mb-3"
+            style="color: rgb(120, 113, 108);"
           >
             <span
               data-testid="type-icon"
             >
               Type
             </span>
-            <h3
-              class="text-sm font-bold uppercase"
-              style="color: rgb(120, 113, 108);"
-            >
-              Font Size
-            </h3>
-          </div>
+            Font Size
+          </h3>
           <div
             class="flex items-center justify-center gap-4"
           >
             <button
-              class="p-3 font-bold transition-all"
+              aria-label="Decrease text size"
+              class="inline-flex items-center justify-center transition-all hover:opacity-70 p-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; border-width: 2px; border-style: solid;"
+              title="Decrease text size"
+              type="button"
             >
               <span
                 data-testid="minus-icon"
@@ -875,16 +937,24 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
               </span>
             </button>
             <div
-              class="px-6 py-3 min-w-[100px] text-center font-bold text-lg"
-              style="background-color: rgb(245, 245, 244); border: 2px solid #d6d3d1; color: rgb(28, 25, 23);"
+              class="px-6 py-3 min-w-[100px] text-center"
+              style="background-color: rgb(245, 245, 244); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
             >
-              100
-              %
+              <span
+                class="text-lg font-bold"
+                style="color: rgb(28, 25, 23);"
+              >
+                100
+                %
+              </span>
             </div>
             <button
-              class="p-3 font-bold transition-all"
+              aria-label="Increase text size"
+              class="inline-flex items-center justify-center transition-all hover:opacity-70 p-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
               disabled=""
-              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border: 2px solid #1c1917; box-shadow: 2px 2px 0px #1c1917; opacity: 0.5;"
+              style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; border-width: 2px; border-style: solid;"
+              title="Increase text size"
+              type="button"
             >
               <span
                 data-testid="plus-icon"
@@ -894,7 +964,7 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
             </button>
           </div>
           <p
-            class="text-xs text-center mt-2"
+            class="text-xs font-normal text-center mt-2"
             style="color: rgb(120, 113, 108);"
           >
             Adjust the overall text size (
@@ -905,7 +975,7 @@ exports[`ThemeColorsModal rendering should match snapshot while generating font 
           </p>
         </section>
         <p
-          class="text-xs text-center pt-2"
+          class="text-xs font-normal text-center pt-2"
           style="color: rgb(120, 113, 108); border-top: 1px solid #d6d3d1;"
         >
           All changes are saved to this game only. Colors and fonts are generated based on your universe.

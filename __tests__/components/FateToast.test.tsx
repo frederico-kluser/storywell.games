@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { FateToast } from '../../components/FateToast/FateToast';
-import { FateEventType } from '../../types';
+import { FateEventType, DEFAULT_THEME_COLORS } from '../../types';
 
 // Mock lucide-react icons
 jest.mock('lucide-react', () => ({
@@ -96,7 +96,7 @@ describe('FateToast', () => {
 
   describe('styling', () => {
     it('should have green/emerald styling for good toast', () => {
-      const { container } = render(
+      render(
         <FateToast
           type="good"
           onClose={mockOnClose}
@@ -104,13 +104,14 @@ describe('FateToast', () => {
         />
       );
 
-      // Check for emerald classes in the container
-      const innerDiv = container.querySelector('.bg-emerald-50');
-      expect(innerDiv).toBeInTheDocument();
+      // A cor vinha de `.bg-emerald-50`, uma classe fixa que a paleta gerada pela
+      // IA nunca alcancava. Agora vem de `colors.success` via style inline.
+      const panel = screen.getByTestId('sparkles-icon').parentElement;
+      expect(panel).toHaveStyle({ borderColor: DEFAULT_THEME_COLORS.success });
     });
 
     it('should have red styling for bad toast', () => {
-      const { container } = render(
+      render(
         <FateToast
           type="bad"
           onClose={mockOnClose}
@@ -118,9 +119,8 @@ describe('FateToast', () => {
         />
       );
 
-      // Check for red classes in the container
-      const innerDiv = container.querySelector('.bg-red-50');
-      expect(innerDiv).toBeInTheDocument();
+      const panel = screen.getByTestId('alert-icon').parentElement;
+      expect(panel).toHaveStyle({ borderColor: DEFAULT_THEME_COLORS.danger });
     });
   });
 

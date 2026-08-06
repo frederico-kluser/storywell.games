@@ -4,7 +4,8 @@ exports[`VoiceInput rendering should match snapshot in idle state 1`] = `
 <div>
   <button
     aria-label="VOICE_INPUT_MODULE"
-    class="p-2 transition-all flex-shrink-0 relative border  border-transparent hover:border-green-500 text-green-700 hover:text-green-400"
+    class="p-2 transition-all flex-shrink-0 relative border  disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 "
+    style="background-color: transparent; color: rgb(22, 101, 52); border-color: transparent;"
     title="VOICE_INPUT_MODULE"
   >
     <span
@@ -20,8 +21,9 @@ exports[`VoiceInput rendering should match snapshot when disabled 1`] = `
 <div>
   <button
     aria-label="VOICE_INPUT_MODULE"
-    class="p-2 transition-all flex-shrink-0 relative border  border-transparent hover:border-green-500 text-green-700 hover:text-green-400"
+    class="p-2 transition-all flex-shrink-0 relative border  disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 "
     disabled=""
+    style="background-color: transparent; color: rgb(22, 101, 52); border-color: transparent;"
     title="VOICE_INPUT_MODULE"
   >
     <span
@@ -37,7 +39,8 @@ exports[`VoiceInput rendering should match snapshot with custom className 1`] = 
 <div>
   <button
     aria-label="VOICE_INPUT_MODULE"
-    class="p-2 transition-all flex-shrink-0 relative border custom-voice-class border-transparent hover:border-green-500 text-green-700 hover:text-green-400"
+    class="p-2 transition-all flex-shrink-0 relative border  disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 custom-voice-class"
+    style="background-color: transparent; color: rgb(22, 101, 52); border-color: transparent;"
     title="VOICE_INPUT_MODULE"
   >
     <span

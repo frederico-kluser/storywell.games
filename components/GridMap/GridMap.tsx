@@ -17,11 +17,17 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { GridSnapshot, GridCharacterPosition, GridElement, ThemeColors } from '../../types';
+import { resolveAvatarSrc } from '../atoms';
 
-const getAvatarSrc = (avatarBase64?: string) => {
-  if (!avatarBase64) return undefined;
-  return avatarBase64.startsWith('data:') ? avatarBase64 : `data:image/png;base64,${avatarBase64}`;
-};
+/**
+ * Normalises a stored portrait into a usable `src`.
+ *
+ * Delegates to the design system so this file no longer carries its own copy of
+ * the base64 conditional. `resolveAvatarSrc` also forwards `http(s):` and
+ * `blob:` values untouched, which the local copy turned into broken
+ * `data:image/png;base64,https://...` URLs.
+ */
+const getAvatarSrc = (avatarBase64?: string): string | undefined => resolveAvatarSrc(avatarBase64) ?? undefined;
 
 interface GridMapProps {
   /** Array of all grid snapshots for the story */

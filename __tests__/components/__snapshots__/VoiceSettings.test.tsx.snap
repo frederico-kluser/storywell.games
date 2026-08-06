@@ -3,16 +3,26 @@
 exports[`VoiceSettings rendering should match snapshot when open 1`] = `
 <div>
   <div
-    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.6);"
   >
     <div
-      class="bg-[#f5f5f4] border-2 border-stone-900 w-full max-w-2xl shadow-[12px_12px_0px_rgba(0,0,0,1)] relative max-h-[90vh] flex flex-col"
+      aria-labelledby="voice-settings-title-_r_4_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-5 border-b-2 border-stone-900 bg-stone-800 flex justify-between items-center"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="voice-settings-title-_r_4_"
+          style="color: rgb(255, 255, 255);"
         >
           <span
             data-testid="volume-icon"
@@ -21,469 +31,578 @@ exports[`VoiceSettings rendering should match snapshot when open 1`] = `
           </span>
           Voice Settings
         </h2>
-        <button
-          class="text-white/70 hover:text-white transition-colors"
-        >
-          <span
-            data-testid="x-icon"
-          >
-            X
-          </span>
-        </button>
-      </div>
-      <div
-        class="p-4 bg-white border-b-2 border-stone-300"
-      >
         <div
-          class="flex items-center justify-between"
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <div>
-            <label
-              class="block text-xs font-bold text-stone-600 uppercase mb-1"
-            >
-              Voice Tone
-            </label>
-            <p
-              class="text-xs text-stone-500"
-            >
-              Asks the story model for an emotional tone on every line.
-            </p>
-            <p
-              class="text-xs text-stone-500 mt-1 italic"
-            >
-              Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
-            </p>
-          </div>
           <button
-            class="relative w-14 h-7 rounded-full transition-colors bg-stone-800"
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(255, 255, 255);"
+            title="Close"
+            type="button"
           >
-            <div
-              class="absolute top-1 w-5 h-5 bg-white rounded-full transition-transform shadow translate-x-8"
-            />
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
           </button>
         </div>
       </div>
       <div
-        class="p-4 bg-white border-b-2 border-stone-300"
+        class="p-4 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #d6d3d1;"
       >
-        <label
-          class="block text-xs font-bold text-stone-600 uppercase mb-2"
+        <div
+          class="flex items-center justify-between gap-4"
         >
-          Preview Text
-        </label>
-        <input
-          class="w-full bg-stone-50 border-2 border-stone-300 p-3 text-stone-900 focus:border-stone-900 outline-none font-mono text-sm"
-          placeholder="Type text to preview..."
-          type="text"
-          value="Hello! This is a preview of how I sound. Each voice has its own unique character and personality."
-        />
+          <div
+            class="min-w-0 flex items-start gap-3"
+          >
+            <div
+              class="min-w-0"
+            >
+              <span
+                class="text-xs font-bold uppercase tracking-widest block"
+                id="toggle-_r_5_-label"
+                style="color: rgb(120, 113, 108);"
+              >
+                Voice Tone
+              </span>
+              <span
+                class="text-xs font-normal block"
+                id="toggle-_r_5_-desc"
+                style="color: rgb(120, 113, 108);"
+              >
+                Asks the story model for an emotional tone on every line.
+              </span>
+            </div>
+          </div>
+          <button
+            aria-checked="true"
+            aria-describedby="toggle-_r_5_-desc"
+            aria-labelledby="toggle-_r_5_-label"
+            class="relative w-14 h-7 rounded-full transition-colors flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            role="switch"
+            style="background-color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917;"
+            type="button"
+          >
+            <span
+              class="absolute top-0.5 w-5 h-5 rounded-full transition-transform"
+              style="background-color: rgb(255, 255, 255); transform: translateX(1.75rem);"
+            />
+          </button>
+        </div>
+        <p
+          class="text-xs font-normal mt-1 italic"
+          style="color: rgb(120, 113, 108);"
+        >
+          Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
+        </p>
       </div>
       <div
-        class="flex-1 overflow-y-auto p-4"
+        class="p-4 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #d6d3d1;"
+      >
+        <div
+          class="flex flex-col gap-1.5"
+        >
+          <label
+            class="text-xs font-bold uppercase tracking-widest"
+            for="field-_r_6_"
+            style="color: rgb(120, 113, 108);"
+          >
+            Preview Text
+          </label>
+          <input
+            class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed font-mono"
+            id="field-_r_6_"
+            placeholder="Type text to preview..."
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-color: #1c1917;"
+            type="text"
+            value="Hello! This is a preview of how I sound. Each voice has its own unique character and personality."
+          />
+        </div>
+      </div>
+      <div
+        class="p-4 overflow-y-auto flex-1 min-h-0"
       >
         <div
           class="grid gap-3"
         >
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-stone-800 border-stone-800 text-white shadow-[4px_4px_0px_#a8a29e]"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-width: 2px; border-style: solid; border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="true"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div
-                  class="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center"
-                >
-                  <span
-                    data-testid="check-icon"
-                  >
-                    Check
-                  </span>
-                </div>
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-white"
-                  >
-                    Alloy
-                  </h3>
-                  <p
-                    class="text-xs text-stone-300"
-                  >
-                    Neutral, balanced, versatile
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-white/20 hover:bg-white/30 text-white disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+                style="background-color: rgb(22, 101, 52);"
               >
                 <span
-                  data-testid="play-icon"
+                  data-testid="check-icon"
                 >
-                  Play
+                  Check
                 </span>
-              </button>
-            </div>
+              </span>
+              <span
+                class="min-w-0"
+              >
+                <span
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(255, 255, 255);"
+                >
+                  Alloy
+                </span>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(214, 211, 209);"
+                >
+                  Neutral, balanced, versatile
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Alloy"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgba(255, 255, 255, 0.2); color: rgb(255, 255, 255);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Ash
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Warm, conversational, friendly
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Ash
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Warm, conversational, friendly
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Ash"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Ballad
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Expressive, melodic, storytelling
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Ballad
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Expressive, melodic, storytelling
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Ballad"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Coral
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Clear, professional, engaging
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Coral
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Clear, professional, engaging
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Coral"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Echo
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Warm, soft, comforting
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Echo
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Warm, soft, comforting
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Echo"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Fable
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Dramatic, British accent, theatrical
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Fable
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Dramatic, British accent, theatrical
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Fable"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Nova
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Energetic, bright, youthful
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Nova
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Energetic, bright, youthful
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Nova"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Onyx
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Deep, authoritative, masculine
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Onyx
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Deep, authoritative, masculine
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Onyx"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Sage
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Calm, wise, measured
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Sage
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Calm, wise, measured
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Sage"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Shimmer
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Gentle, soft, feminine
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Shimmer
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Gentle, soft, feminine
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Shimmer"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Verse
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Poetic, artistic, expressive
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Verse
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Poetic, artistic, expressive
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Verse"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
         </div>
       </div>
       <div
-        class="p-4 border-t-2 border-stone-300 bg-stone-50 flex justify-between items-center"
+        class="flex items-center gap-3 flex-shrink-0 justify-between p-4"
+        style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1; background-color: rgb(255, 255, 255);"
       >
         <p
-          class="text-xs text-stone-500 font-mono"
+          class="text-xs font-normal font-mono"
+          style="color: rgb(120, 113, 108);"
         >
-          Selected: 
-          <span
-            class="font-bold text-stone-900"
+          Selected:
+           
+          <strong
+            class="text-xs font-bold inline"
+            style="color: rgb(28, 25, 23);"
           >
             Alloy
-          </span>
+          </strong>
         </p>
         <button
-          class="py-2 px-6 bg-stone-900 text-white font-bold uppercase tracking-widest hover:bg-stone-700 transition-colors text-sm"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 px-6"
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+          type="button"
         >
           Done
         </button>
@@ -496,16 +615,26 @@ exports[`VoiceSettings rendering should match snapshot when open 1`] = `
 exports[`VoiceSettings rendering should match snapshot with different selected voice 1`] = `
 <div>
   <div
-    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.6);"
   >
     <div
-      class="bg-[#f5f5f4] border-2 border-stone-900 w-full max-w-2xl shadow-[12px_12px_0px_rgba(0,0,0,1)] relative max-h-[90vh] flex flex-col"
+      aria-labelledby="voice-settings-title-_r_7_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-5 border-b-2 border-stone-900 bg-stone-800 flex justify-between items-center"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="voice-settings-title-_r_7_"
+          style="color: rgb(255, 255, 255);"
         >
           <span
             data-testid="volume-icon"
@@ -514,469 +643,578 @@ exports[`VoiceSettings rendering should match snapshot with different selected v
           </span>
           Voice Settings
         </h2>
-        <button
-          class="text-white/70 hover:text-white transition-colors"
-        >
-          <span
-            data-testid="x-icon"
-          >
-            X
-          </span>
-        </button>
-      </div>
-      <div
-        class="p-4 bg-white border-b-2 border-stone-300"
-      >
         <div
-          class="flex items-center justify-between"
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <div>
-            <label
-              class="block text-xs font-bold text-stone-600 uppercase mb-1"
-            >
-              Voice Tone
-            </label>
-            <p
-              class="text-xs text-stone-500"
-            >
-              Asks the story model for an emotional tone on every line.
-            </p>
-            <p
-              class="text-xs text-stone-500 mt-1 italic"
-            >
-              Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
-            </p>
-          </div>
           <button
-            class="relative w-14 h-7 rounded-full transition-colors bg-stone-800"
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(255, 255, 255);"
+            title="Close"
+            type="button"
           >
-            <div
-              class="absolute top-1 w-5 h-5 bg-white rounded-full transition-transform shadow translate-x-8"
-            />
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
           </button>
         </div>
       </div>
       <div
-        class="p-4 bg-white border-b-2 border-stone-300"
+        class="p-4 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #d6d3d1;"
       >
-        <label
-          class="block text-xs font-bold text-stone-600 uppercase mb-2"
+        <div
+          class="flex items-center justify-between gap-4"
         >
-          Preview Text
-        </label>
-        <input
-          class="w-full bg-stone-50 border-2 border-stone-300 p-3 text-stone-900 focus:border-stone-900 outline-none font-mono text-sm"
-          placeholder="Type text to preview..."
-          type="text"
-          value="Hello! This is a preview of how I sound. Each voice has its own unique character and personality."
-        />
+          <div
+            class="min-w-0 flex items-start gap-3"
+          >
+            <div
+              class="min-w-0"
+            >
+              <span
+                class="text-xs font-bold uppercase tracking-widest block"
+                id="toggle-_r_8_-label"
+                style="color: rgb(120, 113, 108);"
+              >
+                Voice Tone
+              </span>
+              <span
+                class="text-xs font-normal block"
+                id="toggle-_r_8_-desc"
+                style="color: rgb(120, 113, 108);"
+              >
+                Asks the story model for an emotional tone on every line.
+              </span>
+            </div>
+          </div>
+          <button
+            aria-checked="true"
+            aria-describedby="toggle-_r_8_-desc"
+            aria-labelledby="toggle-_r_8_-label"
+            class="relative w-14 h-7 rounded-full transition-colors flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            role="switch"
+            style="background-color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917;"
+            type="button"
+          >
+            <span
+              class="absolute top-0.5 w-5 h-5 rounded-full transition-transform"
+              style="background-color: rgb(255, 255, 255); transform: translateX(1.75rem);"
+            />
+          </button>
+        </div>
+        <p
+          class="text-xs font-normal mt-1 italic"
+          style="color: rgb(120, 113, 108);"
+        >
+          Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
+        </p>
       </div>
       <div
-        class="flex-1 overflow-y-auto p-4"
+        class="p-4 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #d6d3d1;"
+      >
+        <div
+          class="flex flex-col gap-1.5"
+        >
+          <label
+            class="text-xs font-bold uppercase tracking-widest"
+            for="field-_r_9_"
+            style="color: rgb(120, 113, 108);"
+          >
+            Preview Text
+          </label>
+          <input
+            class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed font-mono"
+            id="field-_r_9_"
+            placeholder="Type text to preview..."
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-color: #1c1917;"
+            type="text"
+            value="Hello! This is a preview of how I sound. Each voice has its own unique character and personality."
+          />
+        </div>
+      </div>
+      <div
+        class="p-4 overflow-y-auto flex-1 min-h-0"
       >
         <div
           class="grid gap-3"
         >
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Alloy
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Neutral, balanced, versatile
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Alloy
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Neutral, balanced, versatile
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Alloy"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Ash
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Warm, conversational, friendly
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Ash
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Warm, conversational, friendly
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Ash"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Ballad
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Expressive, melodic, storytelling
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Ballad
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Expressive, melodic, storytelling
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Ballad"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Coral
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Clear, professional, engaging
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Coral
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Clear, professional, engaging
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Coral"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Echo
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Warm, soft, comforting
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Echo
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Warm, soft, comforting
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Echo"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Fable
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Dramatic, British accent, theatrical
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Fable
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Dramatic, British accent, theatrical
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Fable"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-stone-800 border-stone-800 text-white shadow-[4px_4px_0px_#a8a29e]"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-width: 2px; border-style: solid; border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="true"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div
-                  class="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center"
-                >
-                  <span
-                    data-testid="check-icon"
-                  >
-                    Check
-                  </span>
-                </div>
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-white"
-                  >
-                    Nova
-                  </h3>
-                  <p
-                    class="text-xs text-stone-300"
-                  >
-                    Energetic, bright, youthful
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-white/20 hover:bg-white/30 text-white disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+                style="background-color: rgb(22, 101, 52);"
               >
                 <span
-                  data-testid="play-icon"
+                  data-testid="check-icon"
                 >
-                  Play
+                  Check
                 </span>
-              </button>
-            </div>
+              </span>
+              <span
+                class="min-w-0"
+              >
+                <span
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(255, 255, 255);"
+                >
+                  Nova
+                </span>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(214, 211, 209);"
+                >
+                  Energetic, bright, youthful
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Nova"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgba(255, 255, 255, 0.2); color: rgb(255, 255, 255);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Onyx
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Deep, authoritative, masculine
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Onyx
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Deep, authoritative, masculine
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Onyx"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Sage
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Calm, wise, measured
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Sage
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Calm, wise, measured
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Sage"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Shimmer
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Gentle, soft, feminine
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Shimmer
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Gentle, soft, feminine
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Shimmer"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Verse
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Poetic, artistic, expressive
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Verse
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Poetic, artistic, expressive
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Verse"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
         </div>
       </div>
       <div
-        class="p-4 border-t-2 border-stone-300 bg-stone-50 flex justify-between items-center"
+        class="flex items-center gap-3 flex-shrink-0 justify-between p-4"
+        style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1; background-color: rgb(255, 255, 255);"
       >
         <p
-          class="text-xs text-stone-500 font-mono"
+          class="text-xs font-normal font-mono"
+          style="color: rgb(120, 113, 108);"
         >
-          Selected: 
-          <span
-            class="font-bold text-stone-900"
+          Selected:
+           
+          <strong
+            class="text-xs font-bold inline"
+            style="color: rgb(28, 25, 23);"
           >
             Nova
-          </span>
+          </strong>
         </p>
         <button
-          class="py-2 px-6 bg-stone-900 text-white font-bold uppercase tracking-widest hover:bg-stone-700 transition-colors text-sm"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 px-6"
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+          type="button"
         >
           Done
         </button>
@@ -989,16 +1227,26 @@ exports[`VoiceSettings rendering should match snapshot with different selected v
 exports[`VoiceSettings rendering should match snapshot with useTone disabled 1`] = `
 <div>
   <div
-    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.6);"
   >
     <div
-      class="bg-[#f5f5f4] border-2 border-stone-900 w-full max-w-2xl shadow-[12px_12px_0px_rgba(0,0,0,1)] relative max-h-[90vh] flex flex-col"
+      aria-labelledby="voice-settings-title-_r_a_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-5 border-b-2 border-stone-900 bg-stone-800 flex justify-between items-center"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="voice-settings-title-_r_a_"
+          style="color: rgb(255, 255, 255);"
         >
           <span
             data-testid="volume-icon"
@@ -1007,469 +1255,578 @@ exports[`VoiceSettings rendering should match snapshot with useTone disabled 1`]
           </span>
           Voice Settings
         </h2>
-        <button
-          class="text-white/70 hover:text-white transition-colors"
-        >
-          <span
-            data-testid="x-icon"
-          >
-            X
-          </span>
-        </button>
-      </div>
-      <div
-        class="p-4 bg-white border-b-2 border-stone-300"
-      >
         <div
-          class="flex items-center justify-between"
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <div>
-            <label
-              class="block text-xs font-bold text-stone-600 uppercase mb-1"
-            >
-              Voice Tone
-            </label>
-            <p
-              class="text-xs text-stone-500"
-            >
-              Skips the emotional tone request, saving tokens each turn.
-            </p>
-            <p
-              class="text-xs text-stone-500 mt-1 italic"
-            >
-              Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
-            </p>
-          </div>
           <button
-            class="relative w-14 h-7 rounded-full transition-colors bg-stone-300"
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(255, 255, 255);"
+            title="Close"
+            type="button"
           >
-            <div
-              class="absolute top-1 w-5 h-5 bg-white rounded-full transition-transform shadow translate-x-1"
-            />
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
           </button>
         </div>
       </div>
       <div
-        class="p-4 bg-white border-b-2 border-stone-300"
+        class="p-4 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #d6d3d1;"
       >
-        <label
-          class="block text-xs font-bold text-stone-600 uppercase mb-2"
+        <div
+          class="flex items-center justify-between gap-4"
         >
-          Preview Text
-        </label>
-        <input
-          class="w-full bg-stone-50 border-2 border-stone-300 p-3 text-stone-900 focus:border-stone-900 outline-none font-mono text-sm"
-          placeholder="Type text to preview..."
-          type="text"
-          value="Hello! This is a preview of how I sound. Each voice has its own unique character and personality."
-        />
+          <div
+            class="min-w-0 flex items-start gap-3"
+          >
+            <div
+              class="min-w-0"
+            >
+              <span
+                class="text-xs font-bold uppercase tracking-widest block"
+                id="toggle-_r_b_-label"
+                style="color: rgb(120, 113, 108);"
+              >
+                Voice Tone
+              </span>
+              <span
+                class="text-xs font-normal block"
+                id="toggle-_r_b_-desc"
+                style="color: rgb(120, 113, 108);"
+              >
+                Skips the emotional tone request, saving tokens each turn.
+              </span>
+            </div>
+          </div>
+          <button
+            aria-checked="false"
+            aria-describedby="toggle-_r_b_-desc"
+            aria-labelledby="toggle-_r_b_-label"
+            class="relative w-14 h-7 rounded-full transition-colors flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            role="switch"
+            style="background-color: rgb(231, 229, 228); border-width: 2px; border-style: solid; border-color: #1c1917;"
+            type="button"
+          >
+            <span
+              class="absolute top-0.5 w-5 h-5 rounded-full transition-transform"
+              style="background-color: rgb(255, 255, 255); transform: translateX(0.125rem);"
+            />
+          </button>
+        </div>
+        <p
+          class="text-xs font-normal mt-1 italic"
+          style="color: rgb(120, 113, 108);"
+        >
+          Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
+        </p>
       </div>
       <div
-        class="flex-1 overflow-y-auto p-4"
+        class="p-4 flex-shrink-0"
+        style="background-color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #d6d3d1;"
+      >
+        <div
+          class="flex flex-col gap-1.5"
+        >
+          <label
+            class="text-xs font-bold uppercase tracking-widest"
+            for="field-_r_c_"
+            style="color: rgb(120, 113, 108);"
+          >
+            Preview Text
+          </label>
+          <input
+            class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed font-mono"
+            id="field-_r_c_"
+            placeholder="Type text to preview..."
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-color: #1c1917;"
+            type="text"
+            value="Hello! This is a preview of how I sound. Each voice has its own unique character and personality."
+          />
+        </div>
+      </div>
+      <div
+        class="p-4 overflow-y-auto flex-1 min-h-0"
       >
         <div
           class="grid gap-3"
         >
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-stone-800 border-stone-800 text-white shadow-[4px_4px_0px_#a8a29e]"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-width: 2px; border-style: solid; border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="true"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div
-                  class="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center"
-                >
-                  <span
-                    data-testid="check-icon"
-                  >
-                    Check
-                  </span>
-                </div>
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-white"
-                  >
-                    Alloy
-                  </h3>
-                  <p
-                    class="text-xs text-stone-300"
-                  >
-                    Neutral, balanced, versatile
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-white/20 hover:bg-white/30 text-white disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+                style="background-color: rgb(22, 101, 52);"
               >
                 <span
-                  data-testid="play-icon"
+                  data-testid="check-icon"
                 >
-                  Play
+                  Check
                 </span>
-              </button>
-            </div>
+              </span>
+              <span
+                class="min-w-0"
+              >
+                <span
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(255, 255, 255);"
+                >
+                  Alloy
+                </span>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(214, 211, 209);"
+                >
+                  Neutral, balanced, versatile
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Alloy"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgba(255, 255, 255, 0.2); color: rgb(255, 255, 255);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Ash
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Warm, conversational, friendly
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Ash
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Warm, conversational, friendly
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Ash"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Ballad
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Expressive, melodic, storytelling
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Ballad
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Expressive, melodic, storytelling
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Ballad"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Coral
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Clear, professional, engaging
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Coral
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Clear, professional, engaging
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Coral"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Echo
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Warm, soft, comforting
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Echo
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Warm, soft, comforting
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Echo"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Fable
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Dramatic, British accent, theatrical
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Fable
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Dramatic, British accent, theatrical
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Fable"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Nova
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Energetic, bright, youthful
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Nova
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Energetic, bright, youthful
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Nova"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Onyx
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Deep, authoritative, masculine
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Onyx
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Deep, authoritative, masculine
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Onyx"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Sage
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Calm, wise, measured
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Sage
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Calm, wise, measured
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Sage"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Shimmer
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Gentle, soft, feminine
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Shimmer
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Gentle, soft, feminine
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Shimmer"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
           <div
-            class="p-4 border-2 transition-all cursor-pointer clickable click-card bg-white border-stone-300 hover:border-stone-900 text-stone-700"
+            class="p-4 flex items-center justify-between gap-3 transition-all"
+            style="background-color: rgb(255, 255, 255); color: rgb(68, 64, 60); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
           >
-            <div
-              class="flex items-center justify-between"
+            <button
+              aria-pressed="false"
+              class="flex-1 min-w-0 flex items-center gap-3 text-left clickable click-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              type="button"
             >
-              <div
-                class="flex items-center gap-3"
-              >
-                <div>
-                  <h3
-                    class="font-bold uppercase text-lg text-stone-900"
-                  >
-                    Verse
-                  </h3>
-                  <p
-                    class="text-xs text-stone-500"
-                  >
-                    Poetic, artistic, expressive
-                  </p>
-                </div>
-              </div>
-              <button
-                class="p-3 transition-colors bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50"
-                title="Preview voice"
+              <span
+                class="min-w-0"
               >
                 <span
-                  data-testid="play-icon"
+                  class="text-lg font-bold block uppercase"
+                  style="color: rgb(28, 25, 23);"
                 >
-                  Play
+                  Verse
                 </span>
-              </button>
-            </div>
+                <span
+                  class="text-xs font-normal block"
+                  style="color: rgb(120, 113, 108);"
+                >
+                  Poetic, artistic, expressive
+                </span>
+              </span>
+            </button>
+            <button
+              aria-label="Preview voice Verse"
+              class="p-3 flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="background-color: rgb(231, 229, 228); color: rgb(68, 64, 60);"
+              title="Preview voice"
+              type="button"
+            >
+              <span
+                data-testid="play-icon"
+              >
+                Play
+              </span>
+            </button>
           </div>
         </div>
       </div>
       <div
-        class="p-4 border-t-2 border-stone-300 bg-stone-50 flex justify-between items-center"
+        class="flex items-center gap-3 flex-shrink-0 justify-between p-4"
+        style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1; background-color: rgb(255, 255, 255);"
       >
         <p
-          class="text-xs text-stone-500 font-mono"
+          class="text-xs font-normal font-mono"
+          style="color: rgb(120, 113, 108);"
         >
-          Selected: 
-          <span
-            class="font-bold text-stone-900"
+          Selected:
+           
+          <strong
+            class="text-xs font-bold inline"
+            style="color: rgb(28, 25, 23);"
           >
             Alloy
-          </span>
+          </strong>
         </p>
         <button
-          class="py-2 px-6 bg-stone-900 text-white font-bold uppercase tracking-widest hover:bg-stone-700 transition-colors text-sm"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 px-6"
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+          type="button"
         >
           Done
         </button>

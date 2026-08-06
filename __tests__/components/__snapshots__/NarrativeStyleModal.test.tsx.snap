@@ -3,16 +3,26 @@
 exports[`NarrativeStyleModal rendering should match snapshot when open in auto mode 1`] = `
 <div>
   <div
-    class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.7);"
   >
     <div
-      class="bg-white border-4 border-stone-900 w-full max-w-2xl shadow-[8px_8px_0px_rgba(0,0,0,1)] max-h-[90vh] flex flex-col"
+      aria-labelledby="narrative-style-title-_r_2_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 8px 8px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 border-b-4 border-stone-900 bg-stone-900 flex justify-between items-center flex-shrink-0"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="narrative-style-title-_r_2_"
+          style="color: rgb(255, 255, 255);"
         >
           <span
             data-testid="sparkles-icon"
@@ -21,62 +31,93 @@ exports[`NarrativeStyleModal rendering should match snapshot when open in auto m
           </span>
           Narrative Style Editor
         </h2>
-        <button
-          class="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Cancel"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(255, 255, 255);"
+            title="Cancel"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
-        class="p-5 space-y-5 overflow-y-auto flex-1"
+        class="p-5 space-y-5 overflow-y-auto flex-1 min-h-0"
       >
         <div
           class="grid grid-cols-2 gap-3"
         >
           <button
-            class="p-4 border-3 text-left transition-all bg-stone-900 text-white border-stone-900 shadow-[4px_4px_0px_rgba(0,0,0,0.3)]"
+            aria-pressed="true"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+            type="button"
           >
-            <h3
-              class="font-black uppercase text-sm"
+            <span
+              class="flex-1 min-w-0 block"
             >
-              Auto Mode
-            </h3>
-            <p
-              class="text-xs mt-1 text-stone-300"
-            >
-              AI adapts to each scene automatically
-            </p>
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
+              >
+                Auto Mode
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
+              >
+                AI adapts to each scene automatically
+              </span>
+            </span>
           </button>
           <button
-            class="p-4 border-3 text-left transition-all bg-stone-100 text-stone-700 border-stone-300 hover:border-stone-700"
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+            type="button"
           >
-            <h3
-              class="font-black uppercase text-sm"
+            <span
+              class="flex-1 min-w-0 block"
             >
-              Custom Style
-            </h3>
-            <p
-              class="text-xs mt-1 text-stone-500"
-            >
-              Define your preferred writing style
-            </p>
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
+              >
+                Custom Style
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
+              >
+                Define your preferred writing style
+              </span>
+            </span>
           </button>
         </div>
       </div>
       <div
-        class="p-4 border-t-4 border-stone-900 bg-stone-100 flex gap-3 flex-shrink-0"
+        class="flex items-center gap-3 flex-shrink-0 justify-between p-4"
+        style="border-top-width: 2px; border-top-style: solid; border-color: #1c1917; background-color: rgb(231, 229, 228);"
       >
         <button
-          class="flex-1 py-3 px-4 bg-white text-stone-700 font-black uppercase text-sm border-2 border-stone-300 hover:border-stone-900 transition-colors"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
+          style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem;"
+          type="button"
         >
           Cancel
         </button>
         <button
-          class="flex-1 py-3 px-4 bg-stone-900 text-white font-black uppercase text-sm tracking-wide hover:bg-stone-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 border-2 border-stone-900"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem;"
+          type="button"
         >
           Save
         </button>
@@ -89,16 +130,26 @@ exports[`NarrativeStyleModal rendering should match snapshot when open in auto m
 exports[`NarrativeStyleModal rendering should match snapshot when open in custom mode 1`] = `
 <div>
   <div
-    class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.7);"
   >
     <div
-      class="bg-white border-4 border-stone-900 w-full max-w-2xl shadow-[8px_8px_0px_rgba(0,0,0,1)] max-h-[90vh] flex flex-col"
+      aria-labelledby="narrative-style-title-_r_3_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 8px 8px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 border-b-4 border-stone-900 bg-stone-900 flex justify-between items-center flex-shrink-0"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="narrative-style-title-_r_3_"
+          style="color: rgb(255, 255, 255);"
         >
           <span
             data-testid="sparkles-icon"
@@ -107,56 +158,83 @@ exports[`NarrativeStyleModal rendering should match snapshot when open in custom
           </span>
           Narrative Style Editor
         </h2>
-        <button
-          class="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Cancel"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(255, 255, 255);"
+            title="Cancel"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
-        class="p-5 space-y-5 overflow-y-auto flex-1"
+        class="p-5 space-y-5 overflow-y-auto flex-1 min-h-0"
       >
         <div
           class="grid grid-cols-2 gap-3"
         >
           <button
-            class="p-4 border-3 text-left transition-all bg-stone-100 text-stone-700 border-stone-300 hover:border-stone-900"
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+            type="button"
           >
-            <h3
-              class="font-black uppercase text-sm"
+            <span
+              class="flex-1 min-w-0 block"
             >
-              Auto Mode
-            </h3>
-            <p
-              class="text-xs mt-1 text-stone-500"
-            >
-              AI adapts to each scene automatically
-            </p>
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
+              >
+                Auto Mode
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
+              >
+                AI adapts to each scene automatically
+              </span>
+            </span>
           </button>
           <button
-            class="p-4 border-3 text-left transition-all bg-stone-700 text-white border-stone-800 shadow-[4px_4px_0px_rgba(0,0,0,0.3)]"
+            aria-pressed="true"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+            type="button"
           >
-            <h3
-              class="font-black uppercase text-sm"
+            <span
+              class="flex-1 min-w-0 block"
             >
-              Custom Style
-            </h3>
-            <p
-              class="text-xs mt-1 text-stone-300"
-            >
-              Define your preferred writing style
-            </p>
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
+              >
+                Custom Style
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
+              >
+                Define your preferred writing style
+              </span>
+            </span>
           </button>
         </div>
         <div
           class="space-y-4"
         >
           <div
-            class="flex gap-3 bg-stone-100 border-2 border-stone-300 p-3"
+            class="p-3 flex gap-3"
+            style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1; border-radius: 0;"
           >
             <span
               data-testid="info-icon"
@@ -164,32 +242,38 @@ exports[`NarrativeStyleModal rendering should match snapshot when open in custom
               Info
             </span>
             <div>
-              <p
-                class="text-xs font-bold uppercase tracking-wide text-stone-600"
+              <span
+                class="text-xs font-bold uppercase tracking-widest block"
+                style="color: rgb(68, 64, 60);"
               >
                 How to describe your style
-              </p>
-              <p
-                class="text-xs text-stone-600 mt-1 leading-relaxed"
+              </span>
+              <span
+                class="text-xs font-normal block mt-1 leading-relaxed"
+                style="color: rgb(68, 64, 60);"
               >
                 Describe how you want the story to be told.
-              </p>
+              </span>
             </div>
           </div>
           <div
             class="relative"
           >
             <textarea
-              class="w-full bg-stone-50 border-3 border-stone-300 p-4 pr-12 text-sm text-stone-900 focus:border-stone-600 outline-none min-h-[120px] font-medium"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed pr-12 min-h-[120px] font-medium"
               placeholder="Describe your narrative style..."
+              rows="4"
+              style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-color: #1c1917;"
             />
             <div
               class="absolute top-3 right-3"
             />
           </div>
           <button
-            class="w-full py-3 bg-stone-800 text-white font-black uppercase tracking-wide hover:bg-stone-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 border-2 border-stone-900 shadow-[4px_4px_0px_rgba(0,0,0,0.2)]"
+            class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
             disabled=""
+            style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem;"
+            type="button"
           >
             <span
               data-testid="sparkles-icon"
@@ -201,16 +285,21 @@ exports[`NarrativeStyleModal rendering should match snapshot when open in custom
         </div>
       </div>
       <div
-        class="p-4 border-t-4 border-stone-900 bg-stone-100 flex gap-3 flex-shrink-0"
+        class="flex items-center gap-3 flex-shrink-0 justify-between p-4"
+        style="border-top-width: 2px; border-top-style: solid; border-color: #1c1917; background-color: rgb(231, 229, 228);"
       >
         <button
-          class="flex-1 py-3 px-4 bg-white text-stone-700 font-black uppercase text-sm border-2 border-stone-300 hover:border-stone-900 transition-colors"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
+          style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem;"
+          type="button"
         >
           Cancel
         </button>
         <button
-          class="flex-1 py-3 px-4 bg-stone-900 text-white font-black uppercase text-sm tracking-wide hover:bg-stone-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 border-2 border-stone-900"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
           disabled=""
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem;"
+          type="button"
         >
           Save
         </button>
@@ -223,16 +312,26 @@ exports[`NarrativeStyleModal rendering should match snapshot when open in custom
 exports[`NarrativeStyleModal rendering should match snapshot with custom style text 1`] = `
 <div>
   <div
-    class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.7);"
   >
     <div
-      class="bg-white border-4 border-stone-900 w-full max-w-2xl shadow-[8px_8px_0px_rgba(0,0,0,1)] max-h-[90vh] flex flex-col"
+      aria-labelledby="narrative-style-title-_r_4_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-2xl"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 8px 8px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-4 border-b-4 border-stone-900 bg-stone-900 flex justify-between items-center flex-shrink-0"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="narrative-style-title-_r_4_"
+          style="color: rgb(255, 255, 255);"
         >
           <span
             data-testid="sparkles-icon"
@@ -241,56 +340,83 @@ exports[`NarrativeStyleModal rendering should match snapshot with custom style t
           </span>
           Narrative Style Editor
         </h2>
-        <button
-          class="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Cancel"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(255, 255, 255);"
+            title="Cancel"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
-        class="p-5 space-y-5 overflow-y-auto flex-1"
+        class="p-5 space-y-5 overflow-y-auto flex-1 min-h-0"
       >
         <div
           class="grid grid-cols-2 gap-3"
         >
           <button
-            class="p-4 border-3 text-left transition-all bg-stone-100 text-stone-700 border-stone-300 hover:border-stone-900"
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+            type="button"
           >
-            <h3
-              class="font-black uppercase text-sm"
+            <span
+              class="flex-1 min-w-0 block"
             >
-              Auto Mode
-            </h3>
-            <p
-              class="text-xs mt-1 text-stone-500"
-            >
-              AI adapts to each scene automatically
-            </p>
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
+              >
+                Auto Mode
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
+              >
+                AI adapts to each scene automatically
+              </span>
+            </span>
           </button>
           <button
-            class="p-4 border-3 text-left transition-all bg-stone-700 text-white border-stone-800 shadow-[4px_4px_0px_rgba(0,0,0,0.3)]"
+            aria-pressed="true"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+            type="button"
           >
-            <h3
-              class="font-black uppercase text-sm"
+            <span
+              class="flex-1 min-w-0 block"
             >
-              Custom Style
-            </h3>
-            <p
-              class="text-xs mt-1 text-stone-300"
-            >
-              Define your preferred writing style
-            </p>
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
+              >
+                Custom Style
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
+              >
+                Define your preferred writing style
+              </span>
+            </span>
           </button>
         </div>
         <div
           class="space-y-4"
         >
           <div
-            class="flex gap-3 bg-stone-100 border-2 border-stone-300 p-3"
+            class="p-3 flex gap-3"
+            style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1; border-radius: 0;"
           >
             <span
               data-testid="info-icon"
@@ -298,24 +424,28 @@ exports[`NarrativeStyleModal rendering should match snapshot with custom style t
               Info
             </span>
             <div>
-              <p
-                class="text-xs font-bold uppercase tracking-wide text-stone-600"
+              <span
+                class="text-xs font-bold uppercase tracking-widest block"
+                style="color: rgb(68, 64, 60);"
               >
                 How to describe your style
-              </p>
-              <p
-                class="text-xs text-stone-600 mt-1 leading-relaxed"
+              </span>
+              <span
+                class="text-xs font-normal block mt-1 leading-relaxed"
+                style="color: rgb(68, 64, 60);"
               >
                 Describe how you want the story to be told.
-              </p>
+              </span>
             </div>
           </div>
           <div
             class="relative"
           >
             <textarea
-              class="w-full bg-stone-50 border-3 border-stone-300 p-4 pr-12 text-sm text-stone-900 focus:border-stone-600 outline-none min-h-[120px] font-medium"
+              class="border-2 outline-none transition-colors px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed pr-12 min-h-[120px] font-medium"
               placeholder="Describe your narrative style..."
+              rows="4"
+              style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-color: #1c1917;"
             >
               Present tense, cinematic style, focus on dialogue.
             </textarea>
@@ -324,7 +454,9 @@ exports[`NarrativeStyleModal rendering should match snapshot with custom style t
             />
           </div>
           <button
-            class="w-full py-3 bg-stone-800 text-white font-black uppercase tracking-wide hover:bg-stone-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 border-2 border-stone-900 shadow-[4px_4px_0px_rgba(0,0,0,0.2)]"
+            class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem; box-shadow: 4px 4px 0px #1c1917;"
+            type="button"
           >
             <span
               data-testid="sparkles-icon"
@@ -336,16 +468,21 @@ exports[`NarrativeStyleModal rendering should match snapshot with custom style t
         </div>
       </div>
       <div
-        class="p-4 border-t-4 border-stone-900 bg-stone-100 flex gap-3 flex-shrink-0"
+        class="flex items-center gap-3 flex-shrink-0 justify-between p-4"
+        style="border-top-width: 2px; border-top-style: solid; border-color: #1c1917; background-color: rgb(231, 229, 228);"
       >
         <button
-          class="flex-1 py-3 px-4 bg-white text-stone-700 font-black uppercase text-sm border-2 border-stone-300 hover:border-stone-900 transition-colors"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
+          style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem;"
+          type="button"
         >
           Cancel
         </button>
         <button
-          class="flex-1 py-3 px-4 bg-stone-900 text-white font-black uppercase text-sm tracking-wide hover:bg-stone-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 border-2 border-stone-900"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 flex-1"
           disabled=""
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; padding-top: 0.75rem; padding-bottom: 0.75rem;"
+          type="button"
         >
           Save
         </button>

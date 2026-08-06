@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Loader2, MoreHorizontal, Sparkles, AlertTriangle, X, Check } from 'lucide-react';
+import { Send, MoreHorizontal, Sparkles, AlertTriangle, X, Check } from 'lucide-react';
 import { VoiceInput } from '../VoiceInput';
 import { FateToast } from '../FateToast';
 import { GameState, Language, ActionOption, FateResult } from '../../types';
@@ -10,6 +10,7 @@ import {
 	CustomActionAnalysisResult,
 } from '../../services/ai/openaiClient';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { Spinner } from '../atoms';
 
 interface ActionInputProps {
 	apiKey: string;
@@ -238,7 +239,7 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 				className="mb-3 flex items-center gap-2 text-[10px] md:text-xs font-bold uppercase tracking-wide"
 				style={{ color: colors.textSecondary }}
 			>
-				<Loader2 className="w-3.5 h-3.5 animate-spin" />
+				<Spinner size="sm" color={colors.textSecondary} decorative />
 				<span>{t.updatingContext || 'Atualizando memória...'}</span>
 			</div>
 		);

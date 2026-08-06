@@ -1,8 +1,32 @@
-import React, { useState, useRef, useEffect } from 'react';
+/**
+ * @fileoverview StoryCreator organism — the world-building wizard.
+ *
+ * The single largest concentration of hardcoded Tailwind in the app: 243
+ * `bg-stone-*` / `text-amber-*` / `bg-green-*` occurrences that the AI-generated
+ * palette could never reach, so the wizard stayed stone-and-amber no matter what
+ * theme the story had. Every colour now comes from `useColorsSafe()`.
+ *
+ * Also removed here: the guided narrative-style refinement flow, which existed
+ * as two near-identical ~160-line copies (before world creation and on the
+ * completion screen). It is now one local {@link NarrativeStyleRefinement}
+ * component parameterised by `showReset` / `onStart`.
+ *
+ * What was NOT migrated, and why: the overlay is still hand-rolled instead of
+ * {@link Modal}. On mobile this wizard is a full-bleed sheet — `p-0`, no border,
+ * `h-full` — and `Modal` hardcodes `p-4` on the backdrop plus `borderWidth: 2`
+ * and `max-h-[90vh]` as inline styles on the dialog, none of which a caller can
+ * override (there is no `contentStyle` prop and inline styles beat classes).
+ * Wrapping it would have turned the mobile sheet into a 90vh dialog with a
+ * 16px gutter. `role="dialog"`, `aria-modal` and `aria-labelledby` are wired by
+ * hand here; the focus trap remains missing, as it was before.
+ *
+ * @module components/StoryCreator
+ */
+
+import React, { useState, useRef, useEffect, useId } from 'react';
 import {
 	Book,
 	ArrowRight,
-	Loader2,
 	X,
 	MessageSquare,
 	Check,
@@ -14,10 +38,20 @@ import {
 	Info,
 	RotateCcw,
 } from 'lucide-react';
-import { Language } from '../types';
+import { Language, ThemeColors } from '../types';
 import { translations } from '../i18n/locales';
 import { VoiceInput } from './VoiceInput';
 import { processOnboardingStep, processNarrativeStyleStep } from '../services/ai/openaiClient';
+import { useColorsSafe } from '../hooks/useThemeColors';
+import {
+	DISABLED_CLASS,
+	FOCUS_RING_CLASS,
+	ICON_SIZE_CLASS,
+	IconComponent,
+	Z_INDEX_CLASS,
+	retroShadow,
+} from '../constants/tokens';
+import { Button, CloseButton, Heading, IconButton, Spinner, Surface, Text, TextArea } from './atoms';
 
 interface StoryCreatorProps {
 	onCreate: (config: any) => Promise<void>;
@@ -39,9 +73,376 @@ interface NarrativeStyleHistoryItem {
 	answer: string;
 }
 
+/**
+ * Appends an alpha channel to a theme colour.
+ *
+ * The wizard used `bg-amber-50` / `bg-green-100` as tinted panels. Those are
+ * fixed colours; the theme only exposes the full-strength `warning` / `success`,
+ * so the tint is produced here instead of being hardcoded.
+ *
+ * @param color - `#rrggbb` colour from the runtime theme.
+ * @param alpha - Two hex digits, e.g. `'1f'` for ~12%.
+ */
+const withAlpha = (color: string, alpha: string): string =>
+	color.startsWith('#') && color.length === 7 ? `${color}${alpha}` : color;
+
+/** The auto/custom narrative-mode toggle pair. */
+const MODE_TOGGLE_CLASS = `px-3 py-2 border-2 text-xs font-bold uppercase tracking-wide transition-colors ${FOCUS_RING_CLASS}`;
+
+/**
+ * The AI-generated answer chips. Deliberately not `Button`/`OptionCard`: both
+ * uppercase their label, and these carry free text written by the model.
+ */
+const ANSWER_OPTION_CLASS = `w-full p-3 text-left font-bold transition-all ${DISABLED_CLASS} ${FOCUS_RING_CLASS}`;
+
+/** One of the two "where does this world come from?" cards on the first screen. */
+const StartCard: React.FC<{
+	icon: IconComponent;
+	title: string;
+	description: string;
+	colors: ThemeColors;
+	onClick: () => void;
+}> = ({ icon: Icon, title, description, colors, onClick }) => (
+	<button
+		type="button"
+		onClick={onClick}
+		className={`p-4 md:p-6 text-left transition-all group ${FOCUS_RING_CLASS}`}
+		style={{
+			backgroundColor: colors.backgroundSecondary,
+			color: colors.text,
+			borderWidth: 2,
+			borderStyle: 'solid',
+			borderColor: colors.border,
+		}}
+	>
+		<Icon className="w-6 h-6 md:w-8 md:h-8 mb-3 md:mb-4" style={{ color: colors.textSecondary }} aria-hidden="true" />
+		<Text as="span" size="lg" weight="bold" className="block uppercase mb-1">
+			{title}
+		</Text>
+		<Text as="span" size="xs" tone="secondary" className="block">
+			{description}
+		</Text>
+	</button>
+);
+
+interface NarrativeStyleRefinementProps {
+	t: Record<string, string>;
+	colors: ThemeColors;
+	apiKey: string;
+	language: Language;
+	/** The raw description the player typed before refinement started. */
+	description: string;
+	history: NarrativeStyleHistoryItem[];
+	step: { question?: string; options?: string[]; isComplete: boolean; finalStyle?: string } | null;
+	loading: boolean;
+	customInputMode: boolean;
+	customInputValue: string;
+	onCustomInputModeChange: (value: boolean) => void;
+	onCustomInputValueChange: (value: string) => void;
+	onAnswer: (answer: string) => void;
+	onReset: () => void;
+	/** Shows the "start over" control in the panel header. */
+	showReset?: boolean;
+	/** When given, renders the "refine style" call to action at the bottom. */
+	onStart?: () => void;
+	className?: string;
+}
+
+/**
+ * The guided refinement conversation.
+ *
+ * Previously written twice, verbatim, in this same file — once before world
+ * creation and once on the completion screen. The only differences were whether
+ * the reset control and the start button were rendered, which are now props.
+ */
+const NarrativeStyleRefinement: React.FC<NarrativeStyleRefinementProps> = ({
+	t,
+	colors,
+	apiKey,
+	language,
+	description,
+	history,
+	step,
+	loading,
+	customInputMode,
+	customInputValue,
+	onCustomInputModeChange,
+	onCustomInputValueChange,
+	onAnswer,
+	onReset,
+	showReset = false,
+	onStart,
+	className = '',
+}) => (
+	<div
+		className={`p-4 space-y-4 ${className}`.trim()}
+		style={{
+			backgroundColor: withAlpha(colors.warning, '14'),
+			borderWidth: 2,
+			borderStyle: 'solid',
+			borderColor: withAlpha(colors.warning, '99'),
+		}}
+	>
+		{/* Header */}
+		<div className="flex items-center justify-between">
+			<span className="flex items-center gap-2">
+				<Sparkles className={ICON_SIZE_CLASS.lg} style={{ color: colors.warning }} aria-hidden="true" />
+				<Text as="span" size="sm" weight="black" uppercase style={{ color: colors.warning }}>
+					{t.narrativeStyleRefiningTitle || 'Refining Your Style'}
+				</Text>
+			</span>
+			{showReset && (
+				<Button
+					variant="ghost"
+					size="sm"
+					icon={RotateCcw}
+					shadow="none"
+					onClick={onReset}
+					style={{ color: colors.warning }}
+				>
+					{t.reset || 'Reset'}
+				</Button>
+			)}
+		</div>
+
+		{/* Original Description */}
+		<Surface tone="secondary" padding="p-3" strongBorder={false} shadow="none">
+			<Text as="span" size="xs" weight="bold" uppercase className="block mb-1" style={{ color: colors.warning }}>
+				{t.narrativeStyleYourDescription || 'Your description'}
+			</Text>
+			<Text size="sm" tone="accent">
+				{description}
+			</Text>
+		</Surface>
+
+		{/* Refinement History */}
+		{history.map((item, idx) => (
+			<div key={idx} className="space-y-2">
+				<div className="flex gap-2">
+					<span
+						className="w-7 h-7 flex items-center justify-center flex-shrink-0"
+						style={{
+							backgroundColor: withAlpha(colors.warning, '33'),
+							borderWidth: 2,
+							borderStyle: 'solid',
+							borderColor: withAlpha(colors.warning, '99'),
+						}}
+					>
+						<MessageSquare className={ICON_SIZE_CLASS.md} style={{ color: colors.warning }} aria-hidden="true" />
+					</span>
+					<Surface tone="secondary" padding="p-3" strongBorder={false} shadow="none" className="flex-1">
+						<Text size="sm" tone="accent">
+							{item.question}
+						</Text>
+					</Surface>
+				</div>
+				<div className="flex gap-2 justify-end">
+					<div className="p-3 max-w-[80%]" style={{ backgroundColor: colors.warning }}>
+						<Text size="sm" weight="bold" style={{ color: colors.buttonPrimaryText }}>
+							{item.answer}
+						</Text>
+					</div>
+				</div>
+			</div>
+		))}
+
+		{/* Current Question */}
+		{step && !step.isComplete && (
+			<div className="flex gap-2">
+				<span
+					className="w-7 h-7 flex items-center justify-center flex-shrink-0"
+					style={{
+						backgroundColor: colors.warning,
+						color: colors.buttonPrimaryText,
+						borderWidth: 2,
+						borderStyle: 'solid',
+						borderColor: colors.warning,
+					}}
+				>
+					<Sparkles className={ICON_SIZE_CLASS.md} aria-hidden="true" />
+				</span>
+				<Surface
+					tone="secondary"
+					padding="p-3"
+					shadow="none"
+					className="flex-1"
+					style={{ borderColor: colors.warning }}
+				>
+					<Text weight="bold">{step.question}</Text>
+				</Surface>
+			</div>
+		)}
+
+		{/* Loading */}
+		{loading && (
+			<div className="flex gap-2 items-center">
+				<span
+					className="w-7 h-7 flex items-center justify-center flex-shrink-0"
+					style={{
+						backgroundColor: withAlpha(colors.warning, '33'),
+						borderWidth: 2,
+						borderStyle: 'solid',
+						borderColor: withAlpha(colors.warning, '99'),
+					}}
+				>
+					<Spinner size="md" color={colors.warning} label={t.narrativeStyleAnalyzing || 'Analyzing your style...'} />
+				</span>
+				<Text size="sm" className="italic" style={{ color: colors.warning }}>
+					{t.narrativeStyleAnalyzing || 'Analyzing your style...'}
+				</Text>
+			</div>
+		)}
+
+		{/* Complete */}
+		{step?.isComplete && (
+			<div
+				className="p-4"
+				style={{
+					backgroundColor: withAlpha(colors.success, '1f'),
+					borderWidth: 2,
+					borderStyle: 'solid',
+					borderColor: colors.success,
+				}}
+			>
+				<div className="flex items-center gap-2 mb-3">
+					<Check className={ICON_SIZE_CLASS.lg} style={{ color: colors.success }} aria-hidden="true" />
+					<Text as="span" size="sm" weight="black" uppercase tone="success">
+						{t.narrativeStyleComplete || 'Style Defined'}
+					</Text>
+				</div>
+				<Surface tone="secondary" padding="p-3" strongBorder={false} shadow="none" className="max-h-32 overflow-y-auto">
+					<Text size="xs" tone="secondary" mono className="whitespace-pre-wrap">
+						{step.finalStyle}
+					</Text>
+				</Surface>
+			</div>
+		)}
+
+		{/* Options for current question */}
+		{step && !step.isComplete && step.options && !loading && (
+			<div className="space-y-2">
+				{!customInputMode ? (
+					<div className="grid grid-cols-1 gap-2">
+						{step.options.map((opt, idx) => (
+							<button
+								key={idx}
+								type="button"
+								onClick={() => onAnswer(opt)}
+								disabled={loading}
+								className={`${ANSWER_OPTION_CLASS} text-sm`}
+								style={{
+									backgroundColor: colors.backgroundSecondary,
+									color: colors.text,
+									borderWidth: 2,
+									borderStyle: 'solid',
+									borderColor: withAlpha(colors.warning, '66'),
+								}}
+							>
+								{opt}
+							</button>
+						))}
+						<button
+							type="button"
+							onClick={() => onCustomInputModeChange(true)}
+							disabled={loading}
+							className={`${ANSWER_OPTION_CLASS} text-sm flex items-center gap-2`}
+							style={{
+								backgroundColor: colors.backgroundSecondary,
+								color: colors.warning,
+								borderWidth: 2,
+								borderStyle: 'dashed',
+								borderColor: withAlpha(colors.warning, '99'),
+							}}
+						>
+							<Edit3 className={ICON_SIZE_CLASS.md} aria-hidden="true" />
+							{t.otherOption || 'Other...'}
+						</button>
+					</div>
+				) : (
+					<div className="space-y-2">
+						<Button
+							variant="ghost"
+							size="sm"
+							icon={ArrowLeft}
+							shadow="none"
+							onClick={() => {
+								onCustomInputModeChange(false);
+								onCustomInputValueChange('');
+							}}
+							style={{ color: colors.warning }}
+						>
+							{t.backToOptions || 'Back to options'}
+						</Button>
+						<div className="flex gap-2">
+							<div className="relative flex-1">
+								<TextArea
+									rows={2}
+									value={customInputValue}
+									onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => onCustomInputValueChange(e.target.value)}
+									onKeyDown={(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+										if (e.key === 'Enter' && !e.shiftKey && customInputValue.trim()) {
+											e.preventDefault();
+											onAnswer(customInputValue);
+										}
+									}}
+									className="pr-10 text-sm"
+									elevated={false}
+									placeholder={t.typeYourAnswer || 'Type your answer...'}
+									disabled={loading}
+									autoFocus
+									style={{ borderColor: withAlpha(colors.warning, '99') }}
+								/>
+								<div className="absolute right-2 top-2">
+									<VoiceInput
+										apiKey={apiKey}
+										language={language}
+										onTranscription={(text) => onCustomInputValueChange(text)}
+									/>
+								</div>
+							</div>
+							<Button
+								variant="primary"
+								icon={ArrowRight}
+								shadow="none"
+								aria-label={t.typeYourAnswer || 'Send answer'}
+								onClick={() => onAnswer(customInputValue)}
+								disabled={!customInputValue.trim() || loading}
+								className="px-4"
+								style={{ backgroundColor: colors.warning, borderColor: colors.warning }}
+							/>
+						</div>
+					</div>
+				)}
+			</div>
+		)}
+
+		{/* Start refinement button (shown when not yet started) */}
+		{onStart && (
+			<Button
+				variant="primary"
+				fullWidth
+				icon={Sparkles}
+				loading={loading}
+				disabled={loading}
+				onClick={onStart}
+				style={{
+					backgroundColor: colors.warning,
+					borderColor: colors.warning,
+					paddingTop: '0.75rem',
+					paddingBottom: '0.75rem',
+				}}
+			>
+				{t.narrativeStyleRefineBtn || 'Refine Style'}
+			</Button>
+		)}
+	</div>
+);
+
 export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating, onCancel, language }) => {
 	const apiKey = localStorage.getItem('infinitum_api_key') || '';
 	const t = translations[language];
+	const colors = useColorsSafe();
+	const titleId = `story-creator-title-${useId()}`;
 
 	// State for the Dynamic Flow
 	const [started, setStarted] = useState(false);
@@ -115,7 +516,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 					: language === 'es'
 						? '¿Cuál es el nombre del Universo donde quieres jugar?'
 						: language === 'fr'
-							? 'Quel est le nom de l\'Univers où vous voulez jouer ?'
+							? "Quel est le nom de l'Univers où vous voulez jouer ?"
 							: language === 'ru'
 								? 'Как называется Вселенная, в которой вы хотите играть?'
 								: language === 'zh'
@@ -162,7 +563,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 				apiKey,
 				[...history, { question: currentStep.question, answer }],
 				universeType,
-				language,
+				language
 			);
 			setCurrentStep(response);
 		} catch {
@@ -210,7 +611,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 				apiKey,
 				[...truncatedHistory, { question: editedQuestion, answer: newAnswer }],
 				universeType,
-				language,
+				language
 			);
 			setCurrentStep(response);
 		} catch {
@@ -237,7 +638,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 				[],
 				language,
 				currentStep?.finalConfig?.genre,
-				currentStep?.finalConfig?.universeName,
+				currentStep?.finalConfig?.universeName
 			);
 
 			if (result.isComplete) {
@@ -283,7 +684,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 				newHistory,
 				language,
 				currentStep?.finalConfig?.genre,
-				currentStep?.finalConfig?.universeName,
+				currentStep?.finalConfig?.universeName
 			);
 
 			if (result.isComplete) {
@@ -341,9 +742,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 
 		// Use the refined style if available
 		const finalNarrativeStyle =
-			narrativeStyleMode === 'custom'
-				? narrativeStyleStep?.finalStyle || trimmedStyle
-				: undefined;
+			narrativeStyleMode === 'custom' ? narrativeStyleStep?.finalStyle || trimmedStyle : undefined;
 
 		// Merge AI config with defaults
 		const fullConfig = {
@@ -361,316 +760,268 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 	// Check if ready to submit
 	const isReadyToSubmit =
 		currentStep?.isComplete &&
-		(narrativeStyleMode === 'auto' ||
-			(narrativeStyleMode === 'custom' && narrativeStyleStep?.isComplete));
+		(narrativeStyleMode === 'auto' || (narrativeStyleMode === 'custom' && narrativeStyleStep?.isComplete));
 
 	return (
-		<div className="fixed inset-0 bg-stone-900/50 z-50 flex items-center justify-center p-0 md:p-4 backdrop-blur-sm">
-			<div className="bg-[#f5f5f4] border-0 md:border-2 border-stone-900 w-full md:max-w-2xl flex flex-col h-full md:h-[80vh] shadow-none md:shadow-[12px_12px_0px_rgba(0,0,0,1)]">
+		<div
+			className={`fixed inset-0 ${Z_INDEX_CLASS.modal} flex items-center justify-center p-0 md:p-4 backdrop-blur-sm`}
+			style={{ backgroundColor: `${colors.text}80` }}
+		>
+			<div
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby={titleId}
+				className="w-full md:max-w-2xl flex flex-col h-full md:h-[80vh]"
+				style={{
+					backgroundColor: colors.background,
+					color: colors.text,
+					borderWidth: 2,
+					borderStyle: 'solid',
+					borderColor: colors.borderStrong,
+					boxShadow: retroShadow(colors.shadow, 'lg'),
+				}}
+			>
 				{/* Header */}
-				<div className="p-4 md:p-5 border-b-2 border-stone-900 bg-white flex justify-between items-center flex-shrink-0">
-					<h2 className="text-lg md:text-xl font-black text-stone-900 flex items-center gap-2 md:gap-3 uppercase tracking-tight">
-						<Book className="w-5 h-5 md:w-6 md:h-6" />
+				<div
+					className="p-4 md:p-5 flex justify-between items-center flex-shrink-0"
+					style={{
+						backgroundColor: colors.backgroundSecondary,
+						borderBottomWidth: 2,
+						borderBottomStyle: 'solid',
+						borderColor: colors.borderStrong,
+					}}
+				>
+					<Heading id={titleId} level={2} size="md" icon={Book} className="min-w-0">
 						{t.wizTitle}
-					</h2>
-					<button
-						onClick={onCancel}
-						className="text-stone-400 hover:text-red-500 transition-colors p-1"
-						title={t.cancel}
-						aria-label={t.cancel}
-					>
-						<X className="w-6 h-6" />
-					</button>
+					</Heading>
+					<CloseButton onClose={onCancel} tone="onLight" label={t.cancel} />
 				</div>
 
 				{/* Content Area */}
-				<div className="flex-1 overflow-y-auto p-4 md:p-6 font-mono bg-stone-100 flex flex-col">
+				<div className="flex-1 overflow-y-auto p-4 md:p-6 font-mono flex flex-col">
 					<div className="mb-4">
-						<div className="bg-white border-2 border-stone-900 p-4 md:p-5 shadow-[4px_4px_0px_#d6d3d1]">
+						<Surface tone="secondary" padding="p-4 md:p-5">
 							<div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
 								<div>
-									<p className="text-xs font-bold uppercase text-stone-500">{t.narrativeStyleHeading}</p>
-									<p className="text-[11px] text-stone-500">{t.narrativeStyleHelper}</p>
+									<Text as="span" size="xs" weight="bold" uppercase tone="secondary" className="block">
+										{t.narrativeStyleHeading}
+									</Text>
+									<Text as="span" size="xs" tone="secondary" className="block">
+										{t.narrativeStyleHelper}
+									</Text>
 								</div>
 								<div className="flex gap-2">
 									<button
+										type="button"
+										aria-pressed={narrativeStyleMode === 'auto'}
 										onClick={() => setNarrativeStyleMode('auto')}
-										className={`px-3 py-2 border-2 text-[11px] font-bold uppercase tracking-wide transition-colors ${
+										className={MODE_TOGGLE_CLASS}
+										style={
 											narrativeStyleMode === 'auto'
-												? 'bg-stone-900 text-white border-stone-900'
-												: 'bg-white text-stone-500 border-stone-300 hover:border-stone-900'
-										}`}
+												? {
+														backgroundColor: colors.buttonPrimary,
+														color: colors.buttonPrimaryText,
+														borderColor: colors.borderStrong,
+													}
+												: {
+														backgroundColor: colors.backgroundSecondary,
+														color: colors.textSecondary,
+														borderColor: colors.border,
+													}
+										}
 									>
 										{t.narrativeStyleAuto}
 									</button>
 									<button
+										type="button"
+										aria-pressed={narrativeStyleMode === 'custom'}
 										onClick={() => setNarrativeStyleMode('custom')}
-										className={`px-3 py-2 border-2 text-[11px] font-bold uppercase tracking-wide transition-colors ${
+										className={MODE_TOGGLE_CLASS}
+										style={
 											narrativeStyleMode === 'custom'
-												? 'bg-amber-500 text-white border-amber-600'
-												: 'bg-white text-stone-500 border-stone-300 hover:border-amber-500'
-										}`}
+												? {
+														backgroundColor: colors.warning,
+														color: colors.buttonPrimaryText,
+														borderColor: colors.warning,
+													}
+												: {
+														backgroundColor: colors.backgroundSecondary,
+														color: colors.textSecondary,
+														borderColor: colors.border,
+													}
+										}
 									>
 										{t.narrativeStyleCustom}
 									</button>
 								</div>
 							</div>
+
 							{narrativeStyleMode === 'custom' && !isNarrativeStyleRefining && (
 								<div className="mt-4 space-y-3">
-									<div className="flex gap-3 bg-amber-50 border-2 border-amber-200 p-3">
-										<Info className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+									<div
+										className="flex gap-3 p-3"
+										style={{
+											backgroundColor: withAlpha(colors.warning, '14'),
+											borderWidth: 2,
+											borderStyle: 'solid',
+											borderColor: withAlpha(colors.warning, '55'),
+										}}
+									>
+										<Info
+											className={`${ICON_SIZE_CLASS.md} mt-0.5 flex-shrink-0`}
+											style={{ color: colors.warning }}
+											aria-hidden="true"
+										/>
 										<div>
-											<p className="text-[11px] font-bold uppercase tracking-wide text-amber-700">
+											<Text
+												as="span"
+												size="xs"
+												weight="bold"
+												uppercase
+												className="block"
+												style={{ color: colors.warning }}
+											>
 												{t.narrativeStyleInfoTitle}
-											</p>
-											<p className="text-[11px] text-amber-800 leading-snug">{t.narrativeStyleInfoBody}</p>
+											</Text>
+											<Text as="span" size="xs" tone="accent" className="block leading-snug">
+												{t.narrativeStyleInfoBody}
+											</Text>
 										</div>
 									</div>
+
 									<div className="relative">
-										<textarea
+										<TextArea
 											value={customNarrativeStyle}
-											onChange={(e) => setCustomNarrativeStyle(e.target.value)}
-											className="w-full bg-stone-50 border-2 border-stone-400 p-3 pr-12 text-sm text-stone-900 focus:border-amber-500 outline-none min-h-[100px]"
+											onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCustomNarrativeStyle(e.target.value)}
+											className="pr-12 min-h-[100px]"
+											elevated={false}
 											placeholder={t.narrativeStylePlaceholder}
-										></textarea>
+										/>
 										<div className="absolute right-3 top-3">
 											<VoiceInput
 												apiKey={apiKey}
 												language={language}
 												onTranscription={(text) => setCustomNarrativeStyle((prev) => (prev ? `${prev} ${text}` : text))}
-												className="text-stone-400 hover:text-amber-600"
 											/>
 										</div>
 									</div>
+
 									{/* Refine Style button - visible when there's text */}
 									{customNarrativeStyle.trim() && (
-										<button
-											onClick={handleStartNarrativeStyleRefinement}
+										<Button
+											variant="primary"
+											fullWidth
+											icon={Sparkles}
+											loading={narrativeStyleLoading}
 											disabled={narrativeStyleLoading}
-											className="w-full py-3 bg-amber-500 text-white font-black uppercase tracking-wide hover:bg-amber-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 border-2 border-amber-600"
+											onClick={handleStartNarrativeStyleRefinement}
+											style={{
+												backgroundColor: colors.warning,
+												borderColor: colors.warning,
+												paddingTop: '0.75rem',
+												paddingBottom: '0.75rem',
+											}}
 										>
-											{narrativeStyleLoading ? (
-												<Loader2 className="w-5 h-5 animate-spin" />
-											) : (
-												<Sparkles className="w-5 h-5" />
-											)}
 											{t.narrativeStyleRefineBtn || 'Refine Style'}
-										</button>
+										</Button>
 									)}
 								</div>
 							)}
+
 							{/* Narrative Style Refinement Flow (shown when refining, before world creation) */}
 							{narrativeStyleMode === 'custom' && isNarrativeStyleRefining && (
-								<div className="mt-4 border-3 border-amber-400 bg-amber-50 p-4 space-y-4">
-									{/* Header */}
-									<div className="flex items-center justify-between">
-										<div className="flex items-center gap-2 text-amber-800">
-											<Sparkles className="w-5 h-5" />
-											<span className="font-black uppercase text-sm">
-												{t.narrativeStyleRefiningTitle || 'Refining Your Style'}
-											</span>
-										</div>
-										<button
-											onClick={handleResetNarrativeStyle}
-											className="flex items-center gap-1 text-xs text-amber-600 hover:text-amber-800 font-bold uppercase"
-										>
-											<RotateCcw className="w-3 h-3" />
-											{t.reset || 'Reset'}
-										</button>
-									</div>
-
-									{/* Original Description */}
-									<div className="bg-white border-2 border-amber-200 p-3">
-										<span className="text-[10px] font-bold uppercase text-amber-600 block mb-1">
-											{t.narrativeStyleYourDescription || 'Your description'}
-										</span>
-										<p className="text-sm text-stone-700">{customNarrativeStyle}</p>
-									</div>
-
-									{/* Refinement History */}
-									{narrativeStyleHistory.map((item, idx) => (
-										<div key={idx} className="space-y-2">
-											<div className="flex gap-2">
-												<div className="w-7 h-7 bg-amber-200 border-2 border-amber-400 flex items-center justify-center flex-shrink-0">
-													<MessageSquare className="w-4 h-4 text-amber-700" />
-												</div>
-												<div className="bg-white border-2 border-amber-200 p-3 text-sm text-stone-700 flex-1">
-													{item.question}
-												</div>
-											</div>
-											<div className="flex gap-2 justify-end">
-												<div className="bg-amber-600 text-white p-3 text-sm font-bold max-w-[80%]">
-													{item.answer}
-												</div>
-											</div>
-										</div>
-									))}
-
-									{/* Current Question */}
-									{narrativeStyleStep && !narrativeStyleStep.isComplete && (
-										<div className="flex gap-2">
-											<div className="w-7 h-7 bg-amber-600 border-2 border-amber-700 flex items-center justify-center flex-shrink-0 text-white">
-												<Sparkles className="w-4 h-4" />
-											</div>
-											<div className="bg-white border-3 border-amber-600 p-3 text-stone-900 font-bold flex-1">
-												{narrativeStyleStep.question}
-											</div>
-										</div>
-									)}
-
-									{/* Loading */}
-									{narrativeStyleLoading && (
-										<div className="flex gap-2 items-center">
-											<div className="w-7 h-7 bg-amber-200 border-2 border-amber-400 flex items-center justify-center flex-shrink-0">
-												<Loader2 className="w-4 h-4 animate-spin text-amber-600" />
-											</div>
-											<span className="text-amber-600 italic text-sm">
-												{t.narrativeStyleAnalyzing || 'Analyzing your style...'}
-											</span>
-										</div>
-									)}
-
-									{/* Complete */}
-									{narrativeStyleStep?.isComplete && (
-										<div className="bg-green-100 border-3 border-green-600 p-4">
-											<div className="flex items-center gap-2 text-green-800 mb-3">
-												<Check className="w-5 h-5" />
-												<span className="font-black uppercase text-sm">
-													{t.narrativeStyleComplete || 'Style Defined'}
-												</span>
-											</div>
-											<div className="bg-white border-2 border-green-200 p-3 text-xs text-stone-600 font-mono whitespace-pre-wrap max-h-32 overflow-y-auto">
-												{narrativeStyleStep.finalStyle}
-											</div>
-										</div>
-									)}
-
-									{/* Options for current question */}
-									{narrativeStyleStep && !narrativeStyleStep.isComplete && narrativeStyleStep.options && !narrativeStyleLoading && (
-										<div className="space-y-2">
-											{!isNarrativeStyleCustomInput ? (
-												<div className="grid grid-cols-1 gap-2">
-													{narrativeStyleStep.options.map((opt, idx) => (
-														<button
-															key={idx}
-															onClick={() => handleNarrativeStyleAnswer(opt)}
-															disabled={narrativeStyleLoading}
-															className="p-3 border-2 border-amber-300 bg-white hover:border-amber-600 hover:bg-amber-50 text-left font-bold text-sm transition-all disabled:opacity-50"
-														>
-															{opt}
-														</button>
-													))}
-													<button
-														onClick={() => setIsNarrativeStyleCustomInput(true)}
-														disabled={narrativeStyleLoading}
-														className="p-3 border-2 border-dashed border-amber-400 bg-white hover:border-amber-600 text-left font-bold text-sm flex items-center gap-2 text-amber-700"
-													>
-														<Edit3 className="w-4 h-4" />
-														{t.otherOption || 'Other...'}
-													</button>
-												</div>
-											) : (
-												<div className="space-y-2">
-													<button
-														onClick={() => {
-															setIsNarrativeStyleCustomInput(false);
-															setNarrativeStyleInputValue('');
-														}}
-														className="flex items-center gap-2 text-amber-600 hover:text-amber-800 text-xs font-bold uppercase"
-													>
-														<ArrowLeft className="w-3 h-3" />
-														{t.backToOptions || 'Back to options'}
-													</button>
-													<div className="flex gap-2">
-														<div className="relative flex-1">
-															<textarea
-																rows={2}
-																value={narrativeStyleInputValue}
-																onChange={(e) => setNarrativeStyleInputValue(e.target.value)}
-																onKeyDown={(e) => {
-																	if (e.key === 'Enter' && !e.shiftKey && narrativeStyleInputValue.trim()) {
-																		e.preventDefault();
-																		handleNarrativeStyleAnswer(narrativeStyleInputValue);
-																	}
-																}}
-																className="w-full bg-white border-2 border-amber-400 p-3 pr-10 text-sm text-stone-900 focus:border-amber-600 outline-none"
-																placeholder={t.typeYourAnswer || 'Type your answer...'}
-																disabled={narrativeStyleLoading}
-																autoFocus
-															/>
-															<div className="absolute right-2 top-2">
-																<VoiceInput
-																	apiKey={apiKey}
-																	language={language}
-																	onTranscription={(text) => setNarrativeStyleInputValue(text)}
-																	className="text-amber-400 hover:text-amber-600"
-																/>
-															</div>
-														</div>
-														<button
-															onClick={() => handleNarrativeStyleAnswer(narrativeStyleInputValue)}
-															disabled={!narrativeStyleInputValue.trim() || narrativeStyleLoading}
-															className="bg-amber-600 text-white px-4 font-bold disabled:opacity-50 hover:bg-amber-700 transition-colors"
-														>
-															<ArrowRight className="w-5 h-5" />
-														</button>
-													</div>
-												</div>
-											)}
-										</div>
-									)}
-								</div>
+								<NarrativeStyleRefinement
+									className="mt-4"
+									t={t}
+									colors={colors}
+									apiKey={apiKey}
+									language={language}
+									description={customNarrativeStyle}
+									history={narrativeStyleHistory}
+									step={narrativeStyleStep}
+									loading={narrativeStyleLoading}
+									customInputMode={isNarrativeStyleCustomInput}
+									customInputValue={narrativeStyleInputValue}
+									onCustomInputModeChange={setIsNarrativeStyleCustomInput}
+									onCustomInputValueChange={setNarrativeStyleInputValue}
+									onAnswer={handleNarrativeStyleAnswer}
+									onReset={handleResetNarrativeStyle}
+									showReset
+								/>
 							)}
-						</div>
+						</Surface>
 					</div>
 
 					{/* Phase 1: Selection */}
 					{!started && (
 						<div className="flex-1 flex flex-col justify-center space-y-6 md:space-y-8 animate-fade-in">
 							<div className="text-center">
-								<h3 className="text-xl md:text-2xl font-bold uppercase mb-2">{t.wizWorld}</h3>
-								<p className="text-stone-500 text-sm md:text-base">Select source data for world generation.</p>
+								<Heading level={3} size="lg" className="justify-center mb-2">
+									{t.wizWorld}
+								</Heading>
+								<Text size="sm" tone="secondary" className="md:text-base">
+									Select source data for world generation.
+								</Text>
 							</div>
 
 							<div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-								<button
+								<StartCard
+									icon={Sparkles}
+									title={t.wizOriginal}
+									description={t.wizOriginalDesc}
+									colors={colors}
 									onClick={() => handleStart('original')}
-									className="p-4 md:p-6 border-2 border-stone-400 bg-white hover:border-stone-900 active:bg-stone-50 hover:shadow-[4px_4px_0px_#1c1917] transition-all group text-left"
-								>
-									<Sparkles className="w-6 h-6 md:w-8 md:h-8 mb-3 md:mb-4 text-stone-400 group-hover:text-yellow-600" />
-									<div className="font-bold text-base md:text-lg uppercase mb-1">{t.wizOriginal}</div>
-									<div className="text-xs text-stone-500">{t.wizOriginalDesc}</div>
-								</button>
-
-								<button
+								/>
+								<StartCard
+									icon={Database}
+									title={t.wizExisting}
+									description={t.wizExistingDesc}
+									colors={colors}
 									onClick={() => handleStart('existing')}
-									className="p-4 md:p-6 border-2 border-stone-400 bg-white hover:border-stone-900 active:bg-stone-50 hover:shadow-[4px_4px_0px_#1c1917] transition-all group text-left"
-								>
-									<Database className="w-6 h-6 md:w-8 md:h-8 mb-3 md:mb-4 text-stone-400 group-hover:text-blue-600" />
-									<div className="font-bold text-base md:text-lg uppercase mb-1">{t.wizExisting}</div>
-									<div className="text-xs text-stone-500">{t.wizExistingDesc}</div>
-								</button>
+								/>
 							</div>
 
 							<div className="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-3">
 								{prepChecklist.map((item) => (
-									<div key={item.title} className="p-3 border-2 border-dashed border-stone-400 bg-white text-left">
-										<p className="text-xs font-bold uppercase tracking-wide text-stone-600">{item.title}</p>
-										<p className="text-[11px] text-stone-500 mt-1">{item.helper}</p>
+									<div
+										key={item.title}
+										className="p-3 text-left"
+										style={{
+											backgroundColor: colors.backgroundSecondary,
+											borderWidth: 2,
+											borderStyle: 'dashed',
+											borderColor: colors.border,
+										}}
+									>
+										<Text as="span" size="xs" weight="bold" uppercase tone="accent" className="block">
+											{item.title}
+										</Text>
+										<Text as="span" size="xs" tone="secondary" className="block mt-1">
+											{item.helper}
+										</Text>
 									</div>
 								))}
 							</div>
 
-							<div className="border-2 border-stone-900 bg-white p-3">
-								<div className="grid grid-cols-2 gap-2 text-[11px] md:text-xs font-bold uppercase tracking-tight text-stone-500">
+							<Surface tone="secondary" padding="p-3" shadow="none">
+								<div className="grid grid-cols-2 gap-2">
 									{systemDialSpecs.map((label) => (
-										<span key={label} className="flex items-center gap-1">
-											<ArrowRight className="w-3 h-3" /> {label}
-										</span>
+										<Text
+											key={label}
+											as="span"
+											size="xs"
+											weight="bold"
+											tone="secondary"
+											className="flex items-center gap-1 uppercase tracking-tight"
+										>
+											<ArrowRight className={ICON_SIZE_CLASS.xs} aria-hidden="true" /> {label}
+										</Text>
 									))}
 								</div>
-								<p className="text-[10px] text-stone-500 mt-3">{t.wizNote}</p>
-							</div>
+								<Text size="xs" tone="secondary" className="mt-3">
+									{t.wizNote}
+								</Text>
+							</Surface>
 						</div>
 					)}
 
@@ -682,11 +1033,31 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 								{history.map((item, idx) => (
 									<div key={idx} className="space-y-2 animate-fade-in">
 										<div className="flex gap-3">
-											<div className="w-8 h-8 bg-stone-200 border border-stone-400 flex items-center justify-center flex-shrink-0">
-												<MessageSquare className="w-4 h-4 text-stone-500" />
-											</div>
-											<div className="bg-white border border-stone-300 p-3 text-stone-800 rounded-tr-lg rounded-br-lg rounded-bl-lg shadow-sm">
-												{item.question}
+											<span
+												className="w-8 h-8 flex items-center justify-center flex-shrink-0"
+												style={{
+													backgroundColor: colors.backgroundAccent,
+													borderWidth: 1,
+													borderStyle: 'solid',
+													borderColor: colors.border,
+												}}
+											>
+												<MessageSquare
+													className={ICON_SIZE_CLASS.md}
+													style={{ color: colors.textSecondary }}
+													aria-hidden="true"
+												/>
+											</span>
+											<div
+												className="p-3 rounded-tr-lg rounded-br-lg rounded-bl-lg"
+												style={{
+													backgroundColor: colors.backgroundSecondary,
+													borderWidth: 1,
+													borderStyle: 'solid',
+													borderColor: colors.border,
+												}}
+											>
+												<Text tone="accent">{item.question}</Text>
 											</div>
 										</div>
 										<div
@@ -697,10 +1068,10 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 											{editingIndex === idx ? (
 												// Edit mode
 												<div className="flex flex-col gap-2 w-full max-w-[80%]">
-													<textarea
+													<TextArea
 														value={editValue}
-														onChange={(e) => setEditValue(e.target.value)}
-														onKeyDown={(e) => {
+														onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setEditValue(e.target.value)}
+														onKeyDown={(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
 															if (e.key === 'Enter' && !e.shiftKey && editValue.trim()) {
 																e.preventDefault();
 																handleConfirmEdit();
@@ -709,42 +1080,63 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 																handleCancelEdit();
 															}
 														}}
-														className="w-full bg-stone-50 border-2 border-amber-500 p-3 text-stone-900 focus:border-amber-600 outline-none text-sm font-bold resize-none"
+														className="text-sm font-bold"
+														noResize
+														elevated={false}
 														rows={2}
 														autoFocus
+														style={{ borderColor: colors.warning }}
 													/>
 													<div className="flex gap-2 justify-end">
-														<button
-															onClick={handleCancelEdit}
-															className="px-3 py-1.5 border-2 border-stone-300 bg-white hover:border-stone-500 text-stone-600 text-xs font-bold uppercase transition-colors flex items-center gap-1"
-														>
-															<X className="w-3 h-3" />
+														<Button variant="secondary" size="sm" icon={X} shadow="none" onClick={handleCancelEdit}>
 															{t.cancel}
-														</button>
-														<button
-															onClick={handleConfirmEdit}
+														</Button>
+														<Button
+															variant="primary"
+															size="sm"
+															icon={Check}
+															shadow="none"
 															disabled={!editValue.trim()}
-															className="px-3 py-1.5 border-2 border-amber-500 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold uppercase transition-colors flex items-center gap-1 disabled:opacity-50"
+															onClick={handleConfirmEdit}
+															style={{ backgroundColor: colors.warning, borderColor: colors.warning }}
 														>
-															<Check className="w-3 h-3" />
 															{t.confirm || 'Confirm'}
-														</button>
+														</Button>
 													</div>
 												</div>
 											) : (
 												// Display mode with edit button on hover
 												<div className="relative group">
-													<div className="bg-stone-800 text-white p-3 border border-stone-900 rounded-tl-lg rounded-bl-lg rounded-br-lg shadow-sm font-bold">
-														{item.answer}
+													<div
+														className="p-3 rounded-tl-lg rounded-bl-lg rounded-br-lg"
+														style={{
+															backgroundColor: colors.buttonPrimary,
+															color: colors.buttonPrimaryText,
+															borderWidth: 1,
+															borderStyle: 'solid',
+															borderColor: colors.borderStrong,
+														}}
+													>
+														<Text weight="bold" style={{ color: colors.buttonPrimaryText }}>
+															{item.answer}
+														</Text>
 													</div>
 													{hoveringIndex === idx && !isLoading && (
-														<button
+														<IconButton
+															icon={Edit3}
+															label={t.edit || 'Edit'}
+															size="sm"
+															padding="sm"
+															rounded
+															variant="solid"
+															className="absolute -top-2 -right-2 transform hover:scale-110"
+															color={colors.buttonPrimaryText}
 															onClick={() => handleStartEdit(idx)}
-															className="absolute -top-2 -right-2 w-7 h-7 bg-amber-500 hover:bg-amber-600 text-white rounded-full flex items-center justify-center shadow-md transition-all transform hover:scale-110 border-2 border-white"
-															title={t.edit || 'Edit'}
-														>
-															<Edit3 className="w-3.5 h-3.5" />
-														</button>
+															style={{
+																backgroundColor: colors.warning,
+																borderColor: colors.backgroundSecondary,
+															}}
+														/>
 													)}
 												</div>
 											)}
@@ -755,23 +1147,42 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 								{/* Current Question (AI) */}
 								{currentStep && !currentStep.isComplete && (
 									<div className="flex gap-3 animate-fade-in">
-										<div className="w-8 h-8 bg-stone-900 border border-stone-900 flex items-center justify-center flex-shrink-0 text-white">
-											<Sparkles className="w-4 h-4" />
-										</div>
-										<div className="bg-white border-2 border-stone-900 p-4 text-stone-900 shadow-[4px_4px_0px_#e7e5e4] text-lg font-bold">
-											{currentStep.question}
-										</div>
+										<span
+											className="w-8 h-8 flex items-center justify-center flex-shrink-0"
+											style={{
+												backgroundColor: colors.buttonPrimary,
+												color: colors.buttonPrimaryText,
+												borderWidth: 1,
+												borderStyle: 'solid',
+												borderColor: colors.borderStrong,
+											}}
+										>
+											<Sparkles className={ICON_SIZE_CLASS.md} aria-hidden="true" />
+										</span>
+										<Surface tone="secondary" padding="p-4">
+											<Text size="lg" weight="bold">
+												{currentStep.question}
+											</Text>
+										</Surface>
 									</div>
 								)}
 
 								{isLoading && (
 									<div className="flex gap-3 animate-pulse">
-										<div className="w-8 h-8 bg-stone-200 border border-stone-400 flex items-center justify-center flex-shrink-0">
-											<Loader2 className="w-4 h-4 animate-spin text-stone-500" />
-										</div>
-										<div className="text-stone-400 italic text-sm py-2 flex items-center gap-2">
+										<span
+											className="w-8 h-8 flex items-center justify-center flex-shrink-0"
+											style={{
+												backgroundColor: colors.backgroundAccent,
+												borderWidth: 1,
+												borderStyle: 'solid',
+												borderColor: colors.border,
+											}}
+										>
+											<Spinner size="md" color={colors.textSecondary} label="System processing" />
+										</span>
+										<Text size="sm" tone="secondary" className="italic py-2 flex items-center gap-2">
 											System processing...
-										</div>
+										</Text>
 									</div>
 								)}
 
@@ -782,208 +1193,68 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 							{currentStep?.isComplete && (
 								<div className="space-y-4 animate-fade-in">
 									{/* World Configuration Complete */}
-									<div className="bg-green-100 border-2 border-green-700 p-4 text-center">
-										<Check className="w-10 h-10 text-green-700 mx-auto mb-2" />
-										<h3 className="font-bold text-green-800 text-lg uppercase">
+									<div
+										className="p-4 text-center"
+										style={{
+											backgroundColor: withAlpha(colors.success, '1f'),
+											borderWidth: 2,
+											borderStyle: 'solid',
+											borderColor: colors.success,
+										}}
+									>
+										<Check className="w-10 h-10 mx-auto mb-2" style={{ color: colors.success }} aria-hidden="true" />
+										<Heading level={3} size="sm" color={colors.success} className="justify-center text-lg">
 											{t.configComplete || 'World Configuration Complete'}
-										</h3>
-										<p className="text-green-700 text-sm">
+										</Heading>
+										<Text size="sm" tone="success">
 											{t.worldGenerated || 'The world has been generated successfully.'}
-										</p>
+										</Text>
 									</div>
 
 									{/* Narrative Style Refinement Flow (only for custom mode) */}
 									{narrativeStyleMode === 'custom' && customNarrativeStyle.trim() && (
-										<div className="border-3 border-amber-400 bg-amber-50 p-4 space-y-4">
-											{/* Header */}
-											<div className="flex items-center justify-between">
-												<div className="flex items-center gap-2 text-amber-800">
-													<Sparkles className="w-5 h-5" />
-													<span className="font-black uppercase text-sm">
-														{t.narrativeStyleRefiningTitle || 'Refining Your Style'}
-													</span>
-												</div>
-												{isNarrativeStyleRefining && (
-													<button
-														onClick={handleResetNarrativeStyle}
-														className="flex items-center gap-1 text-xs text-amber-600 hover:text-amber-800 font-bold uppercase"
-													>
-														<RotateCcw className="w-3 h-3" />
-														{t.reset || 'Reset'}
-													</button>
-												)}
-											</div>
-
-											{/* Original Description */}
-											<div className="bg-white border-2 border-amber-200 p-3">
-												<span className="text-[10px] font-bold uppercase text-amber-600 block mb-1">
-													{t.narrativeStyleYourDescription || 'Your description'}
-												</span>
-												<p className="text-sm text-stone-700">{customNarrativeStyle}</p>
-											</div>
-
-											{/* Refinement History */}
-											{narrativeStyleHistory.map((item, idx) => (
-												<div key={idx} className="space-y-2">
-													<div className="flex gap-2">
-														<div className="w-7 h-7 bg-amber-200 border-2 border-amber-400 flex items-center justify-center flex-shrink-0">
-															<MessageSquare className="w-4 h-4 text-amber-700" />
-														</div>
-														<div className="bg-white border-2 border-amber-200 p-3 text-sm text-stone-700 flex-1">
-															{item.question}
-														</div>
-													</div>
-													<div className="flex gap-2 justify-end">
-														<div className="bg-amber-600 text-white p-3 text-sm font-bold max-w-[80%]">
-															{item.answer}
-														</div>
-													</div>
-												</div>
-											))}
-
-											{/* Current Question */}
-											{narrativeStyleStep && !narrativeStyleStep.isComplete && (
-												<div className="flex gap-2">
-													<div className="w-7 h-7 bg-amber-600 border-2 border-amber-700 flex items-center justify-center flex-shrink-0 text-white">
-														<Sparkles className="w-4 h-4" />
-													</div>
-													<div className="bg-white border-3 border-amber-600 p-3 text-stone-900 font-bold flex-1">
-														{narrativeStyleStep.question}
-													</div>
-												</div>
-											)}
-
-											{/* Loading */}
-											{narrativeStyleLoading && (
-												<div className="flex gap-2 items-center">
-													<div className="w-7 h-7 bg-amber-200 border-2 border-amber-400 flex items-center justify-center flex-shrink-0">
-														<Loader2 className="w-4 h-4 animate-spin text-amber-600" />
-													</div>
-													<span className="text-amber-600 italic text-sm">
-														{t.narrativeStyleAnalyzing || 'Analyzing your style...'}
-													</span>
-												</div>
-											)}
-
-											{/* Complete */}
-											{narrativeStyleStep?.isComplete && (
-												<div className="bg-green-100 border-3 border-green-600 p-4">
-													<div className="flex items-center gap-2 text-green-800 mb-3">
-														<Check className="w-5 h-5" />
-														<span className="font-black uppercase text-sm">
-															{t.narrativeStyleComplete || 'Style Defined'}
-														</span>
-													</div>
-													<div className="bg-white border-2 border-green-200 p-3 text-xs text-stone-600 font-mono whitespace-pre-wrap max-h-32 overflow-y-auto">
-														{narrativeStyleStep.finalStyle}
-													</div>
-												</div>
-											)}
-
-											{/* Options for current question */}
-											{narrativeStyleStep && !narrativeStyleStep.isComplete && narrativeStyleStep.options && !narrativeStyleLoading && (
-												<div className="space-y-2">
-													{!isNarrativeStyleCustomInput ? (
-														<div className="grid grid-cols-1 gap-2">
-															{narrativeStyleStep.options.map((opt, idx) => (
-																<button
-																	key={idx}
-																	onClick={() => handleNarrativeStyleAnswer(opt)}
-																	disabled={narrativeStyleLoading}
-																	className="p-3 border-2 border-amber-300 bg-white hover:border-amber-600 hover:bg-amber-50 text-left font-bold text-sm transition-all disabled:opacity-50"
-																>
-																	{opt}
-																</button>
-															))}
-															<button
-																onClick={() => setIsNarrativeStyleCustomInput(true)}
-																disabled={narrativeStyleLoading}
-																className="p-3 border-2 border-dashed border-amber-400 bg-white hover:border-amber-600 text-left font-bold text-sm flex items-center gap-2 text-amber-700"
-															>
-																<Edit3 className="w-4 h-4" />
-																{t.otherOption || 'Other...'}
-															</button>
-														</div>
-													) : (
-														<div className="space-y-2">
-															<button
-																onClick={() => {
-																	setIsNarrativeStyleCustomInput(false);
-																	setNarrativeStyleInputValue('');
-																}}
-																className="flex items-center gap-2 text-amber-600 hover:text-amber-800 text-xs font-bold uppercase"
-															>
-																<ArrowLeft className="w-3 h-3" />
-																{t.backToOptions || 'Back to options'}
-															</button>
-															<div className="flex gap-2">
-																<div className="relative flex-1">
-																	<textarea
-																		rows={2}
-																		value={narrativeStyleInputValue}
-																		onChange={(e) => setNarrativeStyleInputValue(e.target.value)}
-																		onKeyDown={(e) => {
-																			if (e.key === 'Enter' && !e.shiftKey && narrativeStyleInputValue.trim()) {
-																				e.preventDefault();
-																				handleNarrativeStyleAnswer(narrativeStyleInputValue);
-																			}
-																		}}
-																		className="w-full bg-white border-2 border-amber-400 p-3 pr-10 text-sm text-stone-900 focus:border-amber-600 outline-none"
-																		placeholder={t.typeYourAnswer || 'Type your answer...'}
-																		disabled={narrativeStyleLoading}
-																		autoFocus
-																	/>
-																	<div className="absolute right-2 top-2">
-																		<VoiceInput
-																			apiKey={apiKey}
-																			language={language}
-																			onTranscription={(text) => setNarrativeStyleInputValue(text)}
-																			className="text-amber-400 hover:text-amber-600"
-																		/>
-																	</div>
-																</div>
-																<button
-																	onClick={() => handleNarrativeStyleAnswer(narrativeStyleInputValue)}
-																	disabled={!narrativeStyleInputValue.trim() || narrativeStyleLoading}
-																	className="bg-amber-600 text-white px-4 font-bold disabled:opacity-50 hover:bg-amber-700 transition-colors"
-																>
-																	<ArrowRight className="w-5 h-5" />
-																</button>
-															</div>
-														</div>
-													)}
-												</div>
-											)}
-
-											{/* Start refinement button (shown when not yet started) */}
-											{!isNarrativeStyleRefining && !narrativeStyleStep && (
-												<button
-													onClick={handleStartNarrativeStyleRefinement}
-													disabled={narrativeStyleLoading}
-													className="w-full py-3 bg-amber-500 text-white font-black uppercase tracking-wide hover:bg-amber-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 border-2 border-amber-600"
-												>
-													{narrativeStyleLoading ? (
-														<Loader2 className="w-5 h-5 animate-spin" />
-													) : (
-														<Sparkles className="w-5 h-5" />
-													)}
-													{t.narrativeStyleRefineBtn || 'Refine Style'}
-												</button>
-											)}
-										</div>
+										<NarrativeStyleRefinement
+											t={t}
+											colors={colors}
+											apiKey={apiKey}
+											language={language}
+											description={customNarrativeStyle}
+											history={narrativeStyleHistory}
+											step={narrativeStyleStep}
+											loading={narrativeStyleLoading}
+											customInputMode={isNarrativeStyleCustomInput}
+											customInputValue={narrativeStyleInputValue}
+											onCustomInputModeChange={setIsNarrativeStyleCustomInput}
+											onCustomInputValueChange={setNarrativeStyleInputValue}
+											onAnswer={handleNarrativeStyleAnswer}
+											onReset={handleResetNarrativeStyle}
+											showReset={isNarrativeStyleRefining}
+											onStart={
+												!isNarrativeStyleRefining && !narrativeStyleStep
+													? handleStartNarrativeStyleRefinement
+													: undefined
+											}
+										/>
 									)}
 
 									{/* Final Submit Button */}
-									<button
-										onClick={handleFinalSubmit}
+									<Button
+										variant="primary"
+										fullWidth
+										loading={isCreating || narrativeStyleLoading}
 										disabled={isCreating || narrativeStyleLoading || !isReadyToSubmit}
-										className="w-full py-4 bg-green-700 text-white font-black uppercase tracking-widest hover:bg-green-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed border-2 border-green-800"
+										onClick={handleFinalSubmit}
+										style={{
+											backgroundColor: colors.success,
+											borderColor: colors.success,
+											paddingTop: '1rem',
+											paddingBottom: '1rem',
+										}}
 									>
-										{(isCreating || narrativeStyleLoading) && <Loader2 className="w-5 h-5 animate-spin" />}
 										{narrativeStyleMode === 'custom' && !narrativeStyleStep?.isComplete
 											? t.narrativeStyleRefineAndStart || 'Refine Style & Start'
 											: t.startJourney}
-									</button>
+									</Button>
 								</div>
 							)}
 						</div>
@@ -992,17 +1263,27 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 
 				{/* Input Area (Only visible during active conversation and NOT loading) */}
 				{started && currentStep && !currentStep.isComplete && !isLoading && (
-					<div className="p-3 md:p-4 bg-white border-t-2 border-stone-900 flex flex-col gap-3 animate-slide-up flex-shrink-0">
+					<div
+						className="p-3 md:p-4 flex flex-col gap-3 animate-slide-up flex-shrink-0"
+						style={{
+							backgroundColor: colors.backgroundSecondary,
+							borderTopWidth: 2,
+							borderTopStyle: 'solid',
+							borderColor: colors.borderStrong,
+						}}
+					>
 						{currentStep.controlType === 'select' && currentStep.options && !isCustomInput ? (
 							<div className="relative">
 								{/* Label for mobile */}
 								<div className="md:hidden flex items-center justify-between mb-2 px-1">
-									<span className="text-xs font-bold uppercase text-stone-500">Escolha uma opcao</span>
+									<Text as="span" size="xs" weight="bold" uppercase tone="secondary">
+										Escolha uma opcao
+									</Text>
 									{currentStep.options.length > 3 && (
-										<span className="text-xs text-stone-400 flex items-center gap-1">
-											<ChevronDown className="w-3 h-3 animate-bounce" />
+										<Text as="span" size="xs" tone="secondary" className="flex items-center gap-1">
+											<ChevronDown className={`${ICON_SIZE_CLASS.xs} animate-bounce`} aria-hidden="true" />
 											scroll
-										</span>
+										</Text>
 									)}
 								</div>
 								{/* Options container */}
@@ -1011,20 +1292,36 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 										{currentStep.options.map((opt) => (
 											<button
 												key={opt}
+												type="button"
 												onClick={() => handleAnswer(opt)}
 												disabled={isLoading}
-												className="p-3 border-2 border-stone-300 bg-white hover:border-stone-900 hover:bg-stone-100 active:bg-stone-200 text-left font-bold uppercase transition-all text-sm md:text-base"
+												className={`${ANSWER_OPTION_CLASS} uppercase text-sm md:text-base`}
+												style={{
+													backgroundColor: colors.backgroundSecondary,
+													color: colors.text,
+													borderWidth: 2,
+													borderStyle: 'solid',
+													borderColor: colors.border,
+												}}
 											>
 												{opt}
 											</button>
 										))}
 										{/* Other option button */}
 										<button
+											type="button"
 											onClick={() => setIsCustomInput(true)}
 											disabled={isLoading}
-											className="p-3 border-2 border-dashed border-stone-400 bg-stone-50 hover:border-stone-900 hover:bg-stone-100 active:bg-stone-200 text-left font-bold uppercase transition-all text-sm md:text-base flex items-center gap-2 text-stone-600"
+											className={`${ANSWER_OPTION_CLASS} uppercase text-sm md:text-base flex items-center gap-2`}
+											style={{
+												backgroundColor: colors.background,
+												color: colors.textAccent,
+												borderWidth: 2,
+												borderStyle: 'dashed',
+												borderColor: colors.border,
+											}}
 										>
-											<Edit3 className="w-4 h-4" />
+											<Edit3 className={ICON_SIZE_CLASS.md} aria-hidden="true" />
 											{t.otherOption}
 										</button>
 									</div>
@@ -1034,56 +1331,58 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 							<div className="flex flex-col gap-2">
 								{/* Back to options button (only shown when in custom input mode from select) */}
 								{isCustomInput && currentStep.controlType === 'select' && (
-									<button
+									<Button
+										variant="ghost"
+										size="sm"
+										icon={ArrowLeft}
+										shadow="none"
+										className="self-start"
 										onClick={() => {
 											setIsCustomInput(false);
 											setInputValue('');
 										}}
-										className="flex items-center gap-2 text-stone-500 hover:text-stone-900 text-sm font-bold uppercase transition-colors self-start"
 									>
-										<ArrowLeft className="w-4 h-4" />
 										{t.backToOptions}
-									</button>
+									</Button>
 								)}
 								<div className="relative group flex gap-2">
 									<div className="relative flex-1">
-										<textarea
+										<TextArea
 											rows={3}
 											value={inputValue}
-											onChange={(e) => {
+											onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
 												setInputValue(e.target.value);
 												// Auto-resize textarea
 												e.target.style.height = 'auto';
 												e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
 											}}
-											onKeyDown={(e) => {
+											onKeyDown={(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
 												if (e.key === 'Enter' && !e.shiftKey && inputValue.trim()) {
 													e.preventDefault();
 													handleAnswer(inputValue);
 												}
 											}}
-											className="w-full bg-stone-50 border-2 border-stone-400 p-2.5 md:p-3 pr-10 md:pr-12 text-stone-900 focus:border-stone-900 outline-none text-base md:text-lg font-mono shadow-inner resize-none overflow-y-auto"
-											style={{ minHeight: '80px', maxHeight: '150px' }}
+											className="pr-10 md:pr-12 text-base md:text-lg font-mono shadow-inner"
+											noResize
+											elevated={false}
+											style={{ minHeight: '80px', maxHeight: '150px', overflowY: 'auto' }}
 											placeholder={t.typeYourAnswer}
 											disabled={isLoading}
 											autoFocus
 										/>
 										<div className="absolute right-2 top-2.5 md:top-3">
-											<VoiceInput
-												apiKey={apiKey}
-												language={language}
-												onTranscription={(text) => setInputValue(text)}
-												className="text-stone-400 hover:text-stone-900"
-											/>
+											<VoiceInput apiKey={apiKey} language={language} onTranscription={(text) => setInputValue(text)} />
 										</div>
 									</div>
-									<button
+									<Button
+										variant="primary"
+										icon={ArrowRight}
+										shadow="none"
+										aria-label={t.typeYourAnswer}
 										onClick={() => handleAnswer(inputValue)}
 										disabled={!inputValue.trim() || isLoading}
-										className="bg-stone-900 text-white px-4 md:px-6 font-bold uppercase disabled:opacity-50 hover:bg-stone-700 active:bg-stone-800 transition-colors"
-									>
-										<ArrowRight className="w-5 h-5 md:w-6 md:h-6" />
-									</button>
+										className="px-4 md:px-6"
+									/>
 								</div>
 							</div>
 						)}

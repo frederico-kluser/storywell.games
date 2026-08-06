@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { VoiceInput } from '../../components/VoiceInput';
+import { DEFAULT_THEME_COLORS } from '../../types';
 
 // Mock lucide-react icons
 jest.mock('lucide-react', () => ({
@@ -136,15 +137,18 @@ describe('VoiceInput', () => {
 
     it('should show recording indicator dot', async () => {
       const props = createDefaultProps();
-      const { container } = render(<VoiceInput {...props} />);
+      render(<VoiceInput {...props} />);
 
       const button = screen.getByTitle('VOICE_INPUT_MODULE');
       await act(async () => {
         fireEvent.click(button);
       });
 
-      const indicator = container.querySelector('.bg-red-500');
+      // O ponto de gravacao era `.bg-red-500`, cor fixa. Agora vem de
+      // `colors.danger` via style inline, entao o teste procura o elemento.
+      const indicator = screen.getByTestId('voice-recording-indicator');
       expect(indicator).toBeInTheDocument();
+      expect(indicator).toHaveStyle({ backgroundColor: DEFAULT_THEME_COLORS.danger });
     });
 
     it('should stop recording when clicked again', async () => {
@@ -275,8 +279,10 @@ describe('VoiceInput', () => {
       const alert = screen.getByRole('alert');
       expect(alert).toBeInTheDocument();
       expect(alert).toHaveTextContent('AUDIO HARDWARE NOT DETECTED');
-      expect(button).toHaveClass('border-red-500');
-      expect(button).not.toHaveClass('border-transparent');
+      // A borda de erro era `.border-red-500` / `.border-transparent`: duas
+      // classes fixas fora do alcance do tema. Agora e `colors.danger`.
+      expect(button).toHaveStyle({ borderColor: DEFAULT_THEME_COLORS.danger });
+      expect(button).toHaveAttribute('aria-invalid', 'true');
 
       consoleSpy.mockRestore();
     });
@@ -359,7 +365,9 @@ describe('VoiceInput', () => {
         fireEvent.click(button);
       });
 
-      expect(button).toHaveClass('bg-red-900/50');
+      // `bg-red-900/50` era cor fixa; o fundo de gravacao agora deriva de
+      // `colors.danger`. A pulsacao continua sendo classe e continua sendo checada.
+      expect(button).toHaveStyle({ borderColor: DEFAULT_THEME_COLORS.danger });
       expect(button).toHaveClass('animate-pulse');
     });
 
@@ -368,7 +376,9 @@ describe('VoiceInput', () => {
       render(<VoiceInput {...props} />);
 
       const button = screen.getByTitle('VOICE_INPUT_MODULE');
-      expect(button).toHaveClass('text-green-700');
+      // `text-green-700` era cor fixa; o estado ocioso agora usa `colors.success`.
+      expect(button).toHaveStyle({ color: DEFAULT_THEME_COLORS.success });
+      expect(button).not.toHaveClass('animate-pulse');
     });
   });
 

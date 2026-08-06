@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { MessageType, ChatMessage, ThemeColors, Language, GridSnapshot } from '../../types';
-import { Terminal, Info, Play, Loader2, StopCircle, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Map, Backpack, Swords } from 'lucide-react';
+import { Terminal, Info, Play, StopCircle, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Map, Backpack, Swords } from 'lucide-react';
 import { generateSpeech } from '../../services/ai/openaiClient';
 import { playMP3Audio, TTSVoice } from '../../utils/ai';
 import { GridMap } from '../GridMap';
+import { ICON_SIZE_CLASS } from '../../constants/tokens';
+import { Spinner, resolveAvatarSrc } from '../atoms';
 
 export interface StoryCardProps {
 	message: ChatMessage;
@@ -272,16 +274,10 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 		};
 	}, [message.text, message.id, skipAnimation, isActive]);
 
-	// Get avatar source
-	const getAvatarSrc = () => {
-		if (avatarBase64) {
-			return avatarBase64.startsWith('data:') ? avatarBase64 : `data:image/png;base64,${avatarBase64}`;
-		}
-		if (avatarUrl) return avatarUrl;
-		return null;
-	};
-
-	const avatarSrc = getAvatarSrc();
+	// Get avatar source. `avatarUrl` is the legacy DALL-E field, still present on
+	// saved characters, so it stays as the fallback; `resolveAvatarSrc` forwards
+	// complete URLs untouched and only prefixes bare base64 payloads.
+	const avatarSrc = resolveAvatarSrc(avatarBase64) ?? resolveAvatarSrc(avatarUrl);
 
 	// Audio Playback Handler
 	const handlePlayAudio = async () => {
@@ -403,11 +399,13 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 			title="Read Aloud"
 		>
 			{isLoadingAudio ? (
-				<Loader2 className="w-5 h-5 animate-spin" />
+				<Spinner size="lg" color={colors.text} decorative />
 			) : isPlaying ? (
-				<StopCircle className="w-5 h-5 animate-pulse text-green-500" />
+				// `text-green-500` era a unica cor fixa que restava neste arquivo; o
+				// "tocando agora" agora usa `colors.success` do tema em runtime.
+				<StopCircle className={`${ICON_SIZE_CLASS.lg} animate-pulse`} style={{ color: colors.success }} />
 			) : (
-				<Play className="w-5 h-5" />
+				<Play className={ICON_SIZE_CLASS.lg} />
 			)}
 		</button>
 	);

@@ -116,20 +116,27 @@ describe('NarrativeStyleModal', () => {
       expect(screen.getByText('Custom Style')).toBeInTheDocument();
     });
 
+    /**
+     * O modo selecionado era detectado pelas classes literais `.bg-stone-900` e
+     * `.bg-stone-700` — duas cores fixas, para o MESMO estado, que o tema em
+     * runtime nunca alcancava. Com `OptionCard` a cor vem do tema via `style`
+     * inline; a asserção passa a olhar `aria-pressed`, que e o contrato real da
+     * selecao (e o que o leitor de tela ouve) e nao muda com a paleta.
+     */
     it('should highlight auto mode when currentMode is auto', () => {
       const props = createDefaultProps();
       render(<NarrativeStyleModal {...props} />);
 
-      const autoButton = screen.getByText('Auto Mode').closest('button');
-      expect(autoButton).toHaveClass('bg-stone-900');
+      expect(screen.getByText('Auto Mode').closest('button')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByText('Custom Style').closest('button')).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('should highlight custom mode when currentMode is custom', () => {
       const props = { ...createDefaultProps(), currentMode: 'custom' as const };
       render(<NarrativeStyleModal {...props} />);
 
-      const customButton = screen.getByText('Custom Style').closest('button');
-      expect(customButton).toHaveClass('bg-stone-700');
+      expect(screen.getByText('Custom Style').closest('button')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByText('Auto Mode').closest('button')).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('should switch to custom mode when clicked', () => {

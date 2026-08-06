@@ -3,16 +3,26 @@
 exports[`SettingsModal rendering should match snapshot when open 1`] = `
 <div>
   <div
-    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+    data-testid="modal-backdrop"
+    style="background-color: rgba(0, 0, 0, 0.6);"
   >
     <div
-      class="bg-[#f5f5f4] border-2 border-stone-900 w-full max-w-md max-h-[90vh] shadow-[12px_12px_0px_rgba(0,0,0,1)] relative flex flex-col"
+      aria-labelledby="settings-modal-title-_r_2_"
+      aria-modal="true"
+      class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-md"
+      role="dialog"
+      style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+      tabindex="-1"
     >
       <div
-        class="p-5 border-b-2 border-stone-900 bg-stone-800 flex justify-between items-center flex-shrink-0"
+        class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+        style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
       >
         <h2
-          class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+          class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+          id="settings-modal-title-_r_2_"
+          style="color: rgb(255, 255, 255);"
         >
           <span
             data-testid="settings-icon"
@@ -21,161 +31,202 @@ exports[`SettingsModal rendering should match snapshot when open 1`] = `
           </span>
           Settings
         </h2>
-        <button
-          class="text-white/70 hover:text-white transition-colors"
+        <div
+          class="flex items-center gap-2 flex-shrink-0"
         >
-          <span
-            data-testid="x-icon"
+          <button
+            aria-label="Close"
+            class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="color: rgb(255, 255, 255);"
+            title="Close"
+            type="button"
           >
-            X
-          </span>
-        </button>
+            <span
+              data-testid="x-icon"
+            >
+              X
+            </span>
+          </button>
+        </div>
       </div>
       <div
-        class="p-4 space-y-3 overflow-y-scroll flex-1"
+        class="p-4 space-y-3 overflow-y-auto flex-1 min-h-0"
       >
         <button
-          class="w-full p-4 border-2 bg-white transition-all flex items-center gap-4 group border-stone-300 hover:border-stone-900"
+          aria-pressed="false"
+          class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+          style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+          type="button"
         >
-          <div
-            class="w-12 h-12 flex items-center justify-center transition-colors bg-stone-100 group-hover:bg-stone-200"
+          <span
+            class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+            style="background-color: rgb(231, 229, 228);"
           >
             <span
               data-testid="edit-icon"
             >
               Edit
             </span>
-          </div>
-          <div
-            class="text-left flex-1"
+          </span>
+          <span
+            class="flex-1 min-w-0 block"
           >
-            <h3
-              class="font-bold uppercase text-stone-900"
+            <span
+              class="text-sm font-bold uppercase tracking-widest block"
+              style="color: rgb(28, 25, 23);"
             >
               Edit Narrative Style
-            </h3>
-            <p
-              class="text-xs text-stone-500"
+            </span>
+            <span
+              class="text-xs font-normal block"
+              style="color: rgb(120, 113, 108);"
             >
               Adjust tone presets or inject a custom writing brief.
-            </p>
-          </div>
+            </span>
+          </span>
         </button>
         <button
-          class="w-full p-4 border-2 bg-white transition-all flex items-center gap-4 group border-dashed border-stone-200 cursor-not-allowed opacity-60"
+          aria-pressed="false"
+          class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
           disabled=""
+          style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: dashed; border-color: #d6d3d1;"
+          type="button"
         >
-          <div
-            class="w-12 h-12 flex items-center justify-center transition-colors bg-stone-50"
+          <span
+            class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+            style="background-color: rgb(231, 229, 228);"
           >
             <span
               data-testid="palette-icon"
             >
               Palette
             </span>
-          </div>
-          <div
-            class="text-left flex-1"
+          </span>
+          <span
+            class="flex-1 min-w-0 block"
           >
-            <h3
-              class="font-bold uppercase text-stone-900"
+            <span
+              class="text-sm font-bold uppercase tracking-widest block"
+              style="color: rgb(28, 25, 23);"
             >
               Theme Colors
-            </h3>
-            <p
-              class="text-xs text-stone-500"
+            </span>
+            <span
+              class="text-xs font-normal block"
+              style="color: rgb(120, 113, 108);"
             >
               Start a story to customize its theme.
-            </p>
-          </div>
+            </span>
+          </span>
         </button>
         <button
-          class="w-full p-4 border-2 border-stone-300 bg-white hover:border-stone-900 transition-all flex items-center gap-4 group"
+          aria-pressed="false"
+          class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+          style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+          type="button"
         >
-          <div
-            class="w-12 h-12 bg-stone-100 flex items-center justify-center group-hover:bg-stone-200 transition-colors"
+          <span
+            class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+            style="background-color: rgb(231, 229, 228);"
           >
             <span
               data-testid="volume-icon"
             >
               Volume
             </span>
-          </div>
-          <div
-            class="text-left flex-1"
+          </span>
+          <span
+            class="flex-1 min-w-0 block"
           >
-            <h3
-              class="font-bold uppercase text-stone-900"
+            <span
+              class="text-sm font-bold uppercase tracking-widest block"
+              style="color: rgb(28, 25, 23);"
             >
               Voice Settings
-            </h3>
-            <p
-              class="text-xs text-stone-500"
+            </span>
+            <span
+              class="text-xs font-normal block"
+              style="color: rgb(120, 113, 108);"
             >
               Configure TTS voice and tone options
-            </p>
-          </div>
+            </span>
+          </span>
         </button>
         <button
-          class="w-full p-4 border-2 border-stone-300 bg-white hover:border-red-500 transition-all flex items-center gap-4 group"
+          aria-pressed="false"
+          class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+          style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+          type="button"
         >
-          <div
-            class="w-12 h-12 bg-stone-100 flex items-center justify-center group-hover:bg-red-50 transition-colors"
+          <span
+            class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+            style="background-color: rgb(231, 229, 228);"
           >
             <span
               data-testid="trash-icon"
             >
               Trash
             </span>
-          </div>
-          <div
-            class="text-left flex-1"
+          </span>
+          <span
+            class="flex-1 min-w-0 block"
           >
-            <h3
-              class="font-bold uppercase text-stone-900 group-hover:text-red-600"
+            <span
+              class="text-sm font-bold uppercase tracking-widest block"
+              style="color: rgb(28, 25, 23);"
             >
               Delete All Saves
-            </h3>
-            <p
-              class="text-xs text-stone-500"
+            </span>
+            <span
+              class="text-xs font-normal block"
+              style="color: rgb(120, 113, 108);"
             >
               Remove all stories from local storage
-            </p>
-          </div>
+            </span>
+          </span>
         </button>
         <button
-          class="w-full p-4 border-2 border-stone-300 bg-white hover:border-orange-500 transition-all flex items-center gap-4 group"
+          aria-pressed="false"
+          class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+          style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+          type="button"
         >
-          <div
-            class="w-12 h-12 bg-stone-100 flex items-center justify-center group-hover:bg-orange-50 transition-colors"
+          <span
+            class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+            style="background-color: rgb(231, 229, 228);"
           >
             <span
               data-testid="key-icon"
             >
               Key
             </span>
-          </div>
-          <div
-            class="text-left flex-1"
+          </span>
+          <span
+            class="flex-1 min-w-0 block"
           >
-            <h3
-              class="font-bold uppercase text-stone-900 group-hover:text-orange-600"
+            <span
+              class="text-sm font-bold uppercase tracking-widest block"
+              style="color: rgb(28, 25, 23);"
             >
               Remove API Key
-            </h3>
-            <p
-              class="text-xs text-stone-500"
+            </span>
+            <span
+              class="text-xs font-normal block"
+              style="color: rgb(120, 113, 108);"
             >
               Clear saved OpenAI key and return to start
-            </p>
-          </div>
+            </span>
+          </span>
         </button>
       </div>
       <div
-        class="p-4 border-t-2 border-stone-300 bg-stone-50 flex-shrink-0"
+        class="flex items-center gap-3 flex-shrink-0 justify-center p-4"
+        style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1; background-color: rgb(255, 255, 255);"
       >
         <button
-          class="w-full py-2 px-6 bg-stone-900 text-white font-bold uppercase tracking-widest hover:bg-stone-700 transition-colors text-sm"
+          class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+          type="button"
         >
           Close
         </button>
@@ -189,16 +240,26 @@ exports[`SettingsModal rendering should match snapshot with delete database conf
 <body>
   <div>
     <div
-      class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in"
+      class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+      data-testid="modal-backdrop"
+      style="background-color: rgba(0, 0, 0, 0.6);"
     >
       <div
-        class="bg-[#f5f5f4] border-2 border-stone-900 w-full max-w-md max-h-[90vh] shadow-[12px_12px_0px_rgba(0,0,0,1)] relative flex flex-col"
+        aria-labelledby="settings-modal-title-_r_3_"
+        aria-modal="true"
+        class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-md"
+        role="dialog"
+        style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+        tabindex="-1"
       >
         <div
-          class="p-5 border-b-2 border-stone-900 bg-stone-800 flex justify-between items-center flex-shrink-0"
+          class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+          style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
         >
           <h2
-            class="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight"
+            class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+            id="settings-modal-title-_r_3_"
+            style="color: rgb(255, 255, 255);"
           >
             <span
               data-testid="settings-icon"
@@ -207,174 +268,283 @@ exports[`SettingsModal rendering should match snapshot with delete database conf
             </span>
             Settings
           </h2>
-          <button
-            class="text-white/70 hover:text-white transition-colors"
+          <div
+            class="flex items-center gap-2 flex-shrink-0"
           >
-            <span
-              data-testid="x-icon"
+            <button
+              aria-label="Close"
+              class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+              style="color: rgb(255, 255, 255);"
+              title="Close"
+              type="button"
             >
-              X
-            </span>
-          </button>
+              <span
+                data-testid="x-icon"
+              >
+                X
+              </span>
+            </button>
+          </div>
         </div>
         <div
-          class="p-4 space-y-3 overflow-y-scroll flex-1"
+          class="p-4 space-y-3 overflow-y-auto flex-1 min-h-0"
         >
           <button
-            class="w-full p-4 border-2 bg-white transition-all flex items-center gap-4 group border-stone-300 hover:border-stone-900"
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+            type="button"
           >
-            <div
-              class="w-12 h-12 flex items-center justify-center transition-colors bg-stone-100 group-hover:bg-stone-200"
+            <span
+              class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+              style="background-color: rgb(231, 229, 228);"
             >
               <span
                 data-testid="edit-icon"
               >
                 Edit
               </span>
-            </div>
-            <div
-              class="text-left flex-1"
+            </span>
+            <span
+              class="flex-1 min-w-0 block"
             >
-              <h3
-                class="font-bold uppercase text-stone-900"
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
               >
                 Edit Narrative Style
-              </h3>
-              <p
-                class="text-xs text-stone-500"
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
               >
                 Adjust tone presets or inject a custom writing brief.
-              </p>
-            </div>
+              </span>
+            </span>
           </button>
           <button
-            class="w-full p-4 border-2 bg-white transition-all flex items-center gap-4 group border-dashed border-stone-200 cursor-not-allowed opacity-60"
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
             disabled=""
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: dashed; border-color: #d6d3d1;"
+            type="button"
           >
-            <div
-              class="w-12 h-12 flex items-center justify-center transition-colors bg-stone-50"
+            <span
+              class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+              style="background-color: rgb(231, 229, 228);"
             >
               <span
                 data-testid="palette-icon"
               >
                 Palette
               </span>
-            </div>
-            <div
-              class="text-left flex-1"
+            </span>
+            <span
+              class="flex-1 min-w-0 block"
             >
-              <h3
-                class="font-bold uppercase text-stone-900"
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
               >
                 Theme Colors
-              </h3>
-              <p
-                class="text-xs text-stone-500"
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
               >
                 Start a story to customize its theme.
-              </p>
-            </div>
+              </span>
+            </span>
           </button>
           <button
-            class="w-full p-4 border-2 border-stone-300 bg-white hover:border-stone-900 transition-all flex items-center gap-4 group"
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+            type="button"
           >
-            <div
-              class="w-12 h-12 bg-stone-100 flex items-center justify-center group-hover:bg-stone-200 transition-colors"
+            <span
+              class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+              style="background-color: rgb(231, 229, 228);"
             >
               <span
                 data-testid="volume-icon"
               >
                 Volume
               </span>
-            </div>
-            <div
-              class="text-left flex-1"
+            </span>
+            <span
+              class="flex-1 min-w-0 block"
             >
-              <h3
-                class="font-bold uppercase text-stone-900"
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
               >
                 Voice Settings
-              </h3>
-              <p
-                class="text-xs text-stone-500"
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
               >
                 Configure TTS voice and tone options
-              </p>
-            </div>
+              </span>
+            </span>
           </button>
-          <div
-            class="p-4 border-2 border-red-500 bg-red-50"
-          >
-            <div
-              class="flex items-center gap-2 text-red-600 mb-3"
-            >
-              <span
-                data-testid="alert-icon"
-              >
-                Alert
-              </span>
-              <span
-                class="font-bold uppercase text-sm"
-              >
-                Confirm Deletion
-              </span>
-            </div>
-            <p
-              class="text-sm text-red-700 mb-4"
-            >
-              This will permanently delete all your saved stories. This action cannot be undone.
-            </p>
-            <div
-              class="flex gap-2"
-            >
-              <button
-                class="flex-1 py-2 px-4 bg-stone-200 text-stone-700 font-bold uppercase text-sm hover:bg-stone-300 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                class="flex-1 py-2 px-4 bg-red-600 text-white font-bold uppercase text-sm hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
-              >
-                Delete All
-              </button>
-            </div>
-          </div>
           <button
-            class="w-full p-4 border-2 border-stone-300 bg-white hover:border-orange-500 transition-all flex items-center gap-4 group"
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+            type="button"
           >
-            <div
-              class="w-12 h-12 bg-stone-100 flex items-center justify-center group-hover:bg-orange-50 transition-colors"
+            <span
+              class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+              style="background-color: rgb(231, 229, 228);"
+            >
+              <span
+                data-testid="trash-icon"
+              >
+                Trash
+              </span>
+            </span>
+            <span
+              class="flex-1 min-w-0 block"
+            >
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
+              >
+                Delete All Saves
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
+              >
+                Remove all stories from local storage
+              </span>
+            </span>
+          </button>
+          <button
+            aria-pressed="false"
+            class="w-full p-4 flex items-center gap-4 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #d6d3d1;"
+            type="button"
+          >
+            <span
+              class="w-12 h-12 flex items-center justify-center flex-shrink-0"
+              style="background-color: rgb(231, 229, 228);"
             >
               <span
                 data-testid="key-icon"
               >
                 Key
               </span>
-            </div>
-            <div
-              class="text-left flex-1"
+            </span>
+            <span
+              class="flex-1 min-w-0 block"
             >
-              <h3
-                class="font-bold uppercase text-stone-900 group-hover:text-orange-600"
+              <span
+                class="text-sm font-bold uppercase tracking-widest block"
+                style="color: rgb(28, 25, 23);"
               >
                 Remove API Key
-              </h3>
-              <p
-                class="text-xs text-stone-500"
+              </span>
+              <span
+                class="text-xs font-normal block"
+                style="color: rgb(120, 113, 108);"
               >
                 Clear saved OpenAI key and return to start
-              </p>
-            </div>
+              </span>
+            </span>
           </button>
         </div>
         <div
-          class="p-4 border-t-2 border-stone-300 bg-stone-50 flex-shrink-0"
+          class="flex items-center gap-3 flex-shrink-0 justify-center p-4"
+          style="border-top-width: 2px; border-top-style: solid; border-color: #d6d3d1; background-color: rgb(255, 255, 255);"
         >
           <button
-            class="w-full py-2 px-6 bg-stone-900 text-white font-bold uppercase tracking-widest hover:bg-stone-700 transition-colors text-sm"
+            class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm w-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+            style="background-color: rgb(28, 25, 23); color: rgb(255, 255, 255); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+            type="button"
           >
             Close
           </button>
+        </div>
+        <div
+          class="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-fade-in"
+          data-testid="modal-backdrop"
+          style="background-color: rgba(0, 0, 0, 0.6);"
+        >
+          <div
+            aria-labelledby="confirm-dialog-title-5"
+            aria-modal="true"
+            class="relative w-full max-h-[90vh] flex flex-col overflow-hidden outline-none max-w-sm"
+            role="dialog"
+            style="background-color: rgb(245, 245, 244); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+            tabindex="-1"
+          >
+            <div
+              class="p-5 flex justify-between items-center gap-3 flex-shrink-0"
+              style="background-color: rgb(220, 38, 38); color: rgb(255, 255, 255); border-bottom-width: 2px; border-bottom-style: solid; border-color: #1c1917;"
+            >
+              <h2
+                class="font-black flex items-center gap-3 text-xl uppercase tracking-tight min-w-0"
+                id="confirm-dialog-title-5"
+                style="color: rgb(255, 255, 255);"
+              >
+                <span
+                  data-testid="alert-icon"
+                >
+                  Alert
+                </span>
+                Confirm Deletion
+              </h2>
+              <div
+                class="flex items-center gap-2 flex-shrink-0"
+              >
+                <button
+                  aria-label="Close"
+                  class="inline-flex items-center justify-center p-1 transition-opacity hover:opacity-70 opacity-70 hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  style="color: rgb(255, 255, 255);"
+                  title="Close"
+                  type="button"
+                >
+                  <span
+                    data-testid="x-icon"
+                  >
+                    X
+                  </span>
+                </button>
+              </div>
+            </div>
+            <div
+              class="p-6 space-y-4 overflow-y-auto flex-1 min-h-0"
+            >
+              <p
+                class="text-base font-normal"
+                style="color: rgb(120, 113, 108);"
+              >
+                This will permanently delete all your saved stories. This action cannot be undone.
+              </p>
+            </div>
+            <div
+              class="flex items-center gap-3 flex-shrink-0 justify-end p-4"
+              style="border-top-width: 2px; border-top-style: solid; border-color: #1c1917;"
+            >
+              <button
+                class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                style="background-color: rgb(231, 229, 228); color: rgb(28, 25, 23); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                class="inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                style="background-color: rgb(220, 38, 38); color: rgb(255, 255, 255); border-color: #1c1917; box-shadow: 4px 4px 0px #1c1917;"
+                type="button"
+              >
+                Delete All
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

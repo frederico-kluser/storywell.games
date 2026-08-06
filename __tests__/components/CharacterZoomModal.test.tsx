@@ -119,15 +119,19 @@ describe('CharacterZoomModal', () => {
       expect(props.onClose).toHaveBeenCalled();
     });
 
+    /**
+     * O backdrop do `Modal` fecha em `mousedown`, nao em `click`: com `click`,
+     * arrastar uma selecao de dentro do dialogo e soltar o botao sobre o fundo
+     * fechava o dialogo. O teste passa a disparar o evento que o design system
+     * realmente escuta.
+     */
     it('should call onClose when backdrop is clicked', () => {
       const props = createDefaultProps();
       const { container } = renderWithTheme(<CharacterZoomModal {...props} />);
 
-      // Click on the backdrop (the fixed overlay)
-      const backdrop = container.querySelector('.fixed');
-      if (backdrop) {
-        fireEvent.click(backdrop);
-      }
+      const backdrop = container.querySelector('[data-testid="modal-backdrop"]');
+      expect(backdrop).toBeInTheDocument();
+      fireEvent.mouseDown(backdrop!);
 
       expect(props.onClose).toHaveBeenCalled();
     });
@@ -147,7 +151,7 @@ describe('CharacterZoomModal', () => {
       const props = createDefaultProps();
       renderWithTheme(<CharacterZoomModal {...props} />);
 
-      fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.keyDown(document, { key: 'Escape' });
 
       expect(props.onClose).toHaveBeenCalled();
     });
@@ -156,17 +160,23 @@ describe('CharacterZoomModal', () => {
       const props = createDefaultProps();
       renderWithTheme(<CharacterZoomModal {...props} />);
 
-      fireEvent.keyDown(window, { key: 'Enter' });
-      fireEvent.keyDown(window, { key: 'Space' });
-      fireEvent.keyDown(window, { key: 'a' });
+      fireEvent.keyDown(document, { key: 'Enter' });
+      fireEvent.keyDown(document, { key: 'Space' });
+      fireEvent.keyDown(document, { key: 'a' });
 
       expect(props.onClose).not.toHaveBeenCalled();
     });
   });
 
+  /**
+   * O `Modal` do design system escuta `keydown` em `document`, e nao em
+   * `window`: um dialogo aninhado precisa que so o dialogo do topo responda ao
+   * Escape, e o guarda de "topo" e resolvido por posicao no documento. Os spies
+   * abaixo passam a observar o alvo real.
+   */
   describe('keyboard events cleanup', () => {
     it('should add keydown listener when opened', () => {
-      const addEventListenerSpy = jest.spyOn(window, 'addEventListener');
+      const addEventListenerSpy = jest.spyOn(document, 'addEventListener');
       const props = createDefaultProps();
       renderWithTheme(<CharacterZoomModal {...props} />);
 
@@ -179,7 +189,7 @@ describe('CharacterZoomModal', () => {
     });
 
     it('should remove keydown listener when closed', () => {
-      const removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
+      const removeEventListenerSpy = jest.spyOn(document, 'removeEventListener');
       const props = createDefaultProps();
       const { unmount } = renderWithTheme(<CharacterZoomModal {...props} />);
 

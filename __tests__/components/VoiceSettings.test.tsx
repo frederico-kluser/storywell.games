@@ -89,13 +89,22 @@ describe('VoiceSettings', () => {
       expect(screen.getByText('Energetic, bright, youthful')).toBeInTheDocument();
     });
 
+    /**
+     * A selecao era detectada pela classe literal `.bg-stone-800`, que a migracao
+     * para os atomos apagou: a cor agora vem do tema em runtime, via `style`
+     * inline, e nao de uma classe fixa que o tema nunca alcancava. A asserção
+     * passa a olhar o estado exposto ao leitor de tela (`aria-pressed`), que e o
+     * contrato real da selecao e nao muda com a paleta.
+     */
     it('should highlight selected voice', () => {
       const props = { ...createDefaultProps(), selectedVoice: 'nova' as const };
       const { container } = render(<VoiceSettings {...props} />);
 
-      // The selected voice should have a check icon and dark background
-      const selectedVoiceItems = container.querySelectorAll('.bg-stone-800');
-      expect(selectedVoiceItems.length).toBeGreaterThan(0);
+      const selectedVoiceItems = container.querySelectorAll('[aria-pressed="true"]');
+      expect(selectedVoiceItems).toHaveLength(1);
+      expect(selectedVoiceItems[0].textContent).toContain('Nova');
+      // The selected row also carries the check mark.
+      expect(screen.getByTestId('check-icon')).toBeInTheDocument();
     });
   });
 

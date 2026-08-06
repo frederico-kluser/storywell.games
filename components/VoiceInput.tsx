@@ -1,9 +1,12 @@
 
 import React, { useState, useRef, useEffect, useId } from 'react';
-import { Mic, Square, Loader2 } from 'lucide-react';
+import { Mic, Square } from 'lucide-react';
 import { transcribeAudio } from '../services/ai/openaiClient';
 import { Language } from '../types';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { useColorsSafe } from '../hooks/useThemeColors';
+import { DISABLED_CLASS, FOCUS_RING_CLASS, ICON_SIZE_CLASS, Z_INDEX_CLASS } from '../constants/tokens';
+import { Spinner } from './atoms';
 
 interface VoiceInputProps {
   onTranscription: (text: string) => void;
@@ -29,6 +32,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorId = useId();
   const { requestWakeLock, releaseWakeLock } = useWakeLock();
+  const colors = useColorsSafe();
 
   // Cleanup on unmount: stop any active recording and release the microphone
   useEffect(() => {
@@ -153,13 +157,12 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     <button
       onClick={toggleRecording}
       disabled={disabled || isProcessing}
-      className={`p-2 transition-all flex-shrink-0 relative border ${className} ${
-        isRecording
-          ? 'bg-red-900/50 text-red-500 border-red-500 animate-pulse'
-          : error
-            ? 'bg-red-950/40 text-red-400 border-red-500'
-            : 'border-transparent hover:border-green-500 text-green-700 hover:text-green-400'
-      }`}
+      className={`p-2 transition-all flex-shrink-0 relative border ${isRecording ? 'animate-pulse' : ''} ${DISABLED_CLASS} ${FOCUS_RING_CLASS} ${className}`}
+      style={{
+        backgroundColor: isRecording ? `${colors.danger}55` : error ? `${colors.danger}33` : 'transparent',
+        color: isRecording || error ? colors.danger : colors.success,
+        borderColor: isRecording || error ? colors.danger : 'transparent',
+      }}
       title="VOICE_INPUT_MODULE"
       aria-label="VOICE_INPUT_MODULE"
       data-error={error ?? undefined}
@@ -170,20 +173,25 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         <span
           id={errorId}
           role="alert"
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 px-2 py-0.5 pointer-events-none whitespace-nowrap border border-red-500 bg-black text-red-400 font-mono text-[10px] leading-tight tracking-wider"
+          className={`absolute bottom-full left-1/2 -translate-x-1/2 mb-1 ${Z_INDEX_CLASS.tooltip} px-2 py-0.5 pointer-events-none whitespace-nowrap border font-mono text-[10px] leading-tight tracking-wider`}
+          style={{ borderColor: colors.danger, backgroundColor: colors.text, color: colors.danger }}
         >
           {error}
         </span>
       )}
       {isProcessing ? (
-        <Loader2 className="w-5 h-5 animate-spin text-green-400" />
+        <Spinner size="lg" color={colors.success} label="Transcribing" />
       ) : isRecording ? (
         <>
-          <Square className="w-5 h-5 fill-current" />
-          <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500"></span>
+          <Square className={`${ICON_SIZE_CLASS.lg} fill-current`} aria-hidden="true" />
+          <span
+            data-testid="voice-recording-indicator"
+            className="absolute -top-1 -right-1 w-2 h-2"
+            style={{ backgroundColor: colors.danger }}
+          ></span>
         </>
       ) : (
-        <Mic className="w-5 h-5" />
+        <Mic className={ICON_SIZE_CLASS.lg} aria-hidden="true" />
       )}
     </button>
   );

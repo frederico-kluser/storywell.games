@@ -1,128 +1,178 @@
+/**
+ * @fileoverview ErrorModal organism — the API/network failure dialog.
+ *
+ * Migrated to the design system: the hand-rolled backdrop, the copied header
+ * class string, the copied primary button and the `bg-stone-*` / `text-red-*`
+ * literals are gone. Every colour now comes from the runtime theme, so the
+ * dialog follows the AI-generated palette of the active story instead of staying
+ * stone-grey forever.
+ *
+ * @module components/ErrorModal
+ */
 
-import React from 'react';
-import { AlertTriangle, X, ExternalLink, CreditCard } from 'lucide-react';
+import React, { useId } from 'react';
+import { AlertTriangle, CreditCard, ExternalLink } from 'lucide-react';
+import { useColorsSafe } from '../hooks/useThemeColors';
+import {
+	CONTROL_SIZE_CLASS,
+	DISABLED_CLASS,
+	FOCUS_RING_CLASS,
+	ICON_SIZE_CLASS,
+	retroShadow,
+} from '../constants/tokens';
+import { Button, Text } from './atoms';
+import { Modal, ModalBody, ModalHeader } from './molecules';
+
+/** The action row is taller than the `md` control size (the original used `py-3`). */
+const TALL_CONTROL_STYLE: React.CSSProperties = { paddingTop: '0.75rem', paddingBottom: '0.75rem' };
 
 export type ErrorType = 'insufficient_quota' | 'invalid_key' | 'rate_limit' | 'network' | 'generic';
 
 interface ErrorModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  errorType: ErrorType;
-  errorMessage?: string;
+	isOpen: boolean;
+	onClose: () => void;
+	errorType: ErrorType;
+	errorMessage?: string;
 }
 
 const errorContent: Record<ErrorType, { title: string; description: string; action: string; link?: string }> = {
-  insufficient_quota: {
-    title: 'INSUFFICIENT CREDITS',
-    description: 'Your OpenAI account has run out of credits. You need to add funds to continue using the application.',
-    action: 'ADD CREDITS',
-    link: 'https://platform.openai.com/settings/organization/billing/overview'
-  },
-  invalid_key: {
-    title: 'INVALID API KEY',
-    description: 'The API key provided is invalid or has been revoked. Please check your key and try again.',
-    action: 'MANAGE KEYS',
-    link: 'https://platform.openai.com/api-keys'
-  },
-  rate_limit: {
-    title: 'RATE LIMIT EXCEEDED',
-    description: 'Too many requests. Please wait a moment before trying again.',
-    action: 'UNDERSTOOD'
-  },
-  network: {
-    title: 'CONNECTION ERROR',
-    description: 'Unable to connect to OpenAI servers. Please check your internet connection.',
-    action: 'RETRY'
-  },
-  generic: {
-    title: 'SYSTEM ERROR',
-    description: 'An unexpected error occurred. Please try again.',
-    action: 'DISMISS'
-  }
+	insufficient_quota: {
+		title: 'INSUFFICIENT CREDITS',
+		description: 'Your OpenAI account has run out of credits. You need to add funds to continue using the application.',
+		action: 'ADD CREDITS',
+		link: 'https://platform.openai.com/settings/organization/billing/overview',
+	},
+	invalid_key: {
+		title: 'INVALID API KEY',
+		description: 'The API key provided is invalid or has been revoked. Please check your key and try again.',
+		action: 'MANAGE KEYS',
+		link: 'https://platform.openai.com/api-keys',
+	},
+	rate_limit: {
+		title: 'RATE LIMIT EXCEEDED',
+		description: 'Too many requests. Please wait a moment before trying again.',
+		action: 'UNDERSTOOD',
+	},
+	network: {
+		title: 'CONNECTION ERROR',
+		description: 'Unable to connect to OpenAI servers. Please check your internet connection.',
+		action: 'RETRY',
+	},
+	generic: {
+		title: 'SYSTEM ERROR',
+		description: 'An unexpected error occurred. Please try again.',
+		action: 'DISMISS',
+	},
 };
 
 export const ErrorModal: React.FC<ErrorModalProps> = ({ isOpen, onClose, errorType, errorMessage }) => {
-  if (!isOpen) return null;
+	const colors = useColorsSafe();
+	const titleId = `error-modal-title-${useId()}`;
 
-  const content = errorContent[errorType];
+	if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in">
-      <div className="bg-[#f5f5f4] border-2 border-stone-900 w-full max-w-md shadow-[12px_12px_0px_rgba(0,0,0,1)] relative">
-        {/* Header */}
-        <div className="p-5 border-b-2 border-stone-900 bg-red-600 flex justify-between items-center">
-          <h2 className="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight">
-            <AlertTriangle className="w-6 h-6" />
-            {content.title}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-white/70 hover:text-white transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
-        </div>
+	const content = errorContent[errorType];
+	const BadgeIcon = errorType === 'insufficient_quota' ? CreditCard : AlertTriangle;
 
-        {/* Content */}
-        <div className="p-6 space-y-4">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 bg-red-100 border-2 border-red-300 flex items-center justify-center flex-shrink-0">
-              {errorType === 'insufficient_quota' ? (
-                <CreditCard className="w-6 h-6 text-red-600" />
-              ) : (
-                <AlertTriangle className="w-6 h-6 text-red-600" />
-              )}
-            </div>
-            <div>
-              <p className="text-stone-700 font-mono text-sm leading-relaxed">
-                {content.description}
-              </p>
-              {errorMessage && (
-                <p className="text-stone-500 font-mono text-xs mt-2 bg-stone-100 p-2 border border-stone-200">
-                  {errorMessage}
-                </p>
-              )}
-            </div>
-          </div>
+	/**
+	 * The primary action is an anchor for the two error types that link out, and a
+	 * button otherwise. `Button` renders a `<button>` only, so the anchor keeps the
+	 * shared class/style recipe inline instead of losing `href`, `target` and
+	 * `rel` — see the handoff note about a polymorphic `as`/`href` prop.
+	 */
+	const primaryClassName = [
+		'flex-1 inline-flex items-center justify-center gap-2 border-2 font-bold uppercase tracking-widest transition-all',
+		CONTROL_SIZE_CLASS.md,
+		DISABLED_CLASS,
+		FOCUS_RING_CLASS,
+	].join(' ');
 
-          {/* Action Buttons */}
-          <div className="flex gap-3 pt-4">
-            {content.link ? (
-              <a
-                href={content.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 py-3 bg-stone-900 text-white font-bold uppercase tracking-widest text-center hover:bg-stone-700 transition-colors flex items-center justify-center gap-2 text-sm"
-              >
-                <ExternalLink className="w-4 h-4" />
-                {content.action}
-              </a>
-            ) : (
-              <button
-                onClick={onClose}
-                className="flex-1 py-3 bg-stone-900 text-white font-bold uppercase tracking-widest hover:bg-stone-700 transition-colors text-sm"
-              >
-                {content.action}
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="py-3 px-6 border-2 border-stone-300 text-stone-600 font-bold uppercase tracking-widest hover:border-stone-900 hover:text-stone-900 transition-colors text-sm"
-            >
-              CLOSE
-            </button>
-          </div>
-        </div>
+	const primaryStyle: React.CSSProperties = {
+		backgroundColor: colors.buttonPrimary,
+		color: colors.buttonPrimaryText,
+		borderColor: colors.borderStrong,
+		boxShadow: retroShadow(colors.shadow, 'sm'),
+		...TALL_CONTROL_STYLE,
+	};
 
-        {/* Footer hint */}
-        {errorType === 'insufficient_quota' && (
-          <div className="px-6 pb-4">
-            <p className="text-xs text-stone-400 font-mono text-center">
-              TIP: OpenAI requires a minimum of $5 USD to start
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+	return (
+		<Modal isOpen={isOpen} onClose={onClose} size="md" backdrop="dark" labelledBy={titleId}>
+			<ModalHeader title={content.title} titleId={titleId} icon={AlertTriangle} tone="danger" onClose={onClose} />
+
+			<ModalBody>
+				<div className="flex items-start gap-4">
+					<span
+						className="w-12 h-12 flex items-center justify-center flex-shrink-0"
+						style={{
+							backgroundColor: `${colors.danger}1f`,
+							borderWidth: 2,
+							borderStyle: 'solid',
+							borderColor: `${colors.danger}66`,
+						}}
+					>
+						<BadgeIcon className={ICON_SIZE_CLASS.xl} style={{ color: colors.danger }} aria-hidden="true" />
+					</span>
+					<div>
+						<Text tone="accent" size="sm" mono className="leading-relaxed">
+							{content.description}
+						</Text>
+						{errorMessage && (
+							<Text
+								tone="secondary"
+								size="xs"
+								mono
+								className="mt-2 p-2"
+								style={{
+									backgroundColor: colors.backgroundAccent,
+									borderWidth: 1,
+									borderStyle: 'solid',
+									borderColor: colors.border,
+								}}
+							>
+								{errorMessage}
+							</Text>
+						)}
+					</div>
+				</div>
+
+				<div className="flex gap-3 pt-4">
+					{content.link ? (
+						<a
+							href={content.link}
+							target="_blank"
+							rel="noopener noreferrer"
+							className={primaryClassName}
+							style={primaryStyle}
+						>
+							<ExternalLink className={ICON_SIZE_CLASS.md} aria-hidden="true" />
+							{content.action}
+						</a>
+					) : (
+						<Button variant="primary" className="flex-1" onClick={onClose} style={TALL_CONTROL_STYLE}>
+							{content.action}
+						</Button>
+					)}
+					<Button
+						variant="ghost"
+						onClick={onClose}
+						shadow="none"
+						className="px-6"
+						style={{
+							...TALL_CONTROL_STYLE,
+							color: colors.textAccent,
+							borderColor: colors.border,
+						}}
+					>
+						CLOSE
+					</Button>
+				</div>
+
+				{errorType === 'insufficient_quota' && (
+					<Text tone="secondary" size="xs" mono className="text-center">
+						TIP: OpenAI requires a minimum of $5 USD to start
+					</Text>
+				)}
+			</ModalBody>
+		</Modal>
+	);
 };

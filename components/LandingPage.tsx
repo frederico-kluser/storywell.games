@@ -8,7 +8,6 @@ import {
 	BookOpen,
 	Gamepad2,
 	HelpCircle,
-	X,
 	ExternalLink,
 	CreditCard,
 	Key,
@@ -32,6 +31,17 @@ import { useThemeColors } from '../hooks/useThemeColors';
 import { Language } from '../types';
 import { supportedLanguages, languageInfo } from '../i18n/locales';
 import { version } from '../package.json';
+import { Modal, ModalBody, ModalHeader } from './molecules';
+
+/**
+ * Stable ids wiring each dialog title to its `aria-labelledby`.
+ *
+ * The three dialogs are mutually exclusive and there is only ever one
+ * `LandingPage` mounted, so module constants are enough — no `useId` needed.
+ */
+const KEY_MODAL_TITLE_ID = 'landing-key-modal-title';
+const HELP_MODAL_TITLE_ID = 'landing-help-modal-title';
+const DEV_MODAL_TITLE_ID = 'landing-dev-modal-title';
 
 interface LandingPageProps {
 	language: Language;
@@ -409,442 +419,400 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 			</footer>
 
 			{/* API Key Input Modal */}
-			{showKeyInput && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-					style={{ backgroundColor: `${colors.text}99` }}
-				>
-					<div
-						className="w-full max-w-md animate-fade-in"
-						style={{
-							backgroundColor: colors.backgroundSecondary,
-							border: `2px solid ${colors.borderStrong}`,
-							boxShadow: `12px 12px 0px ${colors.shadow}`,
-						}}
-					>
-						<div
-							className="p-4 flex items-center justify-between"
-							style={{ borderBottom: `2px solid ${colors.border}` }}
-						>
-							<h3 className="font-bold text-lg uppercase flex items-center gap-2">
-								<Key className="w-5 h-5" />
-								{t.enterKeyTitle}
-							</h3>
-							<button onClick={() => setShowKeyInput(false)} className="p-1 hover:opacity-70 transition-opacity">
-								<X className="w-5 h-5" />
-							</button>
-						</div>
+			<Modal
+				isOpen={showKeyInput}
+				onClose={() => setShowKeyInput(false)}
+				size="md"
+				backdrop="themed"
+				labelledBy={KEY_MODAL_TITLE_ID}
+			>
+				<ModalHeader
+					title={t.enterKeyTitle}
+					titleId={KEY_MODAL_TITLE_ID}
+					icon={Key}
+					onClose={() => setShowKeyInput(false)}
+					closeLabel={t.cancel || 'Close'}
+				/>
 
-						<div className="p-6">
-							<p className="text-sm mb-6" style={{ color: colors.textSecondary }}>
-								{t.landingKeyModalDesc}
-							</p>
-							<p className="text-xs uppercase tracking-wide mb-6" style={{ color: colors.textSecondary }}>
-								{t.enterKeyDesc}
-							</p>
+				<ModalBody padding="p-6" spacing="" style={{ backgroundColor: colors.backgroundSecondary }}>
+					<p className="text-sm mb-6" style={{ color: colors.textSecondary }}>
+						{t.landingKeyModalDesc}
+					</p>
+					<p className="text-xs uppercase tracking-wide mb-6" style={{ color: colors.textSecondary }}>
+						{t.enterKeyDesc}
+					</p>
 
-							<input
-								autoFocus
-								type="password"
-								value={apiKey}
-								placeholder={t.apiKeyPlaceholder}
-								className="w-full p-4 mb-4 outline-none font-mono retro-input"
-								onChange={(e) => setApiKey(e.target.value)}
-								onKeyDown={(e) => e.key === 'Enter' && apiKey && onValidateKey()}
-							/>
+					<input
+						autoFocus
+						type="password"
+						value={apiKey}
+						placeholder={t.apiKeyPlaceholder}
+						className="w-full p-4 mb-4 outline-none font-mono retro-input"
+						onChange={(e) => setApiKey(e.target.value)}
+						onKeyDown={(e) => e.key === 'Enter' && apiKey && onValidateKey()}
+					/>
 
-							{keyError && (
-								<p
-									className="text-xs mb-4 text-center font-bold p-2"
-									style={{
-										color: colors.danger,
-										backgroundColor: `${colors.danger}20`,
-										border: `1px solid ${colors.danger}`,
-									}}
-								>
-									{keyError}
-								</p>
-							)}
-
-							<button
-								onClick={onValidateKey}
-								disabled={!apiKey || validating}
-								className="w-full retro-btn py-4 font-bold text-lg uppercase tracking-wider flex justify-center items-center gap-2 disabled:opacity-50"
-							>
-								{validating && (
-									<div
-										className="w-5 h-5 border-4 rounded-full animate-spin"
-										style={{ borderColor: colors.border, borderTopColor: colors.text }}
-									/>
-								)}
-								{validating ? t.validating : t.startEngine}
-							</button>
-
-							<button
-								onClick={() => {
-									setShowKeyInput(false);
-									setShowHelpModal(true);
-								}}
-								className="w-full mt-4 py-3 text-sm font-bold uppercase flex items-center justify-center gap-2 transition-opacity hover:opacity-70"
-								style={{ color: colors.textSecondary }}
-							>
-								<HelpCircle className="w-4 h-4" />
-								{t.landingNoKey}
-							</button>
-
-							<a
-								href="https://platform.openai.com/api-keys"
-								target="_blank"
-								rel="noreferrer"
-								className="w-full mt-3 py-3 text-sm font-bold uppercase flex items-center justify-center gap-2 border-2 transition-colors"
-								style={{
-									color: colors.buttonSecondaryText,
-									borderColor: colors.border,
-									backgroundColor: colors.backgroundSecondary,
-								}}
-							>
-								<ExternalLink className="w-4 h-4" />
-								{t.getKey}
-							</a>
-
-							{/* Language selector in modal */}
-							<div
-								className="mt-6 pt-4 flex flex-wrap justify-center gap-2"
-								style={{ borderTop: `1px solid ${colors.border}` }}
-							>
-								{supportedLanguages.map((lang) => (
-									<button
-										key={lang}
-										onClick={() => setLanguage(lang)}
-										className="px-3 py-1 text-xs font-bold transition-all border flex items-center gap-1"
-										style={{
-											backgroundColor: language === lang ? colors.buttonPrimary : 'transparent',
-											color: language === lang ? colors.buttonPrimaryText : colors.textSecondary,
-											borderColor: language === lang ? colors.buttonPrimary : colors.border,
-										}}
-										title={languageInfo[lang].name}
-									>
-										<span>{languageInfo[lang].flag}</span>
-										<span>{languageInfo[lang].nativeName}</span>
-									</button>
-								))}
-							</div>
-						</div>
-					</div>
-				</div>
-			)}
-
-			{/* Help Modal */}
-			{showHelpModal && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-					style={{ backgroundColor: `${colors.text}99` }}
-				>
-					<div
-						className="w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-fade-in"
-						style={{
-							backgroundColor: colors.backgroundSecondary,
-							border: `2px solid ${colors.borderStrong}`,
-							boxShadow: `12px 12px 0px ${colors.shadow}`,
-						}}
-					>
-						<div
-							className="p-4 flex items-center justify-between sticky top-0"
+					{keyError && (
+						<p
+							className="text-xs mb-4 text-center font-bold p-2"
 							style={{
-								backgroundColor: colors.backgroundSecondary,
-								borderBottom: `2px solid ${colors.border}`,
+								color: colors.danger,
+								backgroundColor: `${colors.danger}20`,
+								border: `1px solid ${colors.danger}`,
 							}}
 						>
-							<h3 className="font-bold text-lg uppercase flex items-center gap-2">
-								<HelpCircle className="w-5 h-5" />
-								{t.landingHelpTitle}
-							</h3>
-							<button onClick={() => setShowHelpModal(false)} className="p-1 hover:opacity-70 transition-opacity">
-								<X className="w-5 h-5" />
-							</button>
-						</div>
+							{keyError}
+						</p>
+					)}
 
-						<div className="p-6 space-y-8">
-							{/* What is OpenAI Key */}
-							<div>
-								<h4 className="font-bold uppercase mb-3 pb-2" style={{ borderBottom: `2px solid ${colors.border}` }}>
-									{t.landingHelpWhat}
-								</h4>
-								<p className="text-sm leading-relaxed" style={{ color: colors.textSecondary }}>
-									{t.landingHelpWhatDesc}
-								</p>
-							</div>
-
-							{/* How to get the key */}
-							<div>
-								<h4 className="font-bold uppercase mb-3 pb-2" style={{ borderBottom: `2px solid ${colors.border}` }}>
-									{t.landingHelpHow}
-								</h4>
-								<ol className="space-y-3 text-sm" style={{ color: colors.textSecondary }}>
-									<li className="flex gap-3">
-										<span
-											className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
-											style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
-										>
-											1
-										</span>
-										<span>{t.landingHelpStep1}</span>
-									</li>
-									<li className="flex gap-3">
-										<span
-											className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
-											style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
-										>
-											2
-										</span>
-										<span>{t.landingHelpStep2}</span>
-									</li>
-									<li className="flex gap-3">
-										<span
-											className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
-											style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
-										>
-											3
-										</span>
-										<span>{t.landingHelpStep3}</span>
-									</li>
-									<li className="flex gap-3">
-										<span
-											className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
-											style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
-										>
-											4
-										</span>
-										<span>{t.landingHelpStep4}</span>
-									</li>
-								</ol>
-								<a
-									href="https://platform.openai.com/api-keys"
-									target="_blank"
-									rel="noreferrer"
-									className="inline-flex items-center gap-2 mt-4 px-4 py-2 text-sm font-bold uppercase transition-opacity hover:opacity-70"
-									style={{
-										backgroundColor: colors.buttonPrimary,
-										color: colors.buttonPrimaryText,
-									}}
-								>
-									<Key className="w-4 h-4" />
-									{t.landingHelpGetKey}
-									<ExternalLink className="w-4 h-4" />
-								</a>
-							</div>
-
-							{/* How to add credits */}
-							<div>
-								<h4 className="font-bold uppercase mb-3 pb-2" style={{ borderBottom: `2px solid ${colors.border}` }}>
-									<CreditCard className="w-5 h-5 inline mr-2" />
-									{t.landingHelpCredits}
-								</h4>
-								<p className="text-sm mb-3" style={{ color: colors.textSecondary }}>
-									{t.landingHelpCreditsDesc}
-								</p>
-								<ol className="space-y-3 text-sm" style={{ color: colors.textSecondary }}>
-									<li className="flex gap-3">
-										<span
-											className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
-											style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
-										>
-											1
-										</span>
-										<span>{t.landingHelpCreditsStep1}</span>
-									</li>
-									<li className="flex gap-3">
-										<span
-											className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
-											style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
-										>
-											2
-										</span>
-										<span>{t.landingHelpCreditsStep2}</span>
-									</li>
-									<li className="flex gap-3">
-										<span
-											className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
-											style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
-										>
-											3
-										</span>
-										<span>{t.landingHelpCreditsStep3}</span>
-									</li>
-								</ol>
-								<a
-									href="https://platform.openai.com/settings/organization/billing/overview"
-									target="_blank"
-									rel="noreferrer"
-									className="inline-flex items-center gap-2 mt-4 px-4 py-2 text-sm font-bold uppercase transition-opacity hover:opacity-70"
-									style={{
-										backgroundColor: colors.buttonPrimary,
-										color: colors.buttonPrimaryText,
-									}}
-								>
-									<CreditCard className="w-4 h-4" />
-									{t.landingHelpAddCredits}
-									<ExternalLink className="w-4 h-4" />
-								</a>
-							</div>
-
-							{/* Cost info */}
+					<button
+						onClick={onValidateKey}
+						disabled={!apiKey || validating}
+						className="w-full retro-btn py-4 font-bold text-lg uppercase tracking-wider flex justify-center items-center gap-2 disabled:opacity-50"
+					>
+						{validating && (
 							<div
-								className="p-4 border-2"
-								style={{
-									backgroundColor: colors.backgroundAccent,
-									borderColor: colors.border,
-								}}
-							>
-								<h4 className="font-bold uppercase mb-2 flex items-center gap-2">
-									<Zap className="w-5 h-5" />
-									{t.landingHelpCost}
-								</h4>
-								<p className="text-sm" style={{ color: colors.textSecondary }}>
-									{t.landingHelpCostDesc}
-								</p>
-							</div>
+								className="w-5 h-5 border-4 rounded-full animate-spin"
+								style={{ borderColor: colors.border, borderTopColor: colors.text }}
+							/>
+						)}
+						{validating ? t.validating : t.startEngine}
+					</button>
 
-							{/* Security note */}
-							<div
-								className="p-4 border-2"
-								style={{
-									backgroundColor: `${colors.success}10`,
-									borderColor: colors.success,
-								}}
-							>
-								<h4 className="font-bold uppercase mb-2 flex items-center gap-2" style={{ color: colors.success }}>
-									<Check className="w-5 h-5" />
-									{t.landingHelpSecurity}
-								</h4>
-								<p className="text-sm" style={{ color: colors.textSecondary }}>
-									{t.landingHelpSecurityDesc}
-								</p>
-							</div>
+					<button
+						onClick={() => {
+							setShowKeyInput(false);
+							setShowHelpModal(true);
+						}}
+						className="w-full mt-4 py-3 text-sm font-bold uppercase flex items-center justify-center gap-2 transition-opacity hover:opacity-70"
+						style={{ color: colors.textSecondary }}
+					>
+						<HelpCircle className="w-4 h-4" />
+						{t.landingNoKey}
+					</button>
 
-							<button
-								onClick={() => {
-									setShowHelpModal(false);
-									setShowKeyInput(true);
-								}}
-								className="w-full retro-btn py-4 font-bold uppercase flex items-center justify-center gap-2"
-							>
-								<Key className="w-5 h-5" />
-								{t.landingHelpGotKey}
-							</button>
-						</div>
-					</div>
-				</div>
-			)}
-
-			{/* Developer Modal */}
-			{showDevModal && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-					style={{ backgroundColor: `${colors.text}99` }}
-				>
-					<div
-						className="w-full max-w-md animate-fade-in"
+					<a
+						href="https://platform.openai.com/api-keys"
+						target="_blank"
+						rel="noreferrer"
+						className="w-full mt-3 py-3 text-sm font-bold uppercase flex items-center justify-center gap-2 border-2 transition-colors"
 						style={{
+							color: colors.buttonSecondaryText,
+							borderColor: colors.border,
 							backgroundColor: colors.backgroundSecondary,
-							border: `2px solid ${colors.borderStrong}`,
-							boxShadow: `12px 12px 0px ${colors.shadow}`,
 						}}
 					>
-						<div
-							className="p-4 flex items-center justify-between"
-							style={{ borderBottom: `2px solid ${colors.border}` }}
-						>
-							<h3 className="font-bold text-lg uppercase flex items-center gap-2">
-								<User className="w-5 h-5" />
-								{t.landingAboutDev}
-							</h3>
-							<button onClick={() => setShowDevModal(false)} className="p-1 hover:opacity-70 transition-opacity">
-								<X className="w-5 h-5" />
+						<ExternalLink className="w-4 h-4" />
+						{t.getKey}
+					</a>
+
+					{/* Language selector in modal */}
+					<div
+						className="mt-6 pt-4 flex flex-wrap justify-center gap-2"
+						style={{ borderTop: `1px solid ${colors.border}` }}
+					>
+						{supportedLanguages.map((lang) => (
+							<button
+								key={lang}
+								onClick={() => setLanguage(lang)}
+								className="px-3 py-1 text-xs font-bold transition-all border flex items-center gap-1"
+								style={{
+									backgroundColor: language === lang ? colors.buttonPrimary : 'transparent',
+									color: language === lang ? colors.buttonPrimaryText : colors.textSecondary,
+									borderColor: language === lang ? colors.buttonPrimary : colors.border,
+								}}
+								title={languageInfo[lang].name}
+							>
+								<span>{languageInfo[lang].flag}</span>
+								<span>{languageInfo[lang].nativeName}</span>
 							</button>
-						</div>
-
-						<div className="p-6">
-							{/* Profile Section */}
-							<div className="flex flex-col items-center mb-6">
-								<img
-									src="https://avatars.githubusercontent.com/u/13138187?v=4"
-									alt="Frederico Kluser"
-									className="w-24 h-24 rounded-full mb-4 border-4"
-									style={{ borderColor: colors.border }}
-								/>
-								<h4 className="font-bold text-xl">{t.landingDevName}</h4>
-								<p className="text-sm" style={{ color: colors.textSecondary }}>
-									{t.landingDevRole}
-								</p>
-								<p className="flex items-center gap-1 text-xs mt-1" style={{ color: colors.textSecondary }}>
-									<MapPin className="w-3 h-3" />
-									{t.landingDevLocation}
-								</p>
-							</div>
-
-							{/* Bio */}
-							<p className="text-sm text-center mb-4 leading-relaxed" style={{ color: colors.textSecondary }}>
-								{t.landingDevBio}
-							</p>
-
-							{/* Skills */}
-							<p className="text-xs text-center mb-6 font-mono" style={{ color: colors.text, opacity: 0.7 }}>
-								{t.landingDevSkills}
-							</p>
-
-							{/* Links */}
-							<div className="flex flex-col gap-3">
-								<a
-									href="https://github.com/frederico-kluser"
-									target="_blank"
-									rel="noreferrer"
-									className="flex items-center justify-center gap-2 w-full py-3 font-bold uppercase text-sm transition-opacity hover:opacity-70 border-2"
-									style={{
-										backgroundColor: colors.background,
-										borderColor: colors.border,
-									}}
-								>
-									<Github className="w-5 h-5" />
-									{t.landingViewGitHub}
-									<ExternalLink className="w-4 h-4" />
-								</a>
-
-								<a
-									href="https://www.linkedin.com/in/frederico-kluser/"
-									target="_blank"
-									rel="noreferrer"
-									className="flex items-center justify-center gap-2 w-full py-3 font-bold uppercase text-sm transition-opacity hover:opacity-70"
-									style={{
-										backgroundColor: colors.buttonPrimary,
-										color: colors.buttonPrimaryText,
-									}}
-								>
-									<Linkedin className="w-5 h-5" />
-									{t.landingViewLinkedIn}
-									<ExternalLink className="w-4 h-4" />
-								</a>
-							</div>
-
-							{/* Project Link */}
-							<div className="mt-6 pt-4 text-center" style={{ borderTop: `1px solid ${colors.border}` }}>
-								<p className="text-xs mb-2 uppercase font-bold">{t.landingOpenSource}</p>
-								<a
-									href="https://github.com/frederico-kluser/infinity_stories"
-									target="_blank"
-									rel="noreferrer"
-									className="inline-flex items-center gap-2 text-xs transition-opacity hover:opacity-70"
-									style={{ color: colors.textSecondary }}
-								>
-									<Code className="w-4 h-4" />
-									{t.landingViewProject}
-									<ExternalLink className="w-3 h-3" />
-								</a>
-							</div>
-						</div>
+						))}
 					</div>
-				</div>
-			)}
+				</ModalBody>
+			</Modal>
+
+			{/* Help Modal */}
+			<Modal
+				isOpen={showHelpModal}
+				onClose={() => setShowHelpModal(false)}
+				size="lg"
+				backdrop="themed"
+				labelledBy={HELP_MODAL_TITLE_ID}
+			>
+				<ModalHeader
+					title={t.landingHelpTitle}
+					titleId={HELP_MODAL_TITLE_ID}
+					icon={HelpCircle}
+					onClose={() => setShowHelpModal(false)}
+					closeLabel={t.cancel || 'Close'}
+				/>
+
+				<ModalBody padding="p-6" spacing="space-y-8" style={{ backgroundColor: colors.backgroundSecondary }}>
+					{/* What is OpenAI Key */}
+					<div>
+						<h4 className="font-bold uppercase mb-3 pb-2" style={{ borderBottom: `2px solid ${colors.border}` }}>
+							{t.landingHelpWhat}
+						</h4>
+						<p className="text-sm leading-relaxed" style={{ color: colors.textSecondary }}>
+							{t.landingHelpWhatDesc}
+						</p>
+					</div>
+
+					{/* How to get the key */}
+					<div>
+						<h4 className="font-bold uppercase mb-3 pb-2" style={{ borderBottom: `2px solid ${colors.border}` }}>
+							{t.landingHelpHow}
+						</h4>
+						<ol className="space-y-3 text-sm" style={{ color: colors.textSecondary }}>
+							<li className="flex gap-3">
+								<span
+									className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
+									style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
+								>
+									1
+								</span>
+								<span>{t.landingHelpStep1}</span>
+							</li>
+							<li className="flex gap-3">
+								<span
+									className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
+									style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
+								>
+									2
+								</span>
+								<span>{t.landingHelpStep2}</span>
+							</li>
+							<li className="flex gap-3">
+								<span
+									className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
+									style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
+								>
+									3
+								</span>
+								<span>{t.landingHelpStep3}</span>
+							</li>
+							<li className="flex gap-3">
+								<span
+									className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
+									style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
+								>
+									4
+								</span>
+								<span>{t.landingHelpStep4}</span>
+							</li>
+						</ol>
+						<a
+							href="https://platform.openai.com/api-keys"
+							target="_blank"
+							rel="noreferrer"
+							className="inline-flex items-center gap-2 mt-4 px-4 py-2 text-sm font-bold uppercase transition-opacity hover:opacity-70"
+							style={{
+								backgroundColor: colors.buttonPrimary,
+								color: colors.buttonPrimaryText,
+							}}
+						>
+							<Key className="w-4 h-4" />
+							{t.landingHelpGetKey}
+							<ExternalLink className="w-4 h-4" />
+						</a>
+					</div>
+
+					{/* How to add credits */}
+					<div>
+						<h4 className="font-bold uppercase mb-3 pb-2" style={{ borderBottom: `2px solid ${colors.border}` }}>
+							<CreditCard className="w-5 h-5 inline mr-2" />
+							{t.landingHelpCredits}
+						</h4>
+						<p className="text-sm mb-3" style={{ color: colors.textSecondary }}>
+							{t.landingHelpCreditsDesc}
+						</p>
+						<ol className="space-y-3 text-sm" style={{ color: colors.textSecondary }}>
+							<li className="flex gap-3">
+								<span
+									className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
+									style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
+								>
+									1
+								</span>
+								<span>{t.landingHelpCreditsStep1}</span>
+							</li>
+							<li className="flex gap-3">
+								<span
+									className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
+									style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
+								>
+									2
+								</span>
+								<span>{t.landingHelpCreditsStep2}</span>
+							</li>
+							<li className="flex gap-3">
+								<span
+									className="flex-shrink-0 w-6 h-6 flex items-center justify-center font-bold"
+									style={{ backgroundColor: colors.buttonPrimary, color: colors.buttonPrimaryText }}
+								>
+									3
+								</span>
+								<span>{t.landingHelpCreditsStep3}</span>
+							</li>
+						</ol>
+						<a
+							href="https://platform.openai.com/settings/organization/billing/overview"
+							target="_blank"
+							rel="noreferrer"
+							className="inline-flex items-center gap-2 mt-4 px-4 py-2 text-sm font-bold uppercase transition-opacity hover:opacity-70"
+							style={{
+								backgroundColor: colors.buttonPrimary,
+								color: colors.buttonPrimaryText,
+							}}
+						>
+							<CreditCard className="w-4 h-4" />
+							{t.landingHelpAddCredits}
+							<ExternalLink className="w-4 h-4" />
+						</a>
+					</div>
+
+					{/* Cost info */}
+					<div
+						className="p-4 border-2"
+						style={{
+							backgroundColor: colors.backgroundAccent,
+							borderColor: colors.border,
+						}}
+					>
+						<h4 className="font-bold uppercase mb-2 flex items-center gap-2">
+							<Zap className="w-5 h-5" />
+							{t.landingHelpCost}
+						</h4>
+						<p className="text-sm" style={{ color: colors.textSecondary }}>
+							{t.landingHelpCostDesc}
+						</p>
+					</div>
+
+					{/* Security note */}
+					<div
+						className="p-4 border-2"
+						style={{
+							backgroundColor: `${colors.success}10`,
+							borderColor: colors.success,
+						}}
+					>
+						<h4 className="font-bold uppercase mb-2 flex items-center gap-2" style={{ color: colors.success }}>
+							<Check className="w-5 h-5" />
+							{t.landingHelpSecurity}
+						</h4>
+						<p className="text-sm" style={{ color: colors.textSecondary }}>
+							{t.landingHelpSecurityDesc}
+						</p>
+					</div>
+
+					<button
+						onClick={() => {
+							setShowHelpModal(false);
+							setShowKeyInput(true);
+						}}
+						className="w-full retro-btn py-4 font-bold uppercase flex items-center justify-center gap-2"
+					>
+						<Key className="w-5 h-5" />
+						{t.landingHelpGotKey}
+					</button>
+				</ModalBody>
+			</Modal>
+
+			{/* Developer Modal */}
+			<Modal
+				isOpen={showDevModal}
+				onClose={() => setShowDevModal(false)}
+				size="md"
+				backdrop="themed"
+				labelledBy={DEV_MODAL_TITLE_ID}
+			>
+				<ModalHeader
+					title={t.landingAboutDev}
+					titleId={DEV_MODAL_TITLE_ID}
+					icon={User}
+					onClose={() => setShowDevModal(false)}
+					closeLabel={t.cancel || 'Close'}
+				/>
+
+				<ModalBody padding="p-6" spacing="" style={{ backgroundColor: colors.backgroundSecondary }}>
+					{/* Profile Section */}
+					<div className="flex flex-col items-center mb-6">
+						<img
+							src="https://avatars.githubusercontent.com/u/13138187?v=4"
+							alt="Frederico Kluser"
+							className="w-24 h-24 rounded-full mb-4 border-4"
+							style={{ borderColor: colors.border }}
+						/>
+						<h4 className="font-bold text-xl">{t.landingDevName}</h4>
+						<p className="text-sm" style={{ color: colors.textSecondary }}>
+							{t.landingDevRole}
+						</p>
+						<p className="flex items-center gap-1 text-xs mt-1" style={{ color: colors.textSecondary }}>
+							<MapPin className="w-3 h-3" />
+							{t.landingDevLocation}
+						</p>
+					</div>
+
+					{/* Bio */}
+					<p className="text-sm text-center mb-4 leading-relaxed" style={{ color: colors.textSecondary }}>
+						{t.landingDevBio}
+					</p>
+
+					{/* Skills */}
+					<p className="text-xs text-center mb-6 font-mono" style={{ color: colors.text, opacity: 0.7 }}>
+						{t.landingDevSkills}
+					</p>
+
+					{/* Links */}
+					<div className="flex flex-col gap-3">
+						<a
+							href="https://github.com/frederico-kluser"
+							target="_blank"
+							rel="noreferrer"
+							className="flex items-center justify-center gap-2 w-full py-3 font-bold uppercase text-sm transition-opacity hover:opacity-70 border-2"
+							style={{
+								backgroundColor: colors.background,
+								borderColor: colors.border,
+							}}
+						>
+							<Github className="w-5 h-5" />
+							{t.landingViewGitHub}
+							<ExternalLink className="w-4 h-4" />
+						</a>
+
+						<a
+							href="https://www.linkedin.com/in/frederico-kluser/"
+							target="_blank"
+							rel="noreferrer"
+							className="flex items-center justify-center gap-2 w-full py-3 font-bold uppercase text-sm transition-opacity hover:opacity-70"
+							style={{
+								backgroundColor: colors.buttonPrimary,
+								color: colors.buttonPrimaryText,
+							}}
+						>
+							<Linkedin className="w-5 h-5" />
+							{t.landingViewLinkedIn}
+							<ExternalLink className="w-4 h-4" />
+						</a>
+					</div>
+
+					{/* Project Link */}
+					<div className="mt-6 pt-4 text-center" style={{ borderTop: `1px solid ${colors.border}` }}>
+						<p className="text-xs mb-2 uppercase font-bold">{t.landingOpenSource}</p>
+						<a
+							href="https://github.com/frederico-kluser/infinity_stories"
+							target="_blank"
+							rel="noreferrer"
+							className="inline-flex items-center gap-2 text-xs transition-opacity hover:opacity-70"
+							style={{ color: colors.textSecondary }}
+						>
+							<Code className="w-4 h-4" />
+							{t.landingViewProject}
+							<ExternalLink className="w-3 h-3" />
+						</a>
+					</div>
+				</ModalBody>
+			</Modal>
 		</div>
 	);
 };
