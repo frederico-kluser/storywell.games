@@ -24,7 +24,9 @@
 
 import type {
 	AffectionBand,
+	Character,
 	NpcSocialState,
+	SceneState,
 	SocialMove,
 	SocialRole,
 	SocialStanceStatus,
@@ -32,7 +34,7 @@ import type {
 	StoryClock,
 	TrustBand,
 } from '../../types';
-import { affectionBand, trustBand } from './bonds';
+import { affectionBand, affectionRank, trustBand, trustRank } from './bonds';
 import { clamp } from './math';
 
 // ============================================================================
@@ -138,6 +140,139 @@ export function computePatienceMax(role: SocialRole, bond?: { affection?: number
 	const affection = affectionPatienceBonus(affectionBand(bond?.affection ?? 0));
 	const trust = trustPatienceBonus(trustBand(bond?.trust ?? 0));
 	return clamp(base + affection + trust, PATIENCE_MIN, PATIENCE_CEILING);
+}
+
+// ============================================================================
+// Classificação: de onde vêm `role` e `want` quando ninguém os declara
+// ============================================================================
+
+/**
+ * Sinais que o motor consegue LER para classificar um NPC. Todos vêm de campos
+ * que já existem e já são escritos hoje.
+ */
+export interface InferSocialRoleParams {
+	/** `Bond` do NPC EM RELAÇÃO AO JOGADOR (a aresta `${npcId}->${playerId}`). */
+	bond?: { affection?: number; trust?: number };
+	/** `SceneState.combat.hostileIds` — quem o motor de S2 marcou como hostil. */
+	hostileIds?: readonly string[];
+}
+
+/** `affection >= 25` (faixa `loyal`) + `trust >= 8` (faixa `open`) ⇒ `confidant`. */
+export const CONFIDANT_MIN_AFFECTION_BAND: AffectionBand = 'loyal';
+export const CONFIDANT_MIN_TRUST_BAND: TrustBand = 'open';
+
+/** `affection <= -8` (faixa `wary`) sem briga ⇒ `rival`; `nemesis` ⇒ `hostile`. */
+export const RIVAL_MAX_AFFECTION_BAND: AffectionBand = 'wary';
+
+/** `state` em que o personagem não conversa — nem para virar hostil. */
+const INERT_STATES: readonly Character['state'][] = ['dead', 'unconscious'];
+
+/** O degrau neutro dos sete papéis: quem não dá sinal nenhum entra aqui. */
+export const DEFAULT_SOCIAL_ROLE: SocialRole = 'bystander';
+
+/**
+ * O papel do NPC **na cena**, derivado dos sinais que existem hoje.
+ *
+ * ────────────────────────────────────────────────────────────────────────────
+ * O QUE DÁ PARA DERIVAR (e de qual campo)
+ * ────────────────────────────────────────────────────────────────────────────
+ * | papel | base | condição | campo lido |
+ * |---|---|---|---|
+ * | `hostile` | 2 | está lutando, ou está em `SceneState.combat.hostileIds` | `Character.state`, `CombatState.hostileIds` |
+ * | `hostile` | 2 | `affection <= -60` (faixa `nemesis`) | `Bond.affection` |
+ * | `rival` | 3 | `affection <= -8` (faixas `wary`/`hostile`), sem briga | `Bond.affection` |
+ * | `confidant` | 8 | `affection >= 25` **e** `trust >= 8` | `Bond.affection`, `Bond.trust` |
+ * | `bystander` | 4 | nenhum sinal | — |
+ *
+ * A ordem é deliberada: **a briga vence o vínculo.** Um `confidant` que sacou a
+ * espada é `hostile` nesta cena, porque `SocialRole` é o papel NA CENA e não a
+ * profissão nem o histórico (S1.2). Quem está `dead`/`unconscious` não entra por
+ * este caminho: não conversa e não briga.
+ *
+ * ────────────────────────────────────────────────────────────────────────────
+ * OS TRÊS PAPÉIS QUE **NÃO** DÁ PARA DERIVAR — E A PROVA
+ * ────────────────────────────────────────────────────────────────────────────
+ * `patron` (6), `merchant` (5) e `gatekeeper` (3) são papéis de **função no
+ * mundo**, e nenhuma estrutura do save guarda função:
+ *
+ * - `Character` (`types.ts:91`) tem `name`, `description`, `isPlayer`,
+ *   `locationId`, `stats`, `inventory`, `relationships` (legado, `@deprecated`) e
+ *   `state`. **Não há `occupation`, `role`, `faction` nem `post`.**
+ * - `Location` (`types.ts:123`) tem `name`, `description`, `connectedLocationIds`
+ *   e `backgroundImage`. **Não há `occupantId`** — que é o mesmo buraco pelo qual
+ *   `resolveDeparture` recebe `isLocationOccupant` de fora e ninguém o preenche.
+ * - Não existe estrutura de missão ligando um NPC ao jogador (`HeavyContext`
+ *   guarda `currentMission` como texto livre, sem `giverId`), então `patron` não
+ *   tem de onde sair.
+ * - Sobra `Character.description`, que é **prosa gerada pelo modelo no idioma da
+ *   história** (seis idiomas suportados). Casar palavra-chave ali põe no motor
+ *   uma regra que só funciona num idioma e que erra em qualquer sinônimo — a
+ *   falha seria silenciosa e a favor do papel errado.
+ *
+ * Por isso os três continuam saindo como `bystander` (4). O sinal que falta é um
+ * só, e é barato: **`role` em `SocialUpdate`**, para o modelo — que sabe se
+ * aquele NPC é o guarda da porta — rotular, do mesmo jeito que já rotula
+ * `socialMove`. `types.ts` e `services/ai/prompts/**` estavam congelados nesta
+ * onda; o pedido está no handoff.
+ */
+export function inferSocialRole(
+	character: Character,
+	scene?: SceneState,
+	params: InferSocialRoleParams = {}
+): SocialRole {
+	if (INERT_STATES.includes(character.state)) return DEFAULT_SOCIAL_ROLE;
+
+	const hostileIds = params.hostileIds ?? scene?.combat?.hostileIds;
+	if (character.state === 'fighting' || hostileIds?.includes(character.id)) return 'hostile';
+
+	const affection = affectionBand(params.bond?.affection ?? 0);
+	if (affection === 'nemesis') return 'hostile';
+	if (affectionRank(affection) <= affectionRank(RIVAL_MAX_AFFECTION_BAND)) return 'rival';
+
+	const trust = trustBand(params.bond?.trust ?? 0);
+	if (
+		affectionRank(affection) >= affectionRank(CONFIDANT_MIN_AFFECTION_BAND) &&
+		trustRank(trust) >= trustRank(CONFIDANT_MIN_TRUST_BAND)
+	) {
+		return 'confidant';
+	}
+
+	return DEFAULT_SOCIAL_ROLE;
+}
+
+/**
+ * O `want` padrão por papel. [GUIDELINES §5.1] é dura: **sem `want` o NPC não
+ * fala** — e `want: ''` era o que todo NPC não classificado recebia.
+ *
+ * Estas frases são o mesmo tipo de padrão que `DEFAULT_COMBAT_LABELS` (S2):
+ * texto do motor, no idioma da história, **substituível pelo chamador**. O
+ * modelo continua sendo a fonte melhor; enquanto ele não emite `want`, um desejo
+ * genérico e coerente com o papel é melhor que nenhum.
+ */
+export const DEFAULT_WANT_BY_ROLE: Readonly<Record<SocialRole, string>> = {
+	confidant: 'saber que você está bem',
+	patron: 'que você aceite o trabalho',
+	merchant: 'fechar negócio e voltar ao trabalho',
+	bystander: 'tocar o dia dele sem se meter',
+	gatekeeper: 'que você saia da porta',
+	rival: 'medir o quanto você mudou',
+	hostile: 'que você recue',
+};
+
+/**
+ * O `want` de um NPC recém-classificado.
+ *
+ * **Por que NÃO lemos `SceneState.npcWant` aqui.** Aquele campo é a *projeção* do
+ * `want` do interlocutor principal (`types.ts`: "Escrito pelo MOTOR, que projeta
+ * aqui o `want` do NPC principal"), e quem o escreve é a costura do turno, lendo
+ * `npcSocial[participantIds[0]].want`. Semear um NPC novo a partir dele fecharia
+ * o ciclo pelo lado errado: o segundo NPC a entrar na cena herdaria o desejo do
+ * primeiro, e uma troca de local carregaria o desejo do interlocutor anterior
+ * para quem nunca o teve. A cardinalidade é 1 por cena contra N por personagem
+ * (§0.4 R3) — não unifique.
+ */
+export function wantForRole(role: SocialRole, wants?: Partial<Record<SocialRole, string>>): string {
+	return wants?.[role] ?? DEFAULT_WANT_BY_ROLE[role];
 }
 
 // ============================================================================

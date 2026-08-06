@@ -24,22 +24,22 @@
  * propósito — quem avança relógio é o motor de sistemas (`services/game/**`),
  * que conhece o `ClockLedger` da cena. Este módulo não o conhece.
  *
+ * E o que DEIXOU de morar aqui: `position` e `effect`. Eram duas constantes —
+ * `risky`/`standard` em todo turno —, então `<position>` e `<effect>` chegavam
+ * decorativos ao prompt do Mestre. A checklist de [GUIDELINES §3.5] agora está em
+ * `services/game/scene.ts` (`deriveOutcomeStance`), com as 5 condições que o
+ * estado permite verificar e as 9 que ficaram documentadas com o sinal que falta
+ * para cada uma. Este arquivo virou o que já era para difficulty: adaptador.
+ *
  * @module services/ai/actionResolution
  */
 
-import {
-	ActionOption,
-	ActionOutcome,
-	DifficultyRung,
-	FateResult,
-	OutcomeDegree,
-	OutcomeEffect,
-	OutcomePosition,
-} from '../../types';
+import { ActionOption, ActionOutcome, DifficultyRung, FateResult, OutcomeDegree, OutcomePosition } from '../../types';
+import { deriveOutcomeStance, type StanceSignals } from '../game/scene';
 
 /**
- * O que o motor sabe da ação ANTES de resolvê-la. Os dois campos são derivados
- * em [GUIDELINES §3.5] e chegam prontos; nenhum vem do modelo.
+ * O que o motor sabe da ação ANTES de resolvê-la. Os campos são derivados em
+ * [GUIDELINES §3.5] e chegam prontos; nenhum vem do modelo.
  */
 export interface ActionResolutionContext {
 	/**
@@ -47,52 +47,23 @@ export interface ActionResolutionContext {
 	 * o resultado é `success` direto (ver `DifficultyRung` em `types.ts`).
 	 */
 	finalRung?: DifficultyRung;
-	/** Quão exposto o personagem está. Decide a gravidade do meio-termo. */
+	/**
+	 * Posição IMPOSTA, que atropela a checklist. Existe para um caso só: o
+	 * rebaixamento do veto de S4 (`DOWNGRADE_POSITION`, `services/game/ruling.ts`),
+	 * onde `desperate` é castigo declarado e não derivação. Fora dele, deixe vazio
+	 * e mande `signals`.
+	 */
 	position?: OutcomePosition;
+	/**
+	 * Os sinais de estado que a checklist de §3.5 consegue verificar. Preenchidos
+	 * pela costura do turno (`capturePositionSignals`, `hooks/turnPipeline.ts`),
+	 * que é quem tem o `GameState`.
+	 *
+	 * O que não chega não concede ajuste: `signals` vazio devolve exatamente o
+	 * padrão `risky`/`standard`.
+	 */
+	signals?: StanceSignals;
 }
-
-/**
- * O ponto de partida de [GUIDELINES §3.5], que é o padrão de *Blades in the
- * Dark*. Quem chama sem `position` fica nele.
- *
- * >>> PENDÊNCIA REGISTRADA: a checklist de §3.5 não foi implementada. <<<
- *
- * Ela NÃO cabe aqui. `services/game/**` — o motor puro e canônico — não tem
- * `derivePosition` nem `deriveEffect`: `ruling.ts` só expõe `DOWNGRADE_POSITION`,
- * o rebaixamento do veto de S4. Escrever a checklist neste arquivo recriaria
- * exatamente a duplicação de regra que `services/ai/difficulty.ts` acabou de
- * perder ao virar adaptador do motor.
- *
- * E ela ainda não é derivável por inteiro. Das oito condições de posição e seis
- * de efeito, faltam sinais que ninguém emite hoje:
- *
- * - **grau do turno anterior** (−1 depois de `failure_forward`/`critical_failure`):
- *   nada persiste o `ActionOutcome` do turno passado.
- * - **item adequado À ESTA ação** (+1) e **ação improvisada** (−1): dependem do
- *   mesmo `usefulItemCategories` que o modelo não devolve — é por isso que o
- *   passo de item de S3.2 também está desligado no adaptador.
- * - **explora fato estabelecido** (+1): é o `restsOnEstablishedFact` de P7, que o
- *   schema de opções não pede.
- * - **oposição maior, fortificada ou de escala superior** (−1): não existe no save.
- *
- * O que JÁ dá para derivar hoje — hp ≤ 25%, relógio visível ≥ 75%, distância
- * Manhattan em cena de combate, `kind` de cena, e `intent === 'ESCALATE'` — é
- * material para um `derivePosition` em `services/game/`, com a mesma disciplina
- * de "só concede o ajuste que consegue verificar". Enquanto ele não existe, a
- * posição fixa é honesta: `risky`/`standard` é o padrão declarado da regra, não
- * um chute.
- */
-const DEFAULT_POSITION: OutcomePosition = 'risky';
-
-/**
- * Posição → efeito, um para um: quanto mais exposto o personagem, mais o mundo
- * se move quando ele acerta. Conversão direta, sem sorteio ([GUIDELINES §3.5]).
- */
-const EFFECT_BY_POSITION: Record<OutcomePosition, OutcomeEffect> = {
-	controlled: 'limited',
-	risky: 'standard',
-	desperate: 'great',
-};
 
 /** Graus que saem limpos: nada é cobrado do jogador. */
 const CLEAN_DEGREES: ReadonlySet<OutcomeDegree> = new Set<OutcomeDegree>(['critical_success', 'success']);
@@ -174,13 +145,21 @@ export const degreeForRoll = (roll: number, badChance: number, goodChance: numbe
  *
  * Sorteia **no máximo uma vez**: no degrau 0 (Rotineiro) não há sorteio nenhum.
  *
+ * `position` e `effect` deixaram de ser constantes. Quem os decide é
+ * `deriveOutcomeStance` (`services/game/scene.ts`), com a checklist de
+ * [GUIDELINES §3.5] — este módulo só junta os sinais e repassa. O `intent` da
+ * opção é lido daqui porque ele já vem do modelo em toda opção gerada
+ * (`services/ai/turn.ts`), então a condição `ESCALATE` funciona sem que o
+ * chamador precise saber de nada.
+ *
  * @param option - A opção escolhida, com as duas chances já derivadas pelo motor.
- * @param context - Degrau final e posição, de [GUIDELINES §3.5].
+ * @param context - Degrau final, sinais de §3.5 e a posição imposta de S4.
  * @returns O desfecho, com `position` e `effect` sempre preenchidos.
  */
 export const resolveAction = (option: ActionOption, context: ActionResolutionContext = {}): ActionOutcome => {
-	const position = context.position ?? DEFAULT_POSITION;
-	const effect = EFFECT_BY_POSITION[position];
+	const stance = deriveOutcomeStance({ ...context.signals, intent: context.signals?.intent ?? option.intent });
+	const position = context.position ?? stance.position;
+	const effect = stance.effect;
 	const finalRung = context.finalRung ?? option.difficulty?.finalRung;
 
 	// Degrau 0 é Rotineiro: o personagem simplesmente consegue. Sem sorteio.

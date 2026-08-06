@@ -7,7 +7,7 @@
  * vínculos que precisa ser um só, e o `state` que precisa voltar para `'idle'`.
  */
 
-import { applyTurnSystems, createScene, evaluateTurnGate } from '../../hooks/turnPipeline';
+import { applyTurnSystems, capturePositionSignals, createScene, evaluateTurnGate } from '../../hooks/turnPipeline';
 import { Bond, Character, GameState, GMResponse, MemoryItem, MessageType, NpcSocialState } from '../../types';
 
 const character = (overrides: Partial<Character> & { id: string }): Character => ({
@@ -457,5 +457,189 @@ describe('turnPipeline — §8.4, o custo social do turno', () => {
 		expect(clock?.segments).toBe(4);
 		expect(clock?.filled).toBeGreaterThan(0);
 		expect(result.story.scene?.npcPatienceClockId).toBe('clock-1');
+	});
+});
+
+describe('turnPipeline — §2.3, o orçamento vem do TIPO da cena', () => {
+	it('cada tipo nasce com o próprio par soft/hard, não com o de combate', () => {
+		const base = { objective: '', locationId: 'loc-1', participantIds: [], turnCount: 0 };
+		const budgets = (['dialogue', 'exploration', 'combat', 'downtime', 'travel'] as const).map((kind) => [
+			kind,
+			createScene({ id: `s-${kind}`, kind, ...base }).budget,
+		]);
+
+		expect(Object.fromEntries(budgets)).toEqual({
+			dialogue: { spent: 0, softLimit: 4, hardLimit: 6 },
+			exploration: { spent: 0, softLimit: 6, hardLimit: 9 },
+			combat: { spent: 0, softLimit: 5, hardLimit: 8 },
+			downtime: { spent: 0, softLimit: 3, hardLimit: 4 },
+			travel: { spent: 0, softLimit: 2, hardLimit: 3 },
+		});
+	});
+
+	/**
+	 * O bug medido: com 5/8 em toda cena, o diálogo só recebia
+	 * `SCENE PRESSURE: closing` no turno 5 e o corte forçado no 8.
+	 */
+	it('a cena de diálogo fecha no turno 6, não no 8', () => {
+		const dialogue = scene().budget;
+		expect(dialogue.softLimit).toBe(4);
+		expect(dialogue.hardLimit).toBe(6);
+		expect(dialogue).not.toEqual({ spent: 0, softLimit: 5, hardLimit: 8 });
+	});
+
+	it('a conversa que vira briga troca os limites e preserva o que já foi gasto', () => {
+		const story = gameState({
+			characters: {
+				'player-1': character({ id: 'player-1', isPlayer: true }),
+				bram: character({ id: 'bram', state: 'fighting' }),
+			},
+			scene: { ...scene(), budget: { spent: 3, softLimit: 4, hardLimit: 6 } },
+		});
+
+		const result = applyTurnSystems({
+			story,
+			response: emptyResponse({ sceneUpdate: { kind: 'combat' } }),
+			previousLocationId: 'loc-1',
+			generateId: () => 'id-1',
+		});
+
+		expect(result.combatEntered).toBe(true);
+		expect(result.story.scene?.budget).toEqual({ spent: 3, softLimit: 5, hardLimit: 8 });
+	});
+});
+
+describe('turnPipeline — o papel social sai do MOTOR, não de um padrão local', () => {
+	const storyWith = (over: Partial<Character>, bonds?: GameState['bonds']) =>
+		gameState({
+			characters: {
+				'player-1': character({ id: 'player-1', isPlayer: true }),
+				bram: character({ id: 'bram', ...over }),
+			},
+			scene: scene(),
+			...(bonds ? { bonds } : {}),
+		});
+
+	const roleOf = (story: GameState, response: GMResponse = emptyResponse()) =>
+		applyTurnSystems({ story, response, previousLocationId: 'loc-1', generateId: () => 'id-1' }).story.npcSocial?.bram;
+
+	it('um aliado jurado entra com paciência 8+, não 4', () => {
+		const state = roleOf(storyWith({}, { 'bram->player-1': bond('bram', 'player-1', { affection: 45, trust: 30 }) }));
+		expect(state?.role).toBe('confidant');
+		expect(state?.patienceMax).toBe(10);
+	});
+
+	/**
+	 * Numa cena que virou combate o NPC continua `fighting` e entra em
+	 * `hostileIds` — os dois sinais que o motor lê. E a briga vence o vínculo:
+	 * mesmo com o afeto de um `confidant`, o papel NESTA cena é `hostile`.
+	 */
+	it('quem está lutando entra como hostile — a briga vence o vínculo', () => {
+		const semVinculo = roleOf(storyWith({ state: 'fighting' }), emptyResponse({ sceneUpdate: { kind: 'combat' } }));
+		expect(semVinculo?.role).toBe('hostile');
+		expect(semVinculo?.patienceMax).toBe(2);
+
+		const comVinculo = roleOf(
+			storyWith({ state: 'fighting' }, { 'bram->player-1': bond('bram', 'player-1', { affection: 45, trust: 30 }) }),
+			emptyResponse({ sceneUpdate: { kind: 'combat' } })
+		);
+		// Base 2 do papel, mais os bônus de faixa — não a base 8 do confidant.
+		expect(comVinculo?.role).toBe('hostile');
+		expect(comVinculo?.patienceMax).toBe(5);
+	});
+
+	it('quem não dá sinal continua bystander, com paciência 4', () => {
+		const state = roleOf(storyWith({}));
+		expect(state?.role).toBe('bystander');
+		expect(state?.patienceMax).toBe(4);
+	});
+
+	/** §5.1: sem `want` o NPC não fala — e `want: ''` era o que todos recebiam. */
+	it('nenhum NPC novo nasce com `want` vazio', () => {
+		expect(roleOf(storyWith({}))?.want).not.toBe('');
+	});
+
+	it('não sobrescreve quem já tem bateria', () => {
+		const story = gameState({
+			characters: {
+				'player-1': character({ id: 'player-1', isPlayer: true }),
+				bram: character({ id: 'bram', state: 'fighting' }),
+			},
+			npcSocial: { bram: npcSocial({ characterId: 'bram', role: 'merchant', want: 'vender a corda' }) },
+			scene: scene(),
+		});
+
+		expect(roleOf(story)?.role).toBe('merchant');
+		expect(roleOf(story)?.want).toBe('vender a corda');
+	});
+});
+
+describe('turnPipeline — §3.5, os sinais de posição saem do estado', () => {
+	it('lê hp, relógio visível, distância e tipo de cena — sem decidir nada', () => {
+		const story = gameState({
+			characters: {
+				'player-1': character({ id: 'player-1', isPlayer: true, stats: { hp: 20, maxHp: 100 } }),
+				bram: character({ id: 'bram' }),
+			},
+			scene: {
+				...scene(),
+				kind: 'combat',
+				clocks: [
+					{
+						id: 'c1',
+						name: 'a guarda chega',
+						filled: 3,
+						segments: 4,
+						hidden: false,
+						createdTurn: 0,
+						payoff: 'a porta fecha',
+					},
+					{
+						id: 'c2',
+						name: 'oculto',
+						filled: 4,
+						segments: 4,
+						hidden: true,
+						createdTurn: 0,
+						payoff: 'nada',
+					},
+				],
+			},
+			gridSnapshots: [
+				{
+					id: 'g1',
+					gameId: 'game-1',
+					atMessageNumber: 1,
+					locationId: 'loc-1',
+					locationName: 'Taverna',
+					width: 10,
+					height: 10,
+					elements: [],
+					characterPositions: [
+						{ characterId: 'player-1', name: 'Hero', position: { x: 5, y: 5 }, isPlayer: true },
+						{ characterId: 'bram', name: 'Bram', position: { x: 5, y: 6 }, isPlayer: false },
+					],
+					timestamp: 1,
+				},
+			],
+		});
+
+		expect(capturePositionSignals(story)).toEqual({
+			hp: 20,
+			maxHp: 100,
+			threatClockRatio: 0.75,
+			nearestHostileDistance: 1,
+			sceneKind: 'combat',
+		});
+	});
+
+	it('sem grid, sem cena e sem ficha, devolve só o que existe', () => {
+		expect(capturePositionSignals(gameState())).toEqual({ hp: 100, maxHp: 100, threatClockRatio: 0 });
+	});
+
+	it('carrega o `intent` da opção quando ele é oferecido', () => {
+		expect(
+			capturePositionSignals(gameState(), { text: 'x', goodChance: 0, badChance: 0, intent: 'ESCALATE' }).intent
+		).toBe('ESCALATE');
 	});
 });

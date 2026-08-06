@@ -26,6 +26,7 @@
  */
 
 import {
+	ActionOption,
 	ActionOutcome,
 	ActionRuling,
 	ActionVerdict,
@@ -44,7 +45,6 @@ import {
 	RefusalLedger,
 	SceneKind,
 	SceneState,
-	SocialRole,
 	StoryClock,
 } from '../types';
 import {
@@ -53,24 +53,29 @@ import {
 	applyBondStep,
 	applySocialTurn,
 	createBondLedger,
-	createCombatBudget,
 	createCombatState,
 	createNpcSocialState,
 	createPatienceClock,
 	createRefusalLedger,
 	decayBonds,
 	evaluateRuling,
+	inferSocialRole,
+	maxVisibleClockRatio,
 	openSceneSocial,
 	pruneNpcEdges,
 	releaseCombatants,
 	resetSceneRefusals,
 	resolveDeparture,
+	retargetSceneBudget,
+	sceneBudgetFor,
 	shouldEnterCombat,
 	shouldExitCombat,
 	syncPatienceClock,
+	wantForRole,
 	type BondEventInput,
 	type BondTurnLedger,
 	type CombatantSnapshot,
+	type StanceSignals,
 	type VerdictTurnEffect,
 } from '../services/game';
 import { breakMemories, ingestEmissions, resolveMemories, runMemoryMaintenance } from '../services/memory';
@@ -84,17 +89,6 @@ import {
 // ============================================================================
 // Ajudantes locais — nenhum deles é regra de jogo
 // ============================================================================
-
-/**
- * O papel social com que um NPC ainda não classificado entra em cena.
- *
- * NÃO é uma regra nova: é o degrau neutro dos sete papéis que o motor define em
- * `BASE_PATIENCE_BY_ROLE`. O motor não expõe inferência de papel e o modelo não
- * devolve um em `SocialUpdate`, então quem chega sem classificação entra como
- * transeunte. Registrado no handoff: `services/game` precisa de um
- * `inferSocialRole` para esta escolha deixar de morar aqui.
- */
-const BOOTSTRAP_ROLE: SocialRole = 'bystander';
 
 const idFactory = (generateId?: () => string) =>
 	generateId ??
@@ -159,6 +153,43 @@ const manhattanDistances = (story: GameState): Record<string, number> => {
 			Math.abs(position.position.x - player.position.x) + Math.abs(position.position.y - player.position.y);
 	});
 	return map;
+};
+
+/**
+ * Os sinais de [GUIDELINES §3.5] que o save consegue provar, prontos para
+ * `resolveAction(option, { signals })`.
+ *
+ * Aqui não há regra nenhuma: nenhum limiar, nenhuma porcentagem, nenhum ajuste.
+ * Este ajudante só LÊ o estado — hp do jogador, o relógio visível mais cheio, a
+ * menor distância Manhattan até um NPC, o tipo da cena — e entrega os números
+ * crus. Quem decide o que cada um deles significa (a fração de hp que conta como
+ * ferido, a fração de relógio que conta como ameaça, a distância que conta como
+ * corpo a corpo) é `deriveOutcomeStance`, em `services/game/scene.ts`.
+ *
+ * `intent` sai da própria opção e `resolveAction` já o lê de lá; não é sinal de
+ * estado e por isso não passa por aqui — é o que faz a condição `ESCALATE`
+ * funcionar hoje, sem nenhum chamador novo.
+ *
+ * >>> PENDÊNCIA REGISTRADA: falta UM salto para os outros quatro sinais. <<<
+ * Quem chama `resolveAction` é `components/ActionInput/ActionInput.tsx`, nos
+ * dois pontos em que resolve (opção clicada e ação digitada), e ele passa
+ * apenas `{ finalRung }`. Trocar por
+ * `{ finalRung, signals: capturePositionSignals(activeStory, option) }` liga hp,
+ * relógio, distância e tipo de cena. `components/**` estava fora do escopo desta
+ * onda; o ajudante fica pronto para que a mudança lá seja uma linha e nenhuma
+ * regra vá parar num componente.
+ */
+export const capturePositionSignals = (story: GameState, option?: ActionOption): StanceSignals => {
+	const player = story.characters?.[story.playerCharacterId];
+	const distances = Object.values(manhattanDistances(story));
+	return {
+		...(typeof player?.stats?.hp === 'number' ? { hp: player.stats.hp } : {}),
+		...(typeof player?.stats?.maxHp === 'number' ? { maxHp: player.stats.maxHp } : {}),
+		threatClockRatio: maxVisibleClockRatio(story.scene?.clocks),
+		...(distances.length > 0 ? { nearestHostileDistance: Math.min(...distances) } : {}),
+		...(story.scene?.kind ? { sceneKind: story.scene.kind } : {}),
+		...(option?.intent ? { intent: option.intent } : {}),
+	};
 };
 
 // ============================================================================
@@ -275,12 +306,10 @@ export function evaluateTurnGate(params: TurnGateInput): TurnGateResult {
  * `SceneState` inicial. A casa (`GameState.scene?`) já existia em `types.ts` e
  * estava vazia desde sempre — sem ela S1, S2 e S4 não têm onde escrever.
  *
- * >>> PENDÊNCIA REGISTRADA: o orçamento por `SceneKind` (§2.3) não está em
- * `services/game`. <<< O motor só expõe `createCombatBudget()` (5/8). Escrever
- * a tabela de dialogue 4/6, exploration 6/9, downtime 3/4 e travel 2/3 aqui
- * seria criar uma segunda verdade em `hooks/`, que é exatamente o proibido —
- * então toda cena nasce com o único orçamento que o motor publica, e o handoff
- * pede um `sceneBudgetFor(kind)` no motor.
+ * O orçamento vem de `sceneBudgetFor(kind)` (§2.3, `services/game/scene.ts`).
+ * Antes vinha de `createCombatBudget()`, o único que o motor publicava, e TODA
+ * cena nascia 5/8: uma conversa só recebia `SCENE PRESSURE: closing` no turno 5
+ * em vez do 4, e o corte forçado vinha no 8 em vez do 6.
  */
 export function createScene(params: {
 	id: string;
@@ -299,7 +328,7 @@ export function createScene(params: {
 		objective: params.objective,
 		participantIds: [...params.participantIds],
 		locationId: params.locationId,
-		budget: createCombatBudget(),
+		budget: sceneBudgetFor(params.kind),
 		startedTurn: params.turnCount,
 		clocks: [],
 		refusals: params.previousRefusals ? resetSceneRefusals(params.previousRefusals) : createRefusalLedger(),
@@ -446,7 +475,8 @@ export function applyTurnSystems(input: TurnSystemsInput): TurnSystemsResult {
 			scene = {
 				...base,
 				kind: 'combat',
-				budget: scene?.budget ?? createCombatBudget(),
+				// A cena mudou de tipo sem fechar: limites de combate, `spent` preservado.
+				budget: retargetSceneBudget(scene?.budget ?? base.budget, 'combat'),
 				combat: createCombatState({
 					sceneId,
 					hostileIds: hostileIds.length > 0 ? hostileIds : onStage.map((character) => character.id),
@@ -551,14 +581,22 @@ export function applyTurnSystems(input: TurnSystemsInput): TurnSystemsResult {
 		.map((character) => character.id);
 
 	// Todo NPC no palco precisa de bateria antes de o motor poder cobrá-la.
+	//
+	// O papel e o desejo saem do MOTOR (`inferSocialRole` / `wantForRole`, S1).
+	// Antes todo mundo entrava `bystander` com `want: ''` — um `confidant` recebia
+	// paciência 4 no lugar de 8, e §5.1 diz que sem `want` o NPC não fala.
 	stageIds.forEach((id) => {
 		if (npcSocial[id]) return;
+		const character = characters[id];
+		if (!character) return;
+		const bond = bondToPlayer(bonds, id, playerId);
+		const role = inferSocialRole(character, scene, { bond });
 		npcSocial[id] = createNpcSocialState({
 			characterId: id,
-			role: BOOTSTRAP_ROLE,
-			want: '',
+			role,
+			want: wantForRole(role),
 			turnCount,
-			bond: bondToPlayer(bonds, id, playerId),
+			bond,
 		});
 	});
 

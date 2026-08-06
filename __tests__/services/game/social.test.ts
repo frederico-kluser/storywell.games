@@ -6,9 +6,11 @@
  * restaurada** — os três caminhos de reset que produziam o diálogo eterno.
  */
 
-import type { NpcSocialState, SocialUpdate } from '../../../types';
+import type { Character, NpcSocialState, SceneState, SocialUpdate } from '../../../types';
 import {
 	BASE_PATIENCE_BY_ROLE,
+	DEFAULT_SOCIAL_ROLE,
+	DEFAULT_WANT_BY_ROLE,
 	MAX_SOCIAL_UPDATES,
 	SOCIAL_MOVE_COST,
 	applyBandChangeToPatience,
@@ -21,6 +23,7 @@ import {
 	createPatienceClock,
 	deriveStanceStatus,
 	effectivePatienceCost,
+	inferSocialRole,
 	isPatienceClockHidden,
 	keepsPost,
 	openSceneSocial,
@@ -31,6 +34,7 @@ import {
 	resolveSceneConflict,
 	resolveSocialMove,
 	syncPatienceClock,
+	wantForRole,
 } from '../../../services/game/social';
 
 function npc(over: Partial<NpcSocialState> = {}): NpcSocialState {
@@ -505,5 +509,144 @@ describe('spec S1.7 — testes falsificáveis', () => {
 		expect(queda.nextMax).toBe(2);
 		expect(queda.state.patience).toBe(0);
 		expect(queda.state.status).toBe('leaving');
+	});
+});
+
+// ============================================================================
+// Classificação — de onde vêm `role` e `want` quando ninguém os declara
+// ============================================================================
+
+const npcCharacter = (over: Partial<Character> & { id: string }): Character => ({
+	name: over.id,
+	description: '',
+	isPlayer: false,
+	locationId: 'loc-1',
+	stats: { hp: 100, maxHp: 100 },
+	inventory: [],
+	relationships: {},
+	state: 'idle',
+	...over,
+});
+
+const combatScene = (hostileIds: string[]): SceneState =>
+	({
+		id: 'scene-1',
+		kind: 'combat',
+		status: 'active',
+		objective: '',
+		participantIds: hostileIds,
+		locationId: 'loc-1',
+		budget: { spent: 0, softLimit: 5, hardLimit: 8 },
+		startedTurn: 0,
+		clocks: [],
+		combat: { sceneId: 'scene-1', hostileIds },
+	}) as unknown as SceneState;
+
+describe('inferSocialRole — o papel NA CENA, dos sinais que existem', () => {
+	it('sem sinal nenhum, o degrau neutro dos sete papéis', () => {
+		expect(inferSocialRole(npcCharacter({ id: 'bram' }))).toBe(DEFAULT_SOCIAL_ROLE);
+		expect(DEFAULT_SOCIAL_ROLE).toBe('bystander');
+		expect(BASE_PATIENCE_BY_ROLE[inferSocialRole(npcCharacter({ id: 'bram' }))]).toBe(4);
+	});
+
+	it('quem está lutando é hostile — base 2, uma frase e um aviso', () => {
+		const role = inferSocialRole(npcCharacter({ id: 'bram', state: 'fighting' }));
+		expect(role).toBe('hostile');
+		expect(BASE_PATIENCE_BY_ROLE[role]).toBe(2);
+	});
+
+	it('quem S2 marcou como hostil na cena é hostile mesmo antes de sacar a arma', () => {
+		expect(inferSocialRole(npcCharacter({ id: 'bram' }), combatScene(['bram']))).toBe('hostile');
+		expect(inferSocialRole(npcCharacter({ id: 'sera' }), combatScene(['bram']))).toBe('bystander');
+	});
+
+	it('a lista de hostis pode chegar por parâmetro, sem cena montada', () => {
+		expect(inferSocialRole(npcCharacter({ id: 'bram' }), undefined, { hostileIds: ['bram'] })).toBe('hostile');
+	});
+
+	/** A briga vence o vínculo: `SocialRole` é o papel NA CENA, não o histórico. */
+	it('um confidant que sacou a espada é hostile NESTA cena', () => {
+		const role = inferSocialRole(npcCharacter({ id: 'bram', state: 'fighting' }), undefined, {
+			bond: { affection: 80, trust: 80 },
+		});
+		expect(role).toBe('hostile');
+	});
+
+	it('morto e inconsciente não entram por este caminho', () => {
+		expect(inferSocialRole(npcCharacter({ id: 'bram', state: 'dead' }), undefined, { bond: { affection: -90 } })).toBe(
+			'bystander'
+		);
+		expect(inferSocialRole(npcCharacter({ id: 'bram', state: 'unconscious' }))).toBe('bystander');
+	});
+
+	it('nemesis (affection <= -60) é hostile; wary e hostile são rival', () => {
+		const bram = npcCharacter({ id: 'bram' });
+		expect(inferSocialRole(bram, undefined, { bond: { affection: -60 } })).toBe('hostile');
+		expect(inferSocialRole(bram, undefined, { bond: { affection: -59 } })).toBe('rival');
+		expect(inferSocialRole(bram, undefined, { bond: { affection: -8 } })).toBe('rival');
+		expect(inferSocialRole(bram, undefined, { bond: { affection: -7 } })).toBe('bystander');
+	});
+
+	/** O caso que o handoff da onda anterior citou: confidant recebia 4 em vez de 8. */
+	it('affection loyal + trust open é confidant — base 8, não 4', () => {
+		const bram = npcCharacter({ id: 'bram' });
+		const role = inferSocialRole(bram, undefined, { bond: { affection: 40, trust: 20 } });
+		expect(role).toBe('confidant');
+		expect(BASE_PATIENCE_BY_ROLE[role]).toBe(8);
+		expect(BASE_PATIENCE_BY_ROLE[role] - BASE_PATIENCE_BY_ROLE.bystander).toBe(4);
+	});
+
+	it('afeto alto SEM confiança não vira confidant: os dois eixos contam', () => {
+		const bram = npcCharacter({ id: 'bram' });
+		expect(inferSocialRole(bram, undefined, { bond: { affection: 40, trust: 7 } })).toBe('bystander');
+		expect(inferSocialRole(bram, undefined, { bond: { affection: 24, trust: 80 } })).toBe('bystander');
+	});
+
+	/**
+	 * A PROVA de que os sinais existentes não chegam a `patron`, `merchant` e
+	 * `gatekeeper`: nenhuma combinação de vínculo e `state` os alcança. Não é
+	 * esquecimento — é a ausência de `occupation` em `Character` e de `occupantId`
+	 * em `Location`.
+	 */
+	it('nenhum vínculo possível produz patron, merchant ou gatekeeper', () => {
+		const bram = npcCharacter({ id: 'bram' });
+		const produced = new Set<string>();
+		for (let affection = -100; affection <= 100; affection += 1) {
+			for (let trust = -100; trust <= 100; trust += 25) {
+				produced.add(inferSocialRole(bram, undefined, { bond: { affection, trust } }));
+			}
+		}
+		for (const state of ['idle', 'talking', 'fighting', 'unconscious', 'dead'] as const) {
+			produced.add(inferSocialRole(npcCharacter({ id: 'bram', state })));
+		}
+		expect([...produced].sort()).toEqual(['bystander', 'confidant', 'hostile', 'rival']);
+		expect(produced.has('patron')).toBe(false);
+		expect(produced.has('merchant')).toBe(false);
+		expect(produced.has('gatekeeper')).toBe(false);
+	});
+});
+
+describe('wantForRole — §5.1: sem `want` o NPC não fala', () => {
+	it('todo papel tem um desejo concreto e não vazio', () => {
+		(Object.keys(BASE_PATIENCE_BY_ROLE) as (keyof typeof BASE_PATIENCE_BY_ROLE)[]).forEach((role) => {
+			expect(wantForRole(role).length).toBeGreaterThan(0);
+			expect(wantForRole(role)).toBe(DEFAULT_WANT_BY_ROLE[role]);
+		});
+	});
+
+	it('o chamador substitui a frase sem tocar no motor', () => {
+		expect(wantForRole('hostile', { hostile: 'that you kneel' })).toBe('that you kneel');
+		expect(wantForRole('rival', { hostile: 'that you kneel' })).toBe(DEFAULT_WANT_BY_ROLE.rival);
+	});
+
+	it('um NPC criado pela classificação nasce com papel E desejo', () => {
+		const bond = { affection: 40, trust: 20 };
+		const role = inferSocialRole(npcCharacter({ id: 'bram' }), undefined, { bond });
+		const state = createNpcSocialState({ characterId: 'bram', role, want: wantForRole(role), turnCount: 0, bond });
+		expect(state.role).toBe('confidant');
+		expect(state.want).not.toBe('');
+		// base 8 (confidant) + 2 (loyal) + 0 (open) — contra os 4 + 2 = 6 do bystander.
+		expect(state.patienceMax).toBe(10);
+		expect(state.patience).toBe(10);
 	});
 });

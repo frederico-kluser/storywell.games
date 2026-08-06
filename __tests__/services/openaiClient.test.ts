@@ -437,13 +437,60 @@ describe('openaiClient', () => {
 			}
 		});
 
-		it('derives effect from position, one to one', () => {
+		/**
+		 * O EFEITO NÃO É FUNÇÃO DA POSIÇÃO — e esta asserção mudou de sinal.
+		 *
+		 * Havia aqui um mapa 1-para-1 (`controlled→limited`, `risky→standard`,
+		 * `desperate→great`) que dizia: quanto mais exposto o personagem, mais o
+		 * mundo se move. §3.6 diz o oposto — `desperate` é o preço mais GRAVE, não
+		 * o resultado maior — e §3.5 dá a cada eixo a sua própria checklist. A
+		 * `position` imposta (o rebaixamento do veto de S4) não pode arrastar o
+		 * efeito junto: quem impõe posição está punindo, não concedendo efeito.
+		 */
+		it('does not let an imposed position drag the effect with it', () => {
 			mockRandom.mockReturnValue(0.5);
 			const option: ActionOption = { text: 'Any', goodChance: 20, badChance: 20, goodHint: 'g', badHint: 'b' };
 
-			expect(resolveAction(option, { position: 'controlled' }).effect).toBe('limited');
-			expect(resolveAction(option, { position: 'risky' }).effect).toBe('standard');
-			expect(resolveAction(option, { position: 'desperate' }).effect).toBe('great');
+			for (const position of ['controlled', 'risky', 'desperate'] as const) {
+				const outcome = resolveAction(option, { position });
+				expect(outcome.position).toBe(position);
+				expect(outcome.effect).toBe('standard');
+			}
+		});
+
+		/**
+		 * O único ponto em que os dois eixos se movem juntos, e em sentidos
+		 * OPOSTOS: `ESCALATE` (§3.5, última linha da tabela de efeito). Ele chega
+		 * na própria opção — o modelo já emite `intent` —, então a variação de
+		 * posição existe em produção sem que o chamador precise passar nada.
+		 */
+		it('trades position for effect on an ESCALATE option', () => {
+			mockRandom.mockReturnValue(0.5);
+			const option: ActionOption = {
+				text: 'Forço a porta com o ombro',
+				goodChance: 20,
+				badChance: 20,
+				intent: 'ESCALATE',
+			};
+
+			const outcome = resolveAction(option);
+			expect(outcome.position).toBe('desperate');
+			expect(outcome.effect).toBe('great');
+		});
+
+		/**
+		 * Os sinais de estado de §3.5 atravessam o adaptador até o motor. Com
+		 * `hp <= 25%` a posição desce um degrau — o que antes era impossível: a
+		 * posição era a constante `risky` em todo turno da campanha.
+		 */
+		it('lets the engine checklist move the position from state signals', () => {
+			mockRandom.mockReturnValue(0.5);
+			const option: ActionOption = { text: 'Any', goodChance: 20, badChance: 20 };
+
+			expect(resolveAction(option, { signals: { hp: 20, maxHp: 100 } }).position).toBe('desperate');
+			expect(resolveAction(option, { signals: { hp: 90, maxHp: 100, sceneKind: 'downtime' } }).position).toBe(
+				'controlled'
+			);
 		});
 
 		/** A posição não muda o GRAU — muda o preço. O grau sai só do sorteio. */

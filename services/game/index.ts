@@ -11,6 +11,7 @@
  *
  * | módulo | sistema | o que resolve |
  * |---|---|---|
+ * | `scene.ts`      | §2.3/§3.5 | orçamento por `SceneKind`, posição e efeito |
  * | `social.ts`     | S1 | orçamento de conversa por personagem (paciência) |
  * | `combat.ts`     | S2 | cadência de batalha (escalada, respondente, moral) |
  * | `difficulty.ts` | S3 | escada de 7 degraus, passos de ajuste, chances |
@@ -28,6 +29,7 @@
  */
 
 export * from './math';
+export * from './scene';
 export * from './bonds';
 export * from './social';
 export * from './difficulty';

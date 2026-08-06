@@ -22,13 +22,20 @@
 
 import type { Character, CombatStake, CombatState, SceneBudget, SceneExitReason, StoryClock } from '../../types';
 import { clamp } from './math';
+import { sceneBudgetFor, sceneBudgetLimits } from './scene';
 
 // ============================================================================
 // Constantes
 // ============================================================================
 
-export const COMBAT_SOFT_LIMIT = 5;
-export const COMBAT_HARD_LIMIT = 8;
+/**
+ * 5/8 são a LINHA `combat` da tabela de §2.3, não números deste módulo. Escritos
+ * aqui à mão, eles seriam a segunda cópia da mesma regra — e foi essa cópia,
+ * publicada como `createCombatBudget()`, que acabou virando o orçamento de TODA
+ * cena, inclusive as de diálogo. A tabela mora em `scene.ts`.
+ */
+export const COMBAT_SOFT_LIMIT = sceneBudgetLimits('combat').softLimit;
+export const COMBAT_HARD_LIMIT = sceneBudgetLimits('combat').hardLimit;
 export const MAX_ESCALATION = 6;
 
 /** A partir daqui um SEGUNDO inimigo age por rodada. */
@@ -347,9 +354,16 @@ export function createCombatClock(params: {
 	};
 }
 
-/** O orçamento de uma cena de combate. Números de [GUIDELINES §2.3]. */
+/**
+ * O orçamento de uma cena de combate. Atalho de `sceneBudgetFor('combat')`, que
+ * é onde a tabela de [GUIDELINES §2.3] mora.
+ *
+ * Ele NÃO serve de padrão para cena nenhuma: uma cena de diálogo criada com este
+ * orçamento recebe 5/8 no lugar de 4/6 e adia `SCENE PRESSURE: closing` do turno
+ * 4 para o 5 e o corte forçado do 6 para o 8.
+ */
 export function createCombatBudget(): SceneBudget {
-	return { spent: 0, softLimit: COMBAT_SOFT_LIMIT, hardLimit: COMBAT_HARD_LIMIT };
+	return sceneBudgetFor('combat');
 }
 
 // ============================================================================
