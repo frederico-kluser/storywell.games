@@ -61,12 +61,19 @@ describe('utils/ai — a fachada depois do pivô para o OpenRouter', () => {
 			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/key');
 		});
 
-		it('só cai no OpenCode Zen quando NÃO há chave do OpenRouter em lugar nenhum', async () => {
+		/**
+		 * D7 — `OPENCODE_ZEN_ENABLED` é `false` e agora o roteador OBEDECE. Antes
+		 * este teste documentava o desvio; hoje ele documenta que o desvio não
+		 * existe mais. Sem chave do OpenRouter o jogo pede a chave certa em vez de
+		 * mandar o texto para um provedor que o registry declara desligado.
+		 */
+		it('sem chave do OpenRouter, uma chave do Zen NÃO salva a chamada', async () => {
 			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
 
-			await queryLLM('', MESSAGES, { model: 'deepseek-v4-pro' });
-
-			expect(urlOf(0)).toBe('https://opencode.ai/zen/v1/chat/completions');
+			await expect(queryLLM('', MESSAGES, { model: 'deepseek-v4-pro' })).rejects.toMatchObject({
+				kind: 'invalid_key',
+			});
+			expect(global.fetch).not.toHaveBeenCalled();
 		});
 	});
 
@@ -74,62 +81,58 @@ describe('utils/ai — a fachada depois do pivô para o OpenRouter', () => {
 	 * A6 — os literais `gpt-4.1`, `gpt-4.1-mini` e `gpt-4.1-nano` não existem em
 	 * nenhum provedor novo. Quem escolhe o modelo agora é o registry, pela tarefa.
 	 */
+	/**
+	 * Estes testes rodavam TODOS com a chave do Zen no `localStorage` — ou seja,
+	 * inspecionavam o corpo do provedor DESATIVADO. O caminho do jogador é a chave
+	 * do OpenRouter, e é ele que passa a ser exercitado aqui.
+	 */
 	describe('A6 — a tarefa manda, não o literal de modelo', () => {
 		it('usa o modelo que o registry escolheu para a tarefa', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
+			await queryLLM('sk-do-jogador', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
 
-			await queryLLM('', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
-
-			expect(bodyOf(0).model).toBe(TASK_MODELS.gameMaster.model);
+			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/chat/completions');
+			expect(bodyOf(0).model).toBe('deepseek/deepseek-v4-pro');
 			expect(bodyOf(0).model).not.toMatch(/^gpt-/);
 		});
 
 		it('leva junto o esforço de raciocínio e a temperatura da tarefa', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
+			await queryLLM('sk-do-jogador', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
 
-			await queryLLM('', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
-
-			expect(bodyOf(0).reasoning_effort).toBe('max'); // xhigh => max nativo do Zen
+			expect(bodyOf(0).reasoning).toEqual({ effort: 'xhigh' });
 			expect(bodyOf(0).temperature).toBe(TASK_MODELS.gameMaster.temperature);
 		});
 
 		it('tarefa mecânica pede raciocínio mínimo', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
+			await queryLLM('sk-do-jogador', MESSAGES, { task: 'textClassification', responseFormat: 'json' });
 
-			await queryLLM('', MESSAGES, { task: 'textClassification', responseFormat: 'json' });
-
-			expect(bodyOf(0).reasoning_effort).toBe('minimal');
-			expect(bodyOf(0).model).toBe(TASK_MODELS.textClassification.model);
+			expect(bodyOf(0).reasoning).toEqual({ enabled: false });
+			expect(bodyOf(0).model).toBe('deepseek/deepseek-v4-flash');
 		});
 
 		it('temperatura explícita do chamador ainda ganha do registry', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
-
-			await queryLLM('', MESSAGES, { task: 'gameMaster', responseFormat: 'json', temperature: 0.15 });
+			await queryLLM('sk-do-jogador', MESSAGES, {
+				task: 'gameMaster',
+				responseFormat: 'json',
+				temperature: 0.15,
+			});
 
 			expect(bodyOf(0).temperature).toBe(0.15);
 		});
 
 		it('maxTokens explícito do chamador ainda ganha do registry', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
-
-			await queryLLM('', MESSAGES, { task: 'keyValidation', maxTokens: 42 });
+			await queryLLM('sk-do-jogador', MESSAGES, { task: 'keyValidation', maxTokens: 42 });
 
 			expect(bodyOf(0).max_tokens).toBe(42);
 		});
 
 		it('o systemInstruction continua entrando como primeira mensagem', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
-
-			await queryLLM('', MESSAGES, { task: 'gameMaster', systemInstruction: 'seja breve' });
+			await queryLLM('sk-do-jogador', MESSAGES, { task: 'gameMaster', systemInstruction: 'seja breve' });
 
 			expect(bodyOf(0).messages[0]).toEqual({ role: 'system', content: 'seja breve' });
 		});
 
 		it('avisa quando o chamador pede um formato diferente do registrado', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
-
-			await queryLLM('', MESSAGES, { task: 'gameMaster', responseFormat: 'text' });
+			await queryLLM('sk-do-jogador', MESSAGES, { task: 'gameMaster', responseFormat: 'text' });
 
 			expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('gameMaster'));
 			// e o registry vence: a tarefa é JSON.
@@ -137,9 +140,7 @@ describe('utils/ai — a fachada depois do pivô para o OpenRouter', () => {
 		});
 
 		it('não avisa nada quando o formato bate com o registry', async () => {
-			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen');
-
-			await queryLLM('', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
+			await queryLLM('sk-do-jogador', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
 
 			expect(console.warn).not.toHaveBeenCalled();
 		});

@@ -104,8 +104,12 @@ export const VoiceSettings: React.FC<VoiceSettingsProps> = ({
               </label>
               <p className="text-xs text-stone-500">
                 {useTone
-                  ? 'Expressive voice with emotional tones (gpt-4o-mini-tts)'
-                  : 'Standard voice without tone (tts-1)'}
+                  ? 'Asks the story model for an emotional tone on every line.'
+                  : 'Skips the emotional tone request, saving tokens each turn.'}
+              </p>
+              <p className="text-xs text-stone-500 mt-1 italic">
+                Either way the audio is the same: the speech provider has no tone
+                field, so the tone is recorded and reported, never spoken.
               </p>
             </div>
             <button

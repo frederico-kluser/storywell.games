@@ -83,10 +83,11 @@ import { runStoryInitializationPipeline, type StoryInitializationTelemetryEntry,
  * caminho definitivo (chamar `generateTextForTask` direto) fica para a onda que
  * refatora este arquivo.
  *
- * Uma exceção declarada: `playerMessageProcessing` não tem entrada própria no
- * registry e reaproveita `textClassification` — mesma família (processa a entrada
- * do jogador a cada turno, formato JSON, temperatura 0), que era exatamente o
- * comportamento anterior. Ganhar uma entrada própria é trabalho da onda seguinte.
+ * Não há mais exceção: `playerMessageProcessing` GANHOU entrada própria no
+ * registry. Ele reaproveitava `textClassification`, e o preço era o texto que o
+ * jogador lê de volta a cada turno saindo em Flash, sem raciocínio e com
+ * `temperature: 0` — determinismo total num trabalho de prosa. Ver
+ * `TASK_MODELS.playerMessageProcessing`.
  */
 export const MODEL_CONFIG = {
 	// ---- o que exige pensar: deepseek-v4-pro com raciocínio alto ----
@@ -97,7 +98,7 @@ export const MODEL_CONFIG = {
 	// ---- análise e manutenção de estado ----
 	onboarding: 'onboarding', // Entrevista de criação de mundo
 	heavyContext: 'heavyContext', // Análise de contexto narrativo
-	playerMessageProcessing: 'textClassification', // Adaptação de mensagem + tom de voz
+	playerMessageProcessing: 'playerMessageProcessing', // Adaptação de mensagem + tom de voz
 	customActionAnalysis: 'customActionAnalysis', // Análise de ação customizada
 
 	// ---- roda a cada turno: precisa ser barato ----
@@ -757,18 +758,24 @@ const buildTTSInstructions = (
 };
 
 /**
- * Generates speech (TTS) from text using OpenAI TTS models.
- * - When useTone is true: envia as instruções de tom (o provedor avisa se não as aplicar).
- * - When useTone is false: Uses tts-1 standard model without tone.
+ * Gera fala (TTS) percorrendo `SPEECH_MODEL_CHAIN` no OpenRouter.
  *
- * @param apiKey - OpenAI API Key.
- * @param text - Text to speak.
- * @param voiceType - Type of character speaking (narrator, player, npc).
- * @param voiceTone - Emotional tone for speech (e.g., 'excited', 'sad', 'angry').
- * @param voice - Optional voice override. If not provided, uses DEFAULT_TTS_VOICE.
- * @param useTone - Whether to use tone instructions (default true). When false, uses tts-1 model.
- * @param language - Target language for the spoken audio (defaults to 'en').
- * @returns Base64 encoded MP3 audio string or undefined if failed.
+ * `useTone` NÃO troca de modelo — a cadeia é a mesma nos dois casos. `gpt-4o-mini-tts`
+ * e `tts-1`, que este comentário citava, não existem mais em lugar nenhum do app.
+ * O que `useTone` faz hoje: com ele ligado, a direção de tom é MONTADA e enviada
+ * ao provedor, que a devolve em `SpeechResponse.unsupportedDirectives` porque
+ * `POST /audio/speech` não tem campo `instructions`. Ou seja, a direção é
+ * registrada e não aplicada — ver `unsupportedSpeechDirectives` em
+ * `services/providers/openRouter.ts`.
+ *
+ * @param apiKey - Chave do OpenRouter.
+ * @param text - Texto a falar.
+ * @param voiceType - Quem fala (narrator, player, npc).
+ * @param voiceTone - Tom emocional pedido (ex.: 'excited', 'sad', 'angry').
+ * @param voice - Voz específica. Ausente = `DEFAULT_TTS_VOICE`.
+ * @param useTone - Se monta e envia a direção de tom (padrão true).
+ * @param language - Idioma do áudio (padrão 'en').
+ * @returns MP3 em base64, ou undefined se falhou.
  */
 export const generateSpeech = async (
 	apiKey: string,
@@ -785,9 +792,9 @@ export const generateSpeech = async (
 	const instructions = useTone ? buildTTSInstructions(language, voiceTone, voiceType) : undefined;
 
 	console.log(
-		`[TTS] Generating speech - type: ${voiceType}, tone: ${
+		`[TTS] Generating speech - type: ${voiceType}, tone requested: ${
 			useTone ? voiceTone || 'neutral' : 'disabled'
-		}, voice: ${selectedVoice}, language: ${language}, model: ${useTone ? 'gpt-4o-mini-tts' : 'tts-1'}`,
+		} (não aplicado — a rota /audio/speech não tem campo de tom), voice: ${selectedVoice}, language: ${language}`,
 	);
 
 	try {

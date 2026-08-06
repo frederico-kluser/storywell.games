@@ -46,7 +46,12 @@ exports[`VoiceSettings rendering should match snapshot when open 1`] = `
             <p
               class="text-xs text-stone-500"
             >
-              Expressive voice with emotional tones (gpt-4o-mini-tts)
+              Asks the story model for an emotional tone on every line.
+            </p>
+            <p
+              class="text-xs text-stone-500 mt-1 italic"
+            >
+              Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
             </p>
           </div>
           <button
@@ -534,7 +539,12 @@ exports[`VoiceSettings rendering should match snapshot with different selected v
             <p
               class="text-xs text-stone-500"
             >
-              Expressive voice with emotional tones (gpt-4o-mini-tts)
+              Asks the story model for an emotional tone on every line.
+            </p>
+            <p
+              class="text-xs text-stone-500 mt-1 italic"
+            >
+              Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
             </p>
           </div>
           <button
@@ -1022,7 +1032,12 @@ exports[`VoiceSettings rendering should match snapshot with useTone disabled 1`]
             <p
               class="text-xs text-stone-500"
             >
-              Standard voice without tone (tts-1)
+              Skips the emotional tone request, saving tokens each turn.
+            </p>
+            <p
+              class="text-xs text-stone-500 mt-1 italic"
+            >
+              Either way the audio is the same: the speech provider has no tone field, so the tone is recorded and reported, never spoken.
             </p>
           </div>
           <button

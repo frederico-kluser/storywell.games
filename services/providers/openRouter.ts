@@ -7,13 +7,14 @@
  * Contratos das rotas, verificados contra o serviço real (as respostas de
  * validação Zod do próprio OpenRouter revelam os campos obrigatórios):
  *
- * - `POST /images/generations` — obrigatórios `model` e `prompt`. Resposta:
+ * - `POST /images/generations` — obrigatórios `model` e `prompt`; `aspect_ratio` e
+ *   `resolution` (`512` | `1K` | `2K` | `4K`) são opcionais e ACEITOS. Resposta:
  *   `{ created, data: [{ b64_json, media_type }], usage }`. As imagens vêm em
  *   BASE64 (`b64_json`); a rota não devolve URL.
- * - `POST /audio/speech` — o schema INTEIRO é `model`, `input`, `voice`,
- *   `response_format` (`mp3` | `pcm` | `wav`). NÃO existe campo `instructions`
- *   nem `language`; ver `unsupportedSpeechDirectives`. Resposta: BYTESTREAM de
- *   áudio cru, não JSON.
+ * - `POST /audio/speech` — `model` e `input` são obrigatórios; `voice`,
+ *   `response_format` (`mp3` | `pcm` — só esses dois) e `speed` são opcionais.
+ *   NÃO existe campo `instructions` nem `language`; ver
+ *   `unsupportedSpeechDirectives`. Resposta: BYTESTREAM de áudio cru, não JSON.
  * - `POST /audio/transcriptions` — multipart (`file`, `model`). A rota existe.
  * - `POST /chat/completions` — o caminho PADRÃO de todo o texto do jogo. O id do
  *   modelo é sempre `autor/modelo` (`deepseek/deepseek-v4-pro`); o roteador
@@ -23,10 +24,15 @@
  * nos rankings públicos e ajudam o suporte a rastrear tráfego.
  */
 
-import { PROVIDER_BASE_URLS } from '../../constants/models';
+import {
+	DEEPSEEK_DEFAULT_EFFORT,
+	DEEPSEEK_SUPPORTED_EFFORTS,
+	IMAGE_ASPECT_RATIO,
+	IMAGE_RESOLUTION,
+	PROVIDER_BASE_URLS,
+} from '../../constants/models';
 import { ProviderError } from './contracts';
 import type {
-	ImageAspect,
 	ImageProvider,
 	ImageRequest,
 	ImageResponse,
@@ -68,12 +74,16 @@ export const OPENROUTER_VOICES = [
 	'verse',
 ] as const;
 
-/** O OpenRouter aceita a razão de aspecto como string `L:A`. */
-export const ASPECT_RATIOS: Record<ImageAspect, string> = {
-	square: '1:1',
-	landscape: '16:9',
-	portrait: '9:16',
-};
+/**
+ * O OpenRouter aceita a razão de aspecto como string `L:A`.
+ *
+ * NÃO é uma segunda tabela: é o MESMO mapa do registry, reexportado com o nome
+ * que este módulo já usava. Havia duas cópias literais do mapa — aqui e em
+ * `IMAGE_ASPECT_RATIO` — contra a regra do próprio registry ("não devem aparecer
+ * em nenhum outro arquivo"). Concordavam por sorte; agora concordam por
+ * construção.
+ */
+export const ASPECT_RATIOS = IMAGE_ASPECT_RATIO;
 
 const requireKey = (credentials: ProviderCredentials): string => {
 	const key = credentials.openrouter?.trim();
@@ -166,8 +176,40 @@ export type OpenRouterReasoningField = { effort: ReasoningEffort } | { enabled: 
  *   ele vira raciocínio DESLIGADO — que é permitido — em vez de uma string que
  *   o provedor recusaria com 400.
  */
-export const buildReasoningField = (effort: ReasoningEffort): OpenRouterReasoningField =>
-	effort === 'minimal' ? { enabled: false } : { effort };
+export const buildReasoningField = (effort: ReasoningEffort): OpenRouterReasoningField => {
+	if (effort === 'minimal') {
+		return { enabled: false };
+	}
+	assertSupportedEffort(effort);
+	return { effort };
+};
+
+/**
+ * A fronteira do adapter. O tipo `ReasoningEffort` já não tem `low` nem `medium`,
+ * então o compilador barra a reintrodução — mas o compilador não cobre chamada
+ * vinda de JavaScript, de `JSON.parse` nem de um `as ReasoningEffort`. Aqui a
+ * recusa é em runtime, ANTES da requisição, com a lista aceita escrita no erro:
+ * mandar `medium` para o DeepSeek V4 devolveria um 400 do OpenRouter que o
+ * jogador veria como "a IA falhou", sem pista nenhuma de onde arrumar.
+ *
+ * `minimal` não passa por aqui de propósito: ele não é um effort, é o
+ * desligamento do raciocínio (`{ enabled: false }`), que `mandatory: false`
+ * autoriza.
+ */
+export const assertSupportedEffort = (effort: string): void => {
+	if (!(DEEPSEEK_SUPPORTED_EFFORTS as readonly string[]).includes(effort)) {
+		throw new ProviderError({
+			kind: 'unsupported',
+			message:
+				`[openrouter] esforço de raciocínio "${effort}" não é aceito — o catálogo declara ` +
+				`supported_efforts: [${DEEPSEEK_SUPPORTED_EFFORTS.join(', ')}], mais "minimal" para desligar. ` +
+				`Omitir o campo usa o default do próprio modelo ("${DEEPSEEK_DEFAULT_EFFORT}"). ` +
+				'Corrija o valor em constants/models.ts.',
+			provider: PROVIDER,
+			retryable: false,
+		});
+	}
+};
 
 /** Quais campos opcionais ainda vão no corpo. Ver a degradação em `generateText`. */
 export interface OpenRouterBodyFlags {
@@ -235,8 +277,14 @@ const dataUriFrom = (entry: { b64_json?: string; media_type?: string; url?: stri
  * Direções que o contrato aceita mas que `POST /audio/speech` NÃO carrega.
  *
  * O schema da rota foi extraído dos erros de validação Zod do próprio OpenRouter
- * (ela valida o corpo ANTES de autenticar): `model`, `input`, `voice` e
- * `response_format` — nada de `instructions`, nada de `language`.
+ * (ela valida o corpo ANTES de autenticar): `model` e `input` obrigatórios, mais
+ * `voice`, `response_format` e `speed` — nada de `instructions`, nada de
+ * `language`.
+ *
+ * E o Zod não RECUSA o que não conhece: ele descarta. Um corpo válido com
+ * `instructions` junto devolve 401, não 400. Ou seja, mandar a direção "só para
+ * ver" não daria erro nenhum — ela evaporaria em silêncio, que é exatamente o
+ * defeito que esta função existe para impedir.
  *
  * Deliberadamente NÃO fundimos a direção de tom dentro do `input`: o modelo leria
  * "fale com raiva contida" em voz alta no meio da narração. Entre entregar áudio
@@ -417,6 +465,10 @@ export const createOpenRouterProvider = (
 						prompt: request.prompt,
 						n: 1,
 						aspect_ratio: ASPECT_RATIOS[request.aspect],
+						// `1K` é a interseção da cadeia e o que cabe no IndexedDB — ver a
+						// justificativa completa em `IMAGE_RESOLUTION`. Sem este campo o
+						// modelo escolhia o default dele, que pode ser 2K (4x os pixels).
+						resolution: IMAGE_RESOLUTION,
 					}),
 				},
 				requestOptions(request),
@@ -448,9 +500,12 @@ export const createOpenRouterProvider = (
 	): Promise<SpeechResponse> => {
 		const key = requireKey(credentials);
 
-		// A rota valida o corpo antes de autenticar, e o erro Zod expôs o schema
-		// inteiro: só `model`, `input`, `voice` e `response_format`. Qualquer campo
-		// extra é recusado — por isso as direções saem em aviso, não no corpo.
+		// A rota valida o corpo antes de autenticar, e o erro Zod expôs o schema:
+		// `model` e `input` obrigatórios, mais `voice`, `response_format` e `speed`.
+		// Campo desconhecido NÃO é recusado — enviar `instructions` num corpo válido
+		// devolve 401 (auth), não 400: o Zod simplesmente o DESCARTA. É por isso que
+		// a direção de tom precisa sair em aviso e em `unsupportedDirectives`; se
+		// fosse recusada com 400 dava para descobrir sozinho, mas ela some calada.
 		const dropped = unsupportedSpeechDirectives(request);
 		if (dropped.length > 0) {
 			console.warn(

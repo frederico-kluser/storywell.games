@@ -7,6 +7,7 @@ import {
 } from '../../../services/providers/opencodeZen';
 import { ProviderError } from '../../../services/providers/contracts';
 import type { ProviderCredentials, TextRequest } from '../../../services/providers/contracts';
+import { DEEPSEEK_NATIVE_EFFORT_ALIAS } from '../../../constants/models';
 
 const mockResponse = (status: number, body: string): Response =>
 	({
@@ -52,8 +53,19 @@ describe('services/providers/opencodeZen', () => {
 			expect(toNativeReasoningEffort('xhigh')).toBe('max');
 		});
 
-		it.each(['minimal', 'low', 'medium', 'high'] as const)('mantém %s', (effort) => {
+		/**
+		 * D6 — `low` e `medium` estavam nesta lista e no tipo `ReasoningEffort`.
+		 * Saíram dos dois: o catálogo do DeepSeek V4 declara
+		 * `supported_efforts: ["xhigh","high"]`, então mandá-los renderia 400.
+		 * Sobrou o que existe de verdade — mais `minimal`, que é o desligamento.
+		 */
+		it.each(['minimal', 'high'] as const)('mantém %s', (effort) => {
 			expect(toNativeReasoningEffort(effort)).toBe(effort);
+		});
+
+		it('a tradução vem do registry, não de uma segunda tabela aqui', () => {
+			expect(toNativeReasoningEffort('xhigh')).toBe(DEEPSEEK_NATIVE_EFFORT_ALIAS.xhigh);
+			expect(toNativeReasoningEffort('high')).toBe(DEEPSEEK_NATIVE_EFFORT_ALIAS.high);
 		});
 	});
 

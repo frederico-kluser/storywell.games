@@ -11,12 +11,16 @@ Esta camada é o único lugar do app que fala com um serviço de IA. Nada fora d
 
 **OpenRouter é o provedor ÚNICO e OBRIGATÓRIO.** Uma chave só cobre o jogo
 inteiro: texto, imagem, voz e transcrição. O OpenCode Zen continua no código
-como alternativa **opcional** de texto, mas nenhum caminho do jogo depende dele.
+como alternativa de texto, mas está **desligado**: `OPENCODE_ZEN_ENABLED` é
+`false` em `constants/models.ts` e `hasOpenCodeKey` em
+`services/providers/index.ts` só devolve `true` com a flag ligada. Uma chave
+salva em `storywell_opencode_key` hoje não desvia nada — antes desviava, e a
+flag era decorativa.
 
 | Capacidade   | Provedor          | Base URL                         | Observação                                     |
 | ------------ | ----------------- | -------------------------------- | ---------------------------------------------- |
 | Texto        | **OpenRouter**    | `https://openrouter.ai/api/v1`   | Padrão. Modelo do registry, sempre `autor/modelo`. |
-| Texto (alternativa opcional) | **OpenCode Zen** | `https://opencode.ai/zen/v1` | Só quando existe a chave do Zen e NÃO existe a do OpenRouter. |
+| Texto (alternativa DESLIGADA) | **OpenCode Zen** | `https://opencode.ai/zen/v1` | Inalcançável: `OPENCODE_ZEN_ENABLED = false` e o roteador OBEDECE a flag. |
 | Imagem       | **OpenRouter**    | `POST /images/generations`       | Sem chave → erro `unsupported` legível.         |
 | Voz          | **OpenRouter**    | `POST /audio/speech`             | Sem chave → **Web Speech API**.                 |
 | Transcrição  | **OpenRouter**    | `POST /audio/transcriptions`     | Web Speech não transcreve arquivo.              |
@@ -59,8 +63,8 @@ validação do próprio OpenRouter (Zod) e das respostas de erro reais.
 ### `POST /api/v1/images/generations`
 
 ```jsonc
-// Requisição — obrigatórios: model, prompt
-{ "model": "google/gemini-3-pro-image", "prompt": "…", "n": 1, "aspect_ratio": "16:9" }
+// Requisição — obrigatórios: model, prompt; aspect_ratio e resolution são opcionais
+{ "model": "qwen/qwen-image-3", "prompt": "…", "n": 1, "aspect_ratio": "16:9", "resolution": "1K" }
 
 // Resposta — a imagem vem em BASE64; esta rota NÃO devolve URL
 { "created": 1748372400,
@@ -71,24 +75,38 @@ validação do próprio OpenRouter (Zod) e das respostas de erro reais.
 Omitir `prompt` devolve `400 ZodError: "Invalid input: expected string, received undefined"`,
 o que confirma a obrigatoriedade dos dois campos.
 
+`resolution` aceita `512` | `1K` | `2K` | `4K` — sondado em 2026-08-06 mandando
+`"resolution":"9K"` e lendo o `ZodError` (`"values": ["512","1K","2K","4K"]`);
+o mesmo corpo com `"1K"` passa da validação e para no 401. O app manda `1K`
+(`IMAGE_RESOLUTION`), pelo peso em bytes no IndexedDB — a conta está no registry.
+
 ### `POST /api/v1/audio/speech`
 
 ```jsonc
-// Requisição — o schema INTEIRO. Não há mais nenhum campo aceito.
+// Requisição — obrigatórios model e input; voice, response_format e speed opcionais.
 { "model": "openai/gpt-audio-mini", "input": "…", "voice": "alloy", "response_format": "mp3" }
 ```
 
-A resposta é um **bytestream de áudio cru** (`mp3` | `pcm` | `wav`), não JSON. O
-provedor também aceita a variante JSON com base64, caso um gateway intermediário
-a devolva.
+A resposta é um **bytestream de áudio cru**, não JSON. O provedor também aceita a
+variante JSON com base64, caso um gateway intermediário a devolva.
+
+`response_format` aceita **`mp3` e `pcm`, e só** — sondado em 2026-08-06 mandando
+`"wav"` e lendo o `ZodError`: `"values": ["mp3","pcm"]`. Uma versão anterior deste
+documento (e o comentário de `openRouter.ts`) listava `wav`; era falso.
 
 #### Esta rota NÃO tem `instructions` nem `language`
 
 Sondado: a rota valida o corpo **antes** de autenticar, e o `ZodError` devolvido
-expõe o schema aceito — `model`, `input`, `voice`, `response_format`, e nada além
-disso. O contrato `SpeechRequest` continua aceitando `instructions` (direção de
-tom, montada por `buildTTSInstructions`) e `language`, mas eles **não podem ser
-enviados**.
+expõe o schema aceito — `model` e `input` obrigatórios, mais `voice`,
+`response_format` e `speed`. O contrato `SpeechRequest` continua aceitando
+`instructions` (direção de tom, montada por `buildTTSInstructions`) e `language`,
+mas eles **não chegam ao modelo**.
+
+E o Zod **não recusa** o que não conhece: ele descarta. Mandar `instructions`
+dentro de um corpo válido devolve **401** (auth), não 400 — sondado em
+2026-08-06. Isso torna o problema pior, não melhor: a direção não daria erro
+nenhum, evaporaria em silêncio. É por isso que quem a descarta é o nosso
+adapter, em voz alta.
 
 O que o provedor faz com eles, deliberadamente:
 
@@ -107,6 +125,10 @@ Multipart com `file` e `model`. A rota existe (responde 401 sem auth, não 404).
 
 `square → 1:1` · `landscape → 16:9` · `portrait → 9:16`.
 
+O mapa vive em `IMAGE_ASPECT_RATIO` (`constants/models.ts`) e `openRouter.ts` o
+**reexporta** como `ASPECT_RATIOS`. Eram duas cópias literais que concordavam por
+sorte; agora concordam por construção.
+
 ---
 
 ## 3. Reasoning — as duas convenções
@@ -119,9 +141,15 @@ formatos **diferentes** para a mesma ideia.
 | OpenRouter       | `reasoning: { effort }` **aninhado**    | `xhigh`              |
 | OpenCode Zen / DeepSeek nativo | `reasoning_effort` na **RAIZ** do corpo | `max`   |
 
-O tipo `ReasoningEffort` do contrato usa a convenção da OpenAI
-(`minimal | low | medium | high | xhigh`); `openRouter.ts` envia como está,
-`opencodeZen.ts` traduz `xhigh → max` na saída.
+O tipo `ReasoningEffort` do contrato é **`minimal | high | xhigh`, e só**;
+`openRouter.ts` envia como está, `opencodeZen.ts` traduz `xhigh → max` na saída
+usando `DEEPSEEK_NATIVE_EFFORT_ALIAS` do registry.
+
+`low` e `medium` foram **removidos da união**. Eles estavam no tipo e o adapter
+os mandava crus — o que renderia 400, porque o catálogo declara
+`supported_efforts: ["xhigh","high"]`. Agora o compilador recusa; e para quem
+chega por JavaScript ou por um `as`, `assertSupportedEffort` recusa em runtime,
+antes da requisição, com a lista aceita escrita no erro.
 
 ### O que o catálogo aceita (FATO sondado em 2026-08-05)
 

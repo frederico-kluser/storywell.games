@@ -2,7 +2,7 @@
  * @fileoverview Prompt de Avatar de Personagem - Gerador de Retratos Pixel Art
  *
  * Este módulo contém o prompt responsável por gerar avatares de personagens
- * no estilo pixel art retrô usando DALL-E 3. Os avatares são usados para
+ * no estilo pixel art retrô. Os avatares são usados para
  * representar visualmente o jogador e NPCs no jogo.
  *
  * @module prompts/characterAvatar
@@ -14,8 +14,11 @@
  * - **Manter consistência** - Adaptar estilo ao universo do jogo
  * - **Representar visualmente** - Dar identidade visual a personagens
  *
- * Este prompt é enviado à API DALL-E 3 da OpenAI, não ao GPT.
- * As imagens geradas são armazenadas como URLs temporárias.
+ * Este prompt vai para o MODELO DE IMAGEM escolhido por `IMAGE_MODEL_CHAIN`
+ * (`constants/models.ts`), não para um modelo de texto. O texto do prompt é
+ * agnóstico de fornecedor de propósito: a cadeia é Qwen/Seedream/Gemini e muda
+ * sem aviso, então nomear um modelo aqui só ensinaria o reescritor a mirar o
+ * modelo errado. As imagens voltam em base64 e são guardadas no IndexedDB.
  *
  * @example
  * ```typescript
@@ -52,9 +55,9 @@ export interface CharacterAvatarPromptParams {
 }
 
 /**
- * Constrói o prompt para gerar um avatar de personagem usando DALL-E 3.
+ * Constrói o prompt para gerar um avatar de personagem.
  *
- * Este prompt instrui o DALL-E a criar:
+ * Este prompt instrui o modelo de imagem a criar:
  *
  * **1. Estilo Visual Dinâmico:**
  * - Baseado em referência artística fornecida pelo usuário
@@ -77,7 +80,7 @@ export interface CharacterAvatarPromptParams {
  * @param {string} params.universeContext - Contexto do universo
  * @param {string} [params.visualStyle] - Referência artística (ex: "Studio Ghibli style")
  *
- * @returns {string} O prompt formatado para envio à API DALL-E
+ * @returns {string} O prompt formatado para envio ao modelo de imagem
  *
  * @example
  * ```typescript
@@ -117,11 +120,11 @@ export interface CharacterAvatarPromptParams {
  * @remarks
  * **Especificações Técnicas:**
  * - Tamanho recomendado: 1024x1024 pixels
- * - Modelo: DALL-E 3
- * - As imagens são URLs temporárias que expiram após algumas horas
+ * - Modelo: o primeiro de `IMAGE_MODEL_CHAIN` que entregar
+ * - As imagens voltam em base64 (`b64_json`) — a rota não devolve URL
  *
  * **Limitações:**
- * - DALL-E pode interpretar descrições de forma diferente do esperado
+ * - O modelo pode interpretar descrições de forma diferente do esperado
  * - Personagens de franquias conhecidas podem não ser reproduzidos fielmente
  * - O estilo pixel art pode variar em qualidade
  *
@@ -176,7 +179,7 @@ You are a senior concept artist creating consistent pixel-art avatars for a narr
 </instructions>
 
 <output_format>
-Write ONE concise directive for DALL·E beginning with "Pixel art portrait of ${characterName}". Mention palette, lighting, notable accessories, and mood in a single paragraph.
+Write ONE concise directive for the image model beginning with "Pixel art portrait of ${characterName}". Mention palette, lighting, notable accessories, and mood in a single paragraph.
 </output_format>
 
 <reminder>

@@ -6,25 +6,32 @@
  * credenciais, decide qual implementação atende cada capacidade e aplica a
  * cadeia de modelos de reserva.
  *
- * ## Matriz de roteamento
- * | Capacidade   | Com chave OpenRouter | Só com chave OpenCode | Sem chave nenhuma       |
- * | ------------ | -------------------- | --------------------- | ----------------------- |
- * | texto        | `openrouter`         | `opencode-zen`        | erro `invalid_key`      |
- * | imagem       | `openrouter`         | erro `unsupported`    | erro `unsupported`      |
- * | voz          | `openrouter`         | `web-speech`          | `web-speech`            |
+ * ## Matriz de roteamento (com `OPENCODE_ZEN_ENABLED = false`, que é o padrão)
+ * | Capacidade   | Com chave OpenRouter | Só com chave OpenCode   | Sem chave nenhuma       |
+ * | ------------ | -------------------- | ----------------------- | ----------------------- |
+ * | texto        | `openrouter`         | erro `invalid_key`      | erro `invalid_key`      |
+ * | imagem       | `openrouter`         | erro `unsupported`      | erro `unsupported`      |
+ * | voz          | `openrouter`         | `web-speech`            | `web-speech`            |
  * | transcrição  | `openrouter`         | `web-speech` (limitado) | `web-speech` (limitado) |
  *
  * **OpenRouter é o provedor único e obrigatório.** UMA chave cobre texto, imagem,
- * voz e transcrição. O OpenCode Zen continua no código como alternativa OPCIONAL
- * de texto, mas nenhum caminho do jogo depende dele — e ele não faz imagem nem
- * áudio (rotas 404, catálogo sem esses modelos).
+ * voz e transcrição.
+ *
+ * O OpenCode Zen continua no código como alternativa de texto, mas está
+ * DESLIGADO por `OPENCODE_ZEN_ENABLED` — e o desligamento é OBEDECIDO aqui, não
+ * só declarado no registry. Com a flag em `true` a coluna do meio volta a ser
+ * `opencode-zen` para texto; para imagem e áudio ele nunca serve (rotas 404,
+ * catálogo sem esses modelos).
  */
 
 import {
 	CREDENTIAL_STORAGE_KEYS,
 	IMAGE_MODEL_CHAIN,
+	OPENCODE_ZEN_ENABLED,
+	PRIMARY_PROVIDER,
 	SPEECH_MODEL_CHAIN,
 	TASK_MODELS,
+	TRANSCRIPTION_FALLBACK_MODEL,
 	TRANSCRIPTION_MODEL,
 } from '../../constants/models';
 import type { AiTask } from '../../constants/models';
@@ -106,15 +113,22 @@ export const resolveCredentials = (overrides: Partial<ProviderCredentials> = {})
 	return { openrouter, ...(opencode ? { opencode } : {}) };
 };
 
+/**
+ * Há chave do Zen E o Zen está ligado. As duas coisas: `OPENCODE_ZEN_ENABLED`
+ * é `false` e uma flag desligada que o roteador ignora não é uma flag, é um
+ * comentário. Com ela em `false`, nenhuma chave salva em
+ * `storywell_opencode_key` consegue desviar o texto do OpenRouter.
+ */
 export const hasOpenCodeKey = (credentials: ProviderCredentials): boolean =>
-	Boolean(credentials.opencode?.trim());
+	OPENCODE_ZEN_ENABLED && Boolean(credentials.opencode?.trim());
 
 export const hasOpenRouterKey = (credentials: ProviderCredentials): boolean =>
 	Boolean(credentials.openrouter?.trim());
 
 /**
  * OpenRouter primeiro, sempre. O Zen só entra quando o jogador configurou a chave
- * dele E não configurou a do OpenRouter — é uma alternativa explícita, não o padrão.
+ * dele, o OpenRouter não tem chave E `OPENCODE_ZEN_ENABLED` está ligado — é uma
+ * alternativa explícita e hoje desativada, não o padrão.
  */
 export const getTextProvider = (credentials: ProviderCredentials): TextProvider => {
 	if (hasOpenRouterKey(credentials)) {
@@ -126,7 +140,7 @@ export const getTextProvider = (credentials: ProviderCredentials): TextProvider 
 	throw new ProviderError({
 		kind: 'invalid_key',
 		message: 'Nenhuma chave de IA configurada — informe a chave do OpenRouter para jogar',
-		provider: 'openrouter',
+		provider: PRIMARY_PROVIDER,
 		retryable: false,
 	});
 };
@@ -139,7 +153,7 @@ export const getImageProvider = (credentials: ProviderCredentials): ImageProvide
 		kind: 'unsupported',
 		message:
 			'Geração de imagem exige a chave do OpenRouter — o OpenCode Zen não oferece modelos de imagem',
-		provider: 'openrouter',
+		provider: PRIMARY_PROVIDER,
 		retryable: false,
 	});
 };
@@ -168,7 +182,7 @@ const assertQualifiedModel = (model: string): void => {
 			message:
 				`[openrouter] o modelo "${model}" não está qualificado — o OpenRouter exige "autor/modelo" ` +
 				'(ex.: "deepseek/deepseek-v4-pro"). Corrija o id em constants/models.ts.',
-			provider: 'openrouter',
+			provider: PRIMARY_PROVIDER,
 			retryable: false,
 		});
 	}
@@ -272,7 +286,7 @@ export const generateImage = async (
 		: new ProviderError({
 				kind: 'unknown',
 				message: 'Nenhum modelo da cadeia de imagem conseguiu gerar a imagem',
-				provider: 'openrouter',
+				provider: PRIMARY_PROVIDER,
 				retryable: false,
 			});
 };
@@ -343,22 +357,57 @@ export interface TranscribeOptions {
 	label?: string;
 }
 
+/**
+ * Transcreve percorrendo a mesma lógica de cadeia da imagem e da voz:
+ * `TRANSCRIPTION_MODEL` e, se ele falhar de forma recuperável,
+ * `TRANSCRIPTION_FALLBACK_MODEL` — que é de OUTRO fornecedor (Google contra
+ * OpenAI), justamente para uma pane não derrubar os dois.
+ *
+ * A reserva estava declarada no registry e não era chamada por ninguém: com um
+ * modelo só, qualquer indisponibilidade do principal devolvia o microfone morto.
+ * `options.model` explícito continua ganhando e desliga a cadeia — quem escolhe
+ * o modelo à mão não quer uma segunda tentativa surpresa.
+ */
 export const transcribe = async (
 	audio: Blob,
 	credentials: ProviderCredentials = resolveCredentials(),
 	options: TranscribeOptions = {},
 ): Promise<TranscriptionResponse> => {
 	const provider = getTranscriptionProvider(credentials);
-	return provider.transcribe(
-		{
-			audio,
-			model: options.model ?? TRANSCRIPTION_MODEL,
-			...(options.language && { language: options.language }),
-			...(options.signal && { signal: options.signal }),
-			...(options.label && { label: options.label }),
-		},
-		credentials,
-	);
+	const chain = options.model
+		? [options.model]
+		: [TRANSCRIPTION_MODEL, TRANSCRIPTION_FALLBACK_MODEL];
+	let lastError: unknown = null;
+
+	for (const model of chain) {
+		try {
+			return await provider.transcribe(
+				{
+					audio,
+					model,
+					...(options.language && { language: options.language }),
+					...(options.signal && { signal: options.signal }),
+					...(options.label && { label: options.label }),
+				},
+				credentials,
+			);
+		} catch (error) {
+			if (isFatalForChain(error)) {
+				throw error;
+			}
+			console.warn(`🎙️ [Providers] modelo de transcrição "${model}" falhou; tentando o próximo.`, error);
+			lastError = error;
+		}
+	}
+
+	throw lastError instanceof ProviderError
+		? lastError
+		: new ProviderError({
+				kind: 'unknown',
+				message: 'Nenhum modelo da cadeia de transcrição conseguiu transcrever o áudio',
+				provider: provider.id,
+				retryable: false,
+			});
 };
 
 /**

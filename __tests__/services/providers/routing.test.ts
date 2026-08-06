@@ -13,7 +13,15 @@ import {
 	transcribe,
 	validateCredentials,
 } from '../../../services/providers';
-import { CREDENTIAL_STORAGE_KEYS, TASK_MODELS } from '../../../constants/models';
+import { opencodeZenProvider } from '../../../services/providers/opencodeZen';
+import {
+	CREDENTIAL_STORAGE_KEYS,
+	IMAGE_MODEL_CHAIN,
+	OPENCODE_ZEN_ENABLED,
+	TASK_MODELS,
+	TRANSCRIPTION_FALLBACK_MODEL,
+	TRANSCRIPTION_MODEL,
+} from '../../../constants/models';
 
 const jsonResponse = (status: number, body: unknown): Response =>
 	({
@@ -132,8 +140,22 @@ describe('services/providers — roteamento por capacidade', () => {
 			expect(getTextProvider(ONLY_ROUTER).id).toBe('openrouter');
 		});
 
-		it('usa o OpenCode Zen só como alternativa explícita', () => {
-			expect(getTextProvider(ONLY_ZEN).id).toBe('opencode-zen');
+		/**
+		 * D7 — `OPENCODE_ZEN_ENABLED` é `false` e o roteador OBEDECE. Antes a flag
+		 * era decorativa: o roteador olhava só a existência da chave, então uma
+		 * chave do Zen no `localStorage` desviava TODO o texto do OpenRouter — o
+		 * contrário do que o registry declara.
+		 */
+		it('a flag do Zen está desligada — este teste trava o padrão', () => {
+			expect(OPENCODE_ZEN_ENABLED).toBe(false);
+		});
+
+		it('com a flag desligada, a chave do Zen NÃO desvia o texto', () => {
+			expect(() => getTextProvider(ONLY_ZEN)).toThrow(/chave do OpenRouter/);
+		});
+
+		it('com a flag desligada, hasOpenCodeKey é falso mesmo com chave presente', () => {
+			expect(hasOpenCodeKey({ openrouter: '', opencode: 'sk-zen' })).toBe(false);
 		});
 
 		it('falha pedindo a chave do OpenRouter — não a do OpenCode Zen', () => {
@@ -149,10 +171,26 @@ describe('services/providers — roteamento por capacidade', () => {
 			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/chat/completions');
 		});
 
-		it('mantém o nome cru no OpenCode Zen', async () => {
+		it('nenhuma requisição sai para opencode.ai vindo do roteador', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
 
-			await generateText({ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek-v4-pro' }, ONLY_ZEN);
+			await generateText({ messages: [{ role: 'user', content: 'oi' }], model: QUALIFIED }, BOTH);
+
+			expect(urlOf(0)).not.toContain('opencode.ai');
+		});
+
+		/**
+		 * O provedor do Zen continua existindo e continua correto — o que mudou é
+		 * que o roteador não o alcança. Chamá-lo direto prova que ele não foi
+		 * quebrado, sem ressuscitar o caminho de execução.
+		 */
+		it('o provedor do Zen, chamado direto, ainda mantém o nome cru do modelo', async () => {
+			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
+
+			await opencodeZenProvider.generateText(
+				{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek-v4-pro' },
+				ONLY_ZEN,
+			);
 
 			expect(urlOf(0)).toBe('https://opencode.ai/zen/v1/chat/completions');
 			expect(bodyOf(0).model).toBe('deepseek-v4-pro');
@@ -191,7 +229,10 @@ describe('services/providers — roteamento por capacidade', () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
 
 			await expect(
-				generateText({ messages: [{ role: 'user', content: 'x' }], model: 'deepseek-v4-pro' }, ONLY_ZEN),
+				opencodeZenProvider.generateText(
+					{ messages: [{ role: 'user', content: 'x' }], model: 'deepseek-v4-pro' },
+					ONLY_ZEN,
+				),
 			).resolves.toMatchObject({ provider: 'opencode-zen' });
 		});
 	});
@@ -200,11 +241,12 @@ describe('services/providers — roteamento por capacidade', () => {
 		it('aplica modelo, raciocínio, temperatura e formato do registry', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
 
-			await generateTextForTask('gameMaster', [{ role: 'user', content: 'ataco' }], ONLY_ZEN);
+			await generateTextForTask('gameMaster', [{ role: 'user', content: 'ataco' }], ONLY_ROUTER);
 
 			const body = bodyOf(0);
+			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/chat/completions');
 			expect(body.model).toBe(TASK_MODELS.gameMaster.model);
-			expect(body.reasoning_effort).toBe('max'); // xhigh => max nativo do Zen
+			expect(body.reasoning).toEqual({ effort: 'xhigh' });
 			expect(body.temperature).toBe(TASK_MODELS.gameMaster.temperature);
 			expect(body.response_format).toEqual({ type: 'json_object' });
 		});
@@ -212,21 +254,21 @@ describe('services/providers — roteamento por capacidade', () => {
 		it('usa raciocínio mínimo nas tarefas mecânicas', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
 
-			await generateTextForTask('textClassification', [{ role: 'user', content: 'x' }], ONLY_ZEN);
+			await generateTextForTask('textClassification', [{ role: 'user', content: 'x' }], ONLY_ROUTER);
 
-			expect(bodyOf(0).reasoning_effort).toBe('minimal');
+			expect(bodyOf(0).reasoning).toEqual({ enabled: false });
 			expect(bodyOf(0).model).toBe(TASK_MODELS.textClassification.model);
 		});
 
 		it('respeita o maxTokens do registry', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
-			await generateTextForTask('keyValidation', [{ role: 'user', content: 'x' }], ONLY_ZEN);
+			await generateTextForTask('keyValidation', [{ role: 'user', content: 'x' }], ONLY_ROUTER);
 			expect(bodyOf(0).max_tokens).toBe(1);
 		});
 
 		it('deixa o chamador sobrescrever temperatura', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
-			await generateTextForTask('gameMaster', [{ role: 'user', content: 'x' }], ONLY_ZEN, {
+			await generateTextForTask('gameMaster', [{ role: 'user', content: 'x' }], ONLY_ROUTER, {
 				temperature: 0.1,
 			});
 			expect(bodyOf(0).temperature).toBe(0.1);
@@ -259,6 +301,13 @@ describe('services/providers — roteamento por capacidade', () => {
 			expect(() => getImageProvider(ONLY_ZEN)).toThrow(/OpenCode Zen não oferece modelos de imagem/);
 		});
 
+		/**
+		 * D0 — este teste afirmava os literais `google/gemini-3-pro-image` e
+		 * `openai/gpt-image-2`, que saíram da cadeia. Fixar nome aqui é o teste
+		 * errado: o que ele existe para provar é que a cadeia é PERCORRIDA EM
+		 * ORDEM, não qual é a ordem. Quem tranca os nomes é
+		 * `__tests__/constants/modelRegistry.test.ts`, que é onde eles são contrato.
+		 */
 		it('desce a cadeia de modelos quando o primeiro falha', async () => {
 			(global.fetch as jest.Mock)
 				.mockResolvedValueOnce(jsonResponse(400, { error: { message: 'model overloaded' } }))
@@ -267,8 +316,20 @@ describe('services/providers — roteamento por capacidade', () => {
 			const result = await generateImage('um castelo', BOTH);
 
 			expect(result.dataUri).toBe('data:image/png;base64,QQ==');
-			expect(bodyOf(0).model).toBe('google/gemini-3-pro-image');
-			expect(bodyOf(1).model).toBe('openai/gpt-image-2');
+			expect(bodyOf(0).model).toBe(IMAGE_MODEL_CHAIN[0]);
+			expect(bodyOf(1).model).toBe(IMAGE_MODEL_CHAIN[1]);
+			expect(global.fetch).toHaveBeenCalledTimes(2);
+		});
+
+		it('vai até o fim da cadeia quando todos falham, sem pular nenhum', async () => {
+			(global.fetch as jest.Mock).mockResolvedValue(
+				jsonResponse(400, { error: { message: 'model overloaded' } }),
+			);
+
+			await expect(generateImage('x', BOTH)).rejects.toBeDefined();
+
+			const attempted = (global.fetch as jest.Mock).mock.calls.map((_call, index) => bodyOf(index).model);
+			expect(attempted).toEqual([...IMAGE_MODEL_CHAIN]);
 		});
 
 		it('interrompe a cadeia de imediato em erro de chave', async () => {
@@ -322,6 +383,34 @@ describe('services/providers — roteamento por capacidade', () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { text: 'olá' }));
 			const result = await transcribe(new Blob(['x'], { type: 'audio/mpeg' }), BOTH, { language: 'pt' });
 			expect(result.text).toBe('olá');
+			expect(result.model).toBe(TRANSCRIPTION_MODEL);
+		});
+
+		/**
+		 * D7 — `TRANSCRIPTION_FALLBACK_MODEL` estava declarado no registry e não era
+		 * chamado por ninguém. Com um modelo só, qualquer indisponibilidade do
+		 * principal devolvia o microfone morto.
+		 */
+		it('cai para o modelo de reserva quando o principal falha', async () => {
+			(global.fetch as jest.Mock)
+				.mockResolvedValueOnce(jsonResponse(400, { error: { message: 'model not available here' } }))
+				.mockResolvedValueOnce(jsonResponse(200, { text: 'olá' }));
+
+			const result = await transcribe(new Blob(['x'], { type: 'audio/mpeg' }), BOTH);
+
+			expect(result.model).toBe(TRANSCRIPTION_FALLBACK_MODEL);
+			expect(TRANSCRIPTION_FALLBACK_MODEL).not.toBe(TRANSCRIPTION_MODEL);
+		});
+
+		it('modelo explícito do chamador desliga a cadeia', async () => {
+			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { text: 'olá' }));
+
+			const result = await transcribe(new Blob(['x'], { type: 'audio/mpeg' }), BOTH, {
+				model: 'openai/gpt-audio',
+			});
+
+			expect(result.model).toBe('openai/gpt-audio');
+			expect(global.fetch).toHaveBeenCalledTimes(1);
 		});
 
 		it('falha com unsupported ao tentar transcrever Blob sem OpenRouter', async () => {
@@ -336,10 +425,9 @@ describe('services/providers — roteamento por capacidade', () => {
 			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/key');
 		});
 
-		it('valida pelo Zen quando só existe a chave dele', async () => {
-			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, CHAT_OK));
-			await expect(validateCredentials(ONLY_ZEN)).resolves.toBe(true);
-			expect(urlOf(0)).toBe('https://opencode.ai/zen/v1/chat/completions');
+		it('com o Zen desligado, uma chave só dele não valida nada', async () => {
+			await expect(validateCredentials(ONLY_ZEN)).rejects.toMatchObject({ kind: 'invalid_key' });
+			expect(global.fetch).not.toHaveBeenCalled();
 		});
 	});
 });

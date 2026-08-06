@@ -140,18 +140,52 @@ describe('VoiceSettings', () => {
       expect(screen.getByText('Voice Tone')).toBeInTheDocument();
     });
 
-    it('should show expressive description when useTone is true', () => {
+    /**
+     * D4 — a tela prometia "Expressive voice with emotional tones (gpt-4o-mini-tts)"
+     * e "Standard voice without tone (tts-1)". Os dois modelos sumiram do app, e o
+     * tom NUNCA é aplicado: `POST /audio/speech` do OpenRouter não tem campo
+     * `instructions`, então a direção volta em `unsupportedDirectives` e o toggle
+     * só muda quantos tokens o modelo de história gasta por turno. A documentação
+     * era honesta; a tela mentia.
+     */
+    it('should describe what the toggle actually does when useTone is true', () => {
       const props = createDefaultProps();
       render(<VoiceSettings {...props} />);
 
-      expect(screen.getByText(/Expressive voice with emotional tones/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Asks the story model for an emotional tone on every line/),
+      ).toBeInTheDocument();
     });
 
-    it('should show standard description when useTone is false', () => {
+    it('should describe what the toggle actually does when useTone is false', () => {
       const props = { ...createDefaultProps(), useTone: false };
       render(<VoiceSettings {...props} />);
 
-      expect(screen.getByText(/Standard voice without tone/)).toBeInTheDocument();
+      expect(screen.getByText(/Skips the emotional tone request/)).toBeInTheDocument();
+    });
+
+    it.each([true, false])('warns that the tone is never spoken (useTone=%s)', (useTone) => {
+      const props = { ...createDefaultProps(), useTone };
+      render(<VoiceSettings {...props} />);
+
+      expect(
+        screen.getByText(/the speech provider has no tone field, so the tone is recorded and reported, never spoken/i),
+      ).toBeInTheDocument();
+    });
+
+    it('never names a TTS model that the app no longer uses', () => {
+      const props = createDefaultProps();
+      const { container } = render(<VoiceSettings {...props} />);
+
+      expect(container.textContent).not.toMatch(/gpt-4o-mini-tts|tts-1/);
+    });
+
+    it('never promises expressive or emotional playback', () => {
+      const props = createDefaultProps();
+      const { container } = render(<VoiceSettings {...props} />);
+
+      expect(container.textContent).not.toMatch(/Expressive voice with emotional tones/i);
+      expect(container.textContent).not.toMatch(/Standard voice without tone/i);
     });
 
     it('should call onUseToneChange when toggle is clicked', () => {

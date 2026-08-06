@@ -1,13 +1,15 @@
 import {
 	arrayBufferToBase64,
 	ASPECT_RATIOS,
+	assertSupportedEffort,
 	buildOpenRouterChatBody,
 	buildReasoningField,
 	createOpenRouterProvider,
 	OPENROUTER_VOICES,
 	unsupportedSpeechDirectives,
 } from '../../../services/providers/openRouter';
-import type { ProviderCredentials } from '../../../services/providers/contracts';
+import type { ProviderCredentials, ReasoningEffort } from '../../../services/providers/contracts';
+import { IMAGE_ASPECT_RATIO, IMAGE_RESOLUTION } from '../../../constants/models';
 
 const jsonResponse = (status: number, body: unknown): Response =>
 	({
@@ -28,6 +30,52 @@ const binaryResponse = (status: number, bytes: number[]): Response =>
 	}) as unknown as Response;
 
 const creds: ProviderCredentials = { openrouter: 'sk-or-test', opencode: 'sk-zen' };
+
+/**
+ * D6 — `ReasoningEffort` aceitava `low` e `medium`, e o adapter os mandava crus.
+ * O catálogo declara `supported_efforts: ["xhigh","high"]` para o Pro E para o
+ * Flash, então isso renderia 400. O tipo fechou; estes testes cobrem quem chega
+ * por JavaScript ou por um `as`, que o compilador não alcança.
+ */
+describe('D6 — esforço de raciocínio recusado na fronteira do adapter', () => {
+	it.each(['low', 'medium', 'max', 'xxhigh', ''])('recusa "%s" antes de qualquer requisição', (effort) => {
+		expect(() => buildReasoningField(effort as ReasoningEffort)).toThrow(/não é aceito/);
+	});
+
+	it('a mensagem diz quais valores existem e onde arrumar', () => {
+		expect(() => assertSupportedEffort('medium')).toThrow(/supported_efforts: \[high, xhigh\]/);
+		expect(() => assertSupportedEffort('medium')).toThrow(/constants\/models\.ts/);
+	});
+
+	it('o erro é um ProviderError de kind unsupported, não um Error solto', () => {
+		expect(() => assertSupportedEffort('low')).toThrow(
+			expect.objectContaining({ name: 'ProviderError', kind: 'unsupported' }),
+		);
+	});
+
+	it.each(['high', 'xhigh'] as const)('aceita %s, que o catálogo declara', (effort) => {
+		expect(buildReasoningField(effort)).toEqual({ effort });
+	});
+
+	it('minimal não passa pela validação — é desligar, não um effort', () => {
+		expect(buildReasoningField('minimal')).toEqual({ enabled: false });
+	});
+
+	it('um esforço inválido não chega a virar requisição', () => {
+		global.fetch = jest.fn();
+		expect(() =>
+			buildOpenRouterChatBody(
+				{
+					messages: [{ role: 'user', content: 'x' }],
+					model: 'deepseek/deepseek-v4-pro',
+					reasoningEffort: 'medium' as ReasoningEffort,
+				},
+				{ includeReasoning: true, includeJsonSchema: true },
+			),
+		).toThrow(/não é aceito/);
+		expect(global.fetch).not.toHaveBeenCalled();
+	});
+});
 const provider = createOpenRouterProvider({ retries: 0 });
 
 const callArgs = (index = 0) => (global.fetch as jest.Mock).mock.calls[index];
@@ -92,6 +140,34 @@ describe('services/providers/openRouter', () => {
 
 		it('mapeia as três proporções', () => {
 			expect(ASPECT_RATIOS).toEqual({ square: '1:1', landscape: '16:9', portrait: '9:16' });
+		});
+
+		/**
+		 * D7 — o mapa de aspecto existia DUAS vezes, aqui e em `IMAGE_ASPECT_RATIO`,
+		 * contra a regra do próprio registry. Concordavam por sorte. `toBe` (e não
+		 * `toEqual`) é o ponto: tem de ser o MESMO objeto, não um clone que possa
+		 * divergir amanhã.
+		 */
+		it('não existe segunda tabela de proporção — é o mesmo objeto do registry', () => {
+			expect(ASPECT_RATIOS).toBe(IMAGE_ASPECT_RATIO);
+		});
+
+		/**
+		 * D7 — `IMAGE_RESOLUTION` estava declarado no registry, com a conta inteira
+		 * de bytes no IndexedDB escrita ao lado, e não era enviado a ninguém: o
+		 * modelo escolhia o default dele, que pode ser 2K (4x os pixels de 1K).
+		 */
+		it('manda a resolução do registry no corpo', async () => {
+			(global.fetch as jest.Mock).mockResolvedValue(
+				jsonResponse(200, { data: [{ b64_json: 'QUJD', media_type: 'image/png' }] }),
+			);
+
+			await provider.generateImage(
+				{ prompt: 'um dragão', model: 'qwen/qwen-image-3', aspect: 'square' },
+				creds,
+			);
+
+			expect(JSON.parse(callArgs(0)[1].body).resolution).toBe(IMAGE_RESOLUTION);
 		});
 
 		it('respeita o media_type devolvido', async () => {
@@ -269,7 +345,14 @@ describe('services/providers/openRouter', () => {
 			expect(result.unsupportedDirectives).toBeUndefined();
 		});
 
-		it('continua sem mandar instructions no corpo (a rota rejeita o campo)', async () => {
+		/**
+		 * D5 — o nome antigo deste teste dizia "a rota rejeita o campo". Ela NÃO
+		 * rejeita: sondado em 2026-08-06, um corpo válido com `instructions` junto
+		 * devolve 401 (auth), não 400 — o Zod descarta o que não conhece. Não
+		 * mandar é decisão NOSSA, e é a mais segura: mandar não daria erro e a
+		 * direção sumiria em silêncio, exatamente o que não pode acontecer.
+		 */
+		it('não manda instructions nem language no corpo — a rota os descartaria em silêncio', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(binaryResponse(200, [73, 68, 51, 4]));
 
 			await provider.synthesizeSpeech(
@@ -279,6 +362,16 @@ describe('services/providers/openRouter', () => {
 
 			const body = JSON.parse(callArgs(0)[1].body);
 			expect(body).toEqual({ model: 'm', input: 'olá', voice: 'nova', response_format: 'mp3' });
+		});
+
+		it('o response_format pedido é um dos dois que a rota aceita', async () => {
+			(global.fetch as jest.Mock).mockResolvedValue(binaryResponse(200, [73, 68, 51, 4]));
+
+			await provider.synthesizeSpeech({ text: 'olá', model: 'm', voice: 'nova' }, creds);
+
+			// O enum real é ["mp3","pcm"] — `wav` nunca existiu, apesar do que o
+			// comentário do adapter e o docs/providers.md afirmavam.
+			expect(['mp3', 'pcm']).toContain(JSON.parse(callArgs(0)[1].body).response_format);
 		});
 	});
 

@@ -26,8 +26,16 @@
  * do DeepSeek V4 — que declara só `xhigh` e `high`, com `mandatory: false`.
  *
  * O nome `max` pertence à API NATIVA da DeepSeek, não ao OpenRouter.
+ *
+ * ESTE TIPO É FECHADO DE PROPÓSITO. `low` e `medium` existiam aqui e o adapter
+ * os mandava crus para o OpenRouter — que responderia 400, porque
+ * `GET /models` declara `supported_efforts: ["xhigh","high"]` para o Pro E para
+ * o Flash. Tirá-los da união faz o compilador recusar a reintrodução; para quem
+ * chega por JavaScript ou por um `as`, o adapter ainda valida na fronteira
+ * (`assertSupportedEffort` em `openRouter.ts`) e falha com a lista aceita no
+ * texto do erro, em vez de deixar o jogador ver um 400 sem explicação.
  */
-export type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+export type ReasoningEffort = 'minimal' | 'high' | 'xhigh';
 
 /**
  * Provedores suportados. `openrouter` é o padrão de TODAS as capacidades;

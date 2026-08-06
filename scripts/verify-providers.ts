@@ -186,12 +186,27 @@ const verifyText = async (
 		const parsed = parseJsonResponse<{ cidade?: string; populacao?: number }>(response.text, { label });
 		log(`  parseado: ${JSON.stringify(parsed)}`);
 
-		if (!parsed || typeof parsed !== 'object') {
+		// `typeof parsed === 'object'` sozinho aprovava `{}` — e `{}` é exatamente o
+		// que um modelo devolve quando ignorou o pedido. O contrato pedido foi
+		// `{"cidade": string, "populacao": number}`; é isso que tem de voltar.
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
 			record(label, 'FAIL', 'JSON parseado não é um objeto');
 			return;
 		}
+		if (typeof parsed.cidade !== 'string' || parsed.cidade.trim().length === 0) {
+			record(label, 'FAIL', `o objeto não trouxe "cidade" como string não vazia: ${JSON.stringify(parsed)}`);
+			return;
+		}
+		if (typeof parsed.populacao !== 'number' || !Number.isFinite(parsed.populacao)) {
+			record(label, 'FAIL', `o objeto não trouxe "populacao" como número: ${JSON.stringify(parsed)}`);
+			return;
+		}
 
-		record(label, 'PASS', `JSON válido em ${elapsed}ms (chaves: ${Object.keys(parsed).join(', ')})`);
+		record(
+			label,
+			'PASS',
+			`JSON no formato pedido em ${elapsed}ms (cidade="${parsed.cidade}", populacao=${parsed.populacao})`,
+		);
 	} catch (error) {
 		record(label, 'FAIL', describeError(error));
 	}
@@ -258,6 +273,24 @@ const verifyImage = async (): Promise<string | null> => {
 // 4 — VOZ no OpenRouter
 // ---------------------------------------------------------------------------
 
+/**
+ * A frase falada no passo de voz E esperada de volta no passo de transcrição.
+ * Ter UMA constante é o que torna o passo 5 uma verificação de verdade: antes ele
+ * aprovava qualquer texto não vazio, então um modelo que devolvesse "obrigado"
+ * passava.
+ */
+const SPEECH_TEST_PHRASE = 'O farol resistiu à tempestade por mais uma noite.';
+
+/** Palavras de conteúdo da frase, para comparar sem exigir pontuação idêntica. */
+const contentWords = (phrase: string): string[] =>
+	phrase
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[^a-z0-9\s]/g, ' ')
+		.split(/\s+/)
+		.filter((word) => word.length > 3);
+
 const verifySpeech = async (): Promise<string | null> => {
 	heading('voz — percorrendo SPEECH_MODEL_CHAIN');
 
@@ -273,7 +306,7 @@ const verifySpeech = async (): Promise<string | null> => {
 		try {
 			const response = await openRouterProvider.synthesizeSpeech(
 				{
-					text: 'O farol resistiu à tempestade por mais uma noite.',
+					text: SPEECH_TEST_PHRASE,
 					model,
 					voice: 'alloy',
 					language: 'pt-BR',
@@ -338,13 +371,37 @@ const verifyTranscription = async (mp3Path: string | null): Promise<void> => {
 		);
 
 		log(`  texto: ${JSON.stringify(response.text)}`);
+		log(`  esperado: ${JSON.stringify(SPEECH_TEST_PHRASE)}`);
 
 		if (!response.text.trim()) {
 			record('transcrição', 'FAIL', 'a resposta veio com texto vazio');
 			return;
 		}
 
-		record('transcrição', 'PASS', `transcreveu ${response.text.trim().length} caracteres`);
+		// Texto não vazio NÃO é transcrição correta. Comparamos com a frase que o
+		// passo 4 mandou falar, por palavras de conteúdo — exigir a string exata
+		// reprovaria por uma vírgula, e não exigir nada aprovava qualquer coisa.
+		const expected = contentWords(SPEECH_TEST_PHRASE);
+		const got = new Set(contentWords(response.text));
+		const hits = expected.filter((word) => got.has(word));
+		const ratio = expected.length > 0 ? hits.length / expected.length : 0;
+		log(`  palavras de conteúdo reconhecidas: ${hits.length}/${expected.length} (${hits.join(', ')})`);
+
+		if (ratio < 0.6) {
+			record(
+				'transcrição',
+				'FAIL',
+				`o texto devolvido não corresponde à frase falada — ${hits.length} de ${expected.length} ` +
+					`palavras de conteúdo. Recebido: ${JSON.stringify(response.text.trim())}`,
+			);
+			return;
+		}
+
+		record(
+			'transcrição',
+			'PASS',
+			`transcreveu a frase falada (${hits.length}/${expected.length} palavras de conteúdo)`,
+		);
 	} catch (error) {
 		record('transcrição', 'FAIL', describeError(error));
 	}

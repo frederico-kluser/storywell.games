@@ -6,22 +6,27 @@
  * modelo em literal.
  *
  * ============================================================================
- * OPENROUTER É O PROVEDOR OBRIGATÓRIO E ÚNICO — DECISÃO DECLARADA, NÃO LIGADA
+ * OPENROUTER É O PROVEDOR OBRIGATÓRIO E ÚNICO — DECISÃO LIGADA AO CÓDIGO
  * ============================================================================
- * Texto, imagem, voz e transcrição DEVEM sair de `https://openrouter.ai/api/v1`,
+ * Texto, imagem, voz e transcrição saem de `https://openrouter.ai/api/v1`,
  * com UMA única chave (`OPENROUTER_API_KEY`, digitada na tela inicial). Isto
  * inverte a decisão anterior do projeto, que usava OpenCode Zen para texto.
  *
- * ATENÇÃO AO ESTADO REAL: este arquivo DECLARA a decisão; ele ainda não a
- * executa. Nenhum módulo fora deste arquivo e dos docs importa `TASK_MODELS`,
- * `IMAGE_MODEL_CHAIN` ou `PRIMARY_PROVIDER` — os literais OpenAI seguem
- * espalhados por `services/` e `utils/ai.ts`, e nada roda por OpenRouter ainda.
- * O wiring é da onda seguinte (`onda1-provider-core` / `onda2-ai-modules`); o
- * inventário do que precisa mudar está em `docs/openrouter-migration.md`.
+ * ESTADO REAL: o wiring existe. `services/providers/index.ts` importa
+ * `TASK_MODELS`, `IMAGE_MODEL_CHAIN` e `PRIMARY_PROVIDER`; `utils/ai.ts` e
+ * `services/ai/*` só falam em TAREFA, e nenhum id de modelo sobrou fora daqui.
+ * Os testes de `__tests__/services/providers/taskOverOpenRouter.test.ts`
+ * inspecionam o corpo REAL da requisição de cada tarefa.
+ *
+ * O QUE CONTINUA NÃO PROVADO: nada foi executado contra o serviço real com uma
+ * chave válida. `scripts/verify-providers.ts` existe para isso e hoje devolve
+ * 0 PASS por falta de chave. Sondagem de rota (schema Zod devolvido antes da
+ * auth) é real e está citada onde foi usada; ela NÃO é prova de ponta a ponta.
  *
  * OpenCode Zen permanece no código apenas como alternativa OPCIONAL e
- * DESATIVADA por padrão (`OPENCODE_ZEN_ENABLED = false`). Nenhum caminho de
- * execução deve depender dela.
+ * DESATIVADA (`OPENCODE_ZEN_ENABLED = false`). A flag é OBEDECIDA em
+ * `services/providers/index.ts`: com ela em `false` nenhuma chave do Zen
+ * consegue desviar o texto, nem que exista no `localStorage`.
  *
  * ============================================================================
  * INTERPRETAÇÃO DO PEDIDO "deepseek v4 pro para tudo"
@@ -39,10 +44,22 @@
  *     `textClassification` — rotula um texto num enum fechado; o rótulo é interno.
  *     `keyValidation`      — ping de 1 token só para ver se a chave responde.
  *
+ * Essa lista é FECHADA e tem EXATAMENTE cinco itens. `__tests__/constants/
+ * modelRegistry.test.ts` compara o conjunto inteiro: acrescentar um sexto nome
+ * quebra o teste, e é assim que se percebe que alguém rebaixou uma tarefa que o
+ * jogador lê.
+ *
  * `actionOptions` NÃO está nessa lista, e essa é uma correção deliberada de uma
  * versão anterior deste arquivo. As opções de ação são o texto que o jogador lê
  * e entre as quais ele escolhe a cada turno: é a superfície que define o jogo.
  * Ela é Pro, com raciocínio LIGADO. Ver `TASK_MODELS.actionOptions`.
+ *
+ * `playerMessageProcessing` TAMBÉM não está, e pelo mesmo motivo — ver a entrada
+ * dele em `TASK_MODELS`. Ele reaproveitava `textClassification` e por isso saía
+ * em Flash, com raciocínio desligado e `temperature: 0`; só que o que ele produz
+ * é a mensagem do jogador REESCRITA na voz do personagem, que aparece na tela a
+ * cada turno. Determinismo total num trabalho de prosa é o defeito, não a
+ * economia.
  *
  * Flash custa $0.0882/M in · $0.1764/M out contra $0.435/M · $0.87/M do Pro —
  * 4,9x mais barato — e é a única razão pela qual a exceção existe. Onde o
@@ -156,9 +173,14 @@ export const IMAGE_ASPECT_RATIO: Record<ImageAspect, string> = {
 };
 
 /**
- * Resolução pedida a `POST /images/generations`. O enum da rota é
- * `512 | 1K | 2K | 4K`, mas cada modelo aceita um subconjunto. Sondado em
- * 2026-08-06 via `GET /images/models/{id}/endpoints`:
+ * Resolução pedida a `POST /images/generations`, no campo `resolution` do corpo.
+ *
+ * O NOME DO CAMPO E O ENUM foram sondados em 2026-08-06, e a sondagem é citável:
+ * a rota valida o corpo ANTES de autenticar, então
+ * `{"model":"qwen/qwen-image-3","prompt":"x","resolution":"9K"}` devolve
+ * `400 ZodError` com `"values": ["512","1K","2K","4K"]` no `path: ["resolution"]`,
+ * enquanto o mesmo corpo com `"1K"` passa da validação e para no `401`. Cada
+ * modelo aceita um subconjunto desse enum — via `GET /images/models/{id}/endpoints`:
  *
  *     qwen/qwen-image-3            → ['1K','2K']
  *     bytedance-seed/seedream-4.5  → ['1K','2K','4K']
@@ -254,6 +276,7 @@ export type AiTask =
 	| 'gameMaster'
 	| 'customActionAnalysis'
 	| 'actionOptions'
+	| 'playerMessageProcessing'
 	| 'textClassification'
 	| 'heavyContext'
 	| 'gridUpdate'
@@ -333,6 +356,29 @@ export const TASK_MODELS: Record<AiTask, TaskModelConfig> = {
 	 * turno, menos que 1/10 de uma imagem gerada.
 	 */
 	actionOptions: { model: TEXT_MODELS.pro, reasoningEffort: 'high', temperature: 0.7, responseFormat: 'json' },
+	/**
+	 * A mensagem do jogador REESCRITA na voz do personagem e do universo — mais o
+	 * tom emocional que vai para o TTS. É o texto que ele LÊ de volta na tela a
+	 * cada turno, não um rótulo interno.
+	 *
+	 * Antes reaproveitava `textClassification`, e o preço disso era exato: Flash,
+	 * raciocínio DESLIGADO e `temperature: 0`. Determinismo total é o que se quer
+	 * de um classificador e é o oposto do que se quer de prosa — o prompt
+	 * (`prompts/playerMessageProcessing.prompt.ts`) manda adaptar registro
+	 * ("fantasia medieval → fala arcaica"), respeitar a personalidade do
+	 * personagem e escolher entre dez tons emocionais.
+	 *
+	 * Pro, portanto, como toda superfície que o jogador lê. `high` e não `xhigh`
+	 * pelo mesmo motivo de `actionOptions`: roda a cada turno e a latência pesa;
+	 * o que não se podia era desligar. `temperature: 0.7` acompanha
+	 * `actionOptions` — é a temperatura das outras saídas em prosa curta daqui.
+	 */
+	playerMessageProcessing: {
+		model: TEXT_MODELS.pro,
+		reasoningEffort: 'high',
+		temperature: 0.7,
+		responseFormat: 'json',
+	},
 
 	// ---- minimal + Flash: inerte ao jogador. Raciocinar aqui é desperdício ----
 	textClassification: { model: TEXT_MODELS.flash, reasoningEffort: 'minimal', temperature: 0, responseFormat: 'json' },

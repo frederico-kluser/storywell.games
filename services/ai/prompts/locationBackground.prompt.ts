@@ -2,7 +2,7 @@
  * @fileoverview Prompt de Imagem de Fundo de Localização
  *
  * Este módulo contém o prompt responsável por gerar imagens de fundo
- * para as localizações do jogo usando DALL-E 3. As imagens são usadas
+ * para as localizações do jogo. As imagens são usadas
  * como background do chat para aumentar a imersão.
  *
  * @module prompts/locationBackground
@@ -14,7 +14,9 @@
  * - **Manter consistência visual** - Adaptar ao estilo artístico do universo
  * - **Contextualizar a narrativa** - Dar vida visual aos ambientes
  *
- * Este prompt é enviado à API DALL-E 3 da OpenAI.
+ * Este prompt vai para o MODELO DE IMAGEM escolhido por `IMAGE_MODEL_CHAIN`
+ * (`constants/models.ts`). O texto é agnóstico de fornecedor de propósito: a
+ * cadeia é Qwen/Seedream/Gemini e muda sem aviso.
  * As imagens geradas são armazenadas como base64 no IndexedDB.
  */
 
@@ -39,9 +41,9 @@ export interface LocationBackgroundPromptParams {
 }
 
 /**
- * Constrói o prompt para gerar uma imagem de fundo de localização usando DALL-E 3.
+ * Constrói o prompt para gerar uma imagem de fundo de localização.
  *
- * Este prompt instrui o DALL-E a criar:
+ * Este prompt instrui o modelo de imagem a criar:
  *
  * **1. Cenário Atmosférico:**
  * - Paisagem ou ambiente interior detalhado
@@ -58,7 +60,7 @@ export interface LocationBackgroundPromptParams {
  * - Cores e atmosfera que combinam com o tema
  *
  * @param {LocationBackgroundPromptParams} params - Parâmetros de entrada
- * @returns {string} O prompt formatado para envio à API DALL-E
+ * @returns {string} O prompt formatado para envio ao modelo de imagem
  *
  * @example
  * ```typescript
@@ -115,7 +117,7 @@ You are a cinematic environment artist crafting atmospheric backdrops for an RPG
 </instructions>
 
 <output_format>
-Describe the scene for DALL·E in one cohesive paragraph beginning with "Wide environmental concept art of ${locationName}". Mention lighting, palette, weather, notable props, and camera angle.
+Describe the scene for the image model in one cohesive paragraph beginning with "Wide environmental concept art of ${locationName}". Mention lighting, palette, weather, notable props, and camera angle.
 </output_format>
 
 <reminder>

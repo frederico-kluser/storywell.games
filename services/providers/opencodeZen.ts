@@ -36,7 +36,7 @@
  * erradas, o pedido continua funcionando, só que sem raciocínio explícito.
  */
 
-import { PROVIDER_BASE_URLS } from '../../constants/models';
+import { DEEPSEEK_NATIVE_EFFORT_ALIAS, PROVIDER_BASE_URLS } from '../../constants/models';
 import { ProviderError } from './contracts';
 import type {
 	ProviderCredentials,
@@ -54,9 +54,14 @@ const PROVIDER: ProviderId = 'opencode-zen';
 
 /**
  * Converte o esforço normalizado para a convenção NATIVA da DeepSeek.
- * `xhigh` (nome OpenAI) vira `max` (nome DeepSeek); o resto passa igual.
+ * `xhigh` (nome OpenRouter) vira `max` (nome DeepSeek); o resto passa igual.
+ *
+ * A tabela é `DEEPSEEK_NATIVE_EFFORT_ALIAS`, do registry — não uma segunda cópia
+ * do mapeamento aqui. `minimal` não está na tabela porque não é um effort: é o
+ * desligamento do raciocínio, e passa cru.
  */
-export const toNativeReasoningEffort = (effort: ReasoningEffort): string => (effort === 'xhigh' ? 'max' : effort);
+export const toNativeReasoningEffort = (effort: ReasoningEffort): string =>
+	DEEPSEEK_NATIVE_EFFORT_ALIAS[effort] ?? effort;
 
 interface ChatCompletionChoice {
 	message?: {

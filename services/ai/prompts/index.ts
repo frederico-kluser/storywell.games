@@ -18,8 +18,8 @@
  * | {@link buildPlayerMessageProcessingPrompt} | Adaptação de diálogo | GPT-4.1 |
  * | {@link buildActionOptionsPrompt} | Sugestões de ações | GPT-4.1 |
  * | {@link buildHeavyContextPrompt} | Memória narrativa persistente | GPT-4.1 |
- * | {@link buildCharacterAvatarPrompt} | Geração de avatares | DALL-E 3 |
- * | {@link buildLocationBackgroundPrompt} | Imagens de fundo de localização | DALL-E 3 |
+ * | {@link buildCharacterAvatarPrompt} | Geração de avatares | `IMAGE_MODEL_CHAIN` |
+ * | {@link buildLocationBackgroundPrompt} | Imagens de fundo de localização | `IMAGE_MODEL_CHAIN` |
  *
  * @example
  * ```typescript

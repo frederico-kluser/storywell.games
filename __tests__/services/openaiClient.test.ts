@@ -322,9 +322,11 @@ describe('openaiClient API functions', () => {
 
 			await generateSpeech('test-key', 'Hello', 'npc', 'excited');
 
-			// Now uses gpt-4o-mini-tts with instructions, default voice is 'onyx'
+			// A direção de tom é montada e REPORTADA, nunca aplicada: a rota
+			// /audio/speech do OpenRouter não tem campo `instructions`. O log diz
+			// isso em voz alta — `gpt-4o-mini-tts` e `tts-1` não existem mais aqui.
 			expect(consoleSpy).toHaveBeenCalledWith(
-				'[TTS] Generating speech - type: npc, tone: excited, voice: onyx, language: en, model: gpt-4o-mini-tts',
+				'[TTS] Generating speech - type: npc, tone requested: excited (não aplicado — a rota /audio/speech não tem campo de tom), voice: onyx, language: en',
 			);
 			consoleSpy.mockRestore();
 		});
@@ -337,7 +339,7 @@ describe('openaiClient API functions', () => {
 
 			// Uses default voice 'onyx' - instructions handle the tone
 			expect(consoleSpy).toHaveBeenCalledWith(
-				'[TTS] Generating speech - type: narrator, tone: unknown_tone, voice: onyx, language: en, model: gpt-4o-mini-tts',
+				'[TTS] Generating speech - type: narrator, tone requested: unknown_tone (não aplicado — a rota /audio/speech não tem campo de tom), voice: onyx, language: en',
 			);
 			consoleSpy.mockRestore();
 		});
@@ -349,19 +351,19 @@ describe('openaiClient API functions', () => {
 			// Test sad tone - uses same voice, instructions change the delivery
 			await generateSpeech('test-key', 'Hello', 'npc', 'sad');
 			expect(consoleSpy).toHaveBeenCalledWith(
-				'[TTS] Generating speech - type: npc, tone: sad, voice: onyx, language: en, model: gpt-4o-mini-tts',
+				'[TTS] Generating speech - type: npc, tone requested: sad (não aplicado — a rota /audio/speech não tem campo de tom), voice: onyx, language: en',
 			);
 
 			// Test angry tone
 			await generateSpeech('test-key', 'Hello', 'npc', 'angry');
 			expect(consoleSpy).toHaveBeenCalledWith(
-				'[TTS] Generating speech - type: npc, tone: angry, voice: onyx, language: en, model: gpt-4o-mini-tts',
+				'[TTS] Generating speech - type: npc, tone requested: angry (não aplicado — a rota /audio/speech não tem campo de tom), voice: onyx, language: en',
 			);
 
 			// Test mysterious tone
 			await generateSpeech('test-key', 'Hello', 'npc', 'mysterious');
 			expect(consoleSpy).toHaveBeenCalledWith(
-				'[TTS] Generating speech - type: npc, tone: mysterious, voice: onyx, language: en, model: gpt-4o-mini-tts',
+				'[TTS] Generating speech - type: npc, tone requested: mysterious (não aplicado — a rota /audio/speech não tem campo de tom), voice: onyx, language: en',
 			);
 
 			consoleSpy.mockRestore();
@@ -374,7 +376,7 @@ describe('openaiClient API functions', () => {
 			await generateSpeech('test-key', 'Hello', 'npc', 'excited', 'sage');
 
 			expect(consoleSpy).toHaveBeenCalledWith(
-				'[TTS] Generating speech - type: npc, tone: excited, voice: sage, language: en, model: gpt-4o-mini-tts',
+				'[TTS] Generating speech - type: npc, tone requested: excited (não aplicado — a rota /audio/speech não tem campo de tom), voice: sage, language: en',
 			);
 			consoleSpy.mockRestore();
 		});
@@ -386,7 +388,7 @@ describe('openaiClient API functions', () => {
 			await generateSpeech('test-key', 'Olá', 'npc', 'excited', undefined, true, 'pt');
 
 			expect(consoleSpy).toHaveBeenCalledWith(
-				'[TTS] Generating speech - type: npc, tone: excited, voice: onyx, language: pt, model: gpt-4o-mini-tts',
+				'[TTS] Generating speech - type: npc, tone requested: excited (não aplicado — a rota /audio/speech não tem campo de tom), voice: onyx, language: pt',
 			);
 			consoleSpy.mockRestore();
 		});
