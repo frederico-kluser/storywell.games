@@ -97,7 +97,23 @@ export interface Character {
 	locationId: string;
 	stats: CharacterStats; // Now typed with required gold, hp, maxHp
 	inventory: Item[]; // Structured item list with metadata (legacy string[] auto-migrated)
-	relationships: Record<string, number>; // CharacterID -> 0-100 (Affinity)
+	/**
+	 * CharacterID -> 0-100 (Affinity).
+	 *
+	 * @deprecated desde S6. Substituído por `GameState.bonds` (`Bond`), que separa
+	 * afeto, confiança e medo em três eixos. Mantido APENAS para migração; nenhum
+	 * código novo deve ler ou escrever aqui.
+	 *
+	 * Migração (uma vez, em `utils/migration.ts`):
+	 *   affection = clamp((v - 50) * 2, -100, 100)
+	 *   trust     = clamp( v - 50,      -100, 100)
+	 *   fear      = 0
+	 *
+	 * NÃO REMOVA nesta onda: o campo ainda é lido/escrito por
+	 * `services/ai/storyInitialization.ts`, `services/ai/openaiClient.ts`,
+	 * `hooks/useGameEngine.ts` e testes.
+	 */
+	relationships: Record<string, number>;
 	state: 'idle' | 'talking' | 'fighting' | 'unconscious' | 'dead';
 	avatarColor?: string; // Fallback Hex code
 	avatarBase64?: string; // Generated Image Data (stored in IndexedDB)
@@ -131,6 +147,14 @@ export interface ChatMessage {
 	timestamp: number;
 	pageNumber: number;
 	voiceTone?: string; // Emotional tone for TTS (e.g., 'excited', 'mysterious', 'angry', 'sad', 'neutral')
+	/**
+	 * S4 — mensagem que NÃO é persistida nem entra no contexto. Escrito pelo MOTOR.
+	 * Usada pela fala do mundo numa recusa: é mostrada e descartada, para que
+	 * tentativas recusadas não poluam a história nem o `pageNumber`.
+	 * O filtro fica em `sanitizeMessages` (`utils/messages.ts`), que é o que `db.ts`
+	 * usa antes de gravar — implementação NÃO é deste commit.
+	 */
+	ephemeral?: boolean;
 }
 
 /**
@@ -220,6 +244,48 @@ export interface GameState {
 	// Grid Last Viewed - Tracks the message number of the last viewed grid snapshot
 	// Used to highlight the map button when there are unviewed grid updates
 	gridLastViewedMessageNumber?: number;
+
+	// ========================================================================
+	// ONDA 2 — todos opcionais, todos escritos pelo MOTOR
+	// ========================================================================
+
+	// --- Sistema de cena (tipos no fim deste arquivo) ---
+	/**
+	 * Cena corrente. Esta é a CASA de `SceneState`, que foi congelado sem uma
+	 * (nota N1 de `docs/game-mechanics-types.ts.md`). Sem este campo, S1, S2 e S4
+	 * não têm onde escrever.
+	 */
+	scene?: SceneState;
+
+	// --- S1 ---
+	/**
+	 * Disposição de conversa por NPC. Chave = `characterId`.
+	 * Leve: continua dentro do `metaData` da store `games`, sem store própria.
+	 */
+	npcSocial?: Record<string, NpcSocialState>;
+
+	// --- S6 ---
+	/**
+	 * Grafo social. Chave = `${fromId}->${toId}`.
+	 * Leve: continua dentro do `metaData` da store `games`, sem store própria.
+	 */
+	bonds?: Record<string, Bond>;
+
+	// --- S5 ---
+	/**
+	 * Memória episódica. Coleção PESADA: exige store própria (`memories`).
+	 * Precisa ser destruturada para fora do `metaData` nos DOIS pontos de escrita —
+	 * `saveGame` e `saveGameMeta` — e re-hidratada DEPOIS do spread em `loadGame`.
+	 * Ver bloco B4 de `docs/game-mechanics-types.ts.md` (não é deste commit).
+	 */
+	memories?: MemoryItem[];
+
+	// --- S7 ---
+	/**
+	 * Cache de cenário visitado. Chave = `locationId`. Coleção PESADA: store própria
+	 * (`locationSnapshots`). Mesma regra dos dois pontos de desestruturação de S5.
+	 */
+	locationSnapshots?: Record<string, LocationSnapshot>;
 }
 
 /**
@@ -279,17 +345,112 @@ export interface GMResponse {
 		locationChange?: string; // New Location ID for player
 		eventLog?: string; // Short summary of what happened this turn
 	};
+
+	// ========================================================================
+	// ONDA 2 — todos opcionais, todos escritos pelo MODELO (o motor só valida,
+	// trunca e converte rótulo em número). O modelo NUNCA devolve números de
+	// paciência, de vínculo ou de escalada.
+	// ========================================================================
+
+	// --- S1 ---
+	/** Um por NPC endereçado neste turno. Máximo 3. Emitido pelo MODELO. */
+	socialUpdates?: SocialUpdate[];
+
+	// --- S2 + [GUIDELINES §11.12.2] ---
+	/**
+	 * Intenção do modelo sobre a cena corrente. O motor decide se acata: o
+	 * orçamento (`SceneBudget`) e o encerramento forçado continuam sendo dele.
+	 */
+	sceneUpdate?: {
+		kind?: SceneKind;
+		/** Pergunta fechada de sim/não. Serve de critério de saída. */
+		objective?: string;
+		/** [GUIDELINES §11.12.2] */
+		status?: SceneStatus;
+		exitReason?: SceneExitReason;
+		/** [GUIDELINES §11.12.2] 1-3 linhas, formato [SCENE]/[COST]/[PENDING]. Exigido em 'closed'. */
+		summary?: string;
+		/** S2 — exatamente 2, declaradas na abertura do combate. */
+		stakes?: [CombatStake, CombatStake];
+		/** S2 — exatamente 2 condições de vitória. */
+		victoryConditions?: [string, string];
+		/** S2 — exatamente 1 condição de derrota. Padrão é captura/perda, não morte. */
+		defeatCondition?: string;
+	};
+
+	/**
+	 * [GUIDELINES §11.12.2] Avanço de relógios pedido pelo modelo. `delta` em
+	 * [-1, 3]; `reveal` torna visível um relógio oculto. O MOTOR aplica e clampa.
+	 */
+	clockUpdates?: ClockUpdate[];
+
+	/** [GUIDELINES §11.12.2, §3.4] Qual movimento duro o Mestre gastou neste turno. */
+	hardMoveUsed?: HardMoveKind;
+
+	// --- S5 ---
+	/** Máximo 2 por turno. A maioria dos turnos não emite nenhuma. */
+	memories?: MemoryEmission[];
+	/** Ids de `MemoryItem` que este turno fechou. */
+	resolvedMemoryIds?: string[];
+	/** Ids de `MemoryItem` que este turno quebrou (promessa não cumprida). */
+	brokenMemoryIds?: string[];
+
+	// --- S6 ---
+	/** Máximo 4 por turno, 2 por vínculo. Substitui `stateUpdates.updatedCharacters[].relationships`. */
+	bondEvents?: BondEvent[];
+
+	// --- S7 ---
+	locationUpdate?: {
+		/** Máximo 2 por turno, ≤ 12 palavras cada. Marcas do jogador; NUNCA derivam. */
+		playerChanges?: string[];
+		/** Chave é o `GridElement.symbol`, não o id — o modelo só conhece o símbolo. */
+		elementStates?: { symbol: string; state: ElementState }[];
+		danger?: LocationDanger;
+		/** Só quando o motor concedeu DRIFT ALLOWANCE > 0. Exatamente um. ≤ 15 palavras. */
+		driftFact?: string;
+	};
 }
 
 // Probability system for action options
 export type FateEventType = 'good' | 'bad' | 'neutral';
 
+/**
+ * Que tipo de jogada uma opção oferecida é. As cinco intenções cobrem o leque de
+ * respostas a uma cena e cada uma tem sua faixa própria de chances.
+ * [GUIDELINES §7.1, §11.12.2] Emitida pelo MODELO.
+ *
+ * - `PRESS` ataca o objetivo de frente
+ * - `LEVERAGE` gasta um recurso concreto para comprar posição ou efeito
+ * - `PROBE` colhe informação
+ * - `SIDESTEP` muda a posição sem avançar o objetivo
+ * - `ESCALATE` força a questão: posição vai para `desperate`, efeito +1
+ */
+export type ActionIntent = 'PRESS' | 'LEVERAGE' | 'PROBE' | 'SIDESTEP' | 'ESCALATE';
+
+/**
+ * Uma das opções oferecidas ao jogador.
+ *
+ * A FORMA do tipo não mudou — `goodChance`/`badChance` continuam obrigatórios e
+ * numéricos, então nenhum chamador quebra. O que muda na Onda 2 é QUEM os escreve:
+ * o schema de `actionOptions.prompt.ts` deixa de pedi-los ao modelo e o MOTOR passa
+ * a derivá-los do degrau de dificuldade (S3).
+ */
 export interface ActionOption {
 	text: string; // The action text
 	goodChance: number; // Probability (0-100) of something good happening
 	badChance: number; // Probability (0-100) of something bad happening
 	goodHint?: string; // Brief hint about what good thing could happen
 	badHint?: string; // Brief hint about what bad thing could happen
+
+	// --- Onda 2, todos opcionais ---
+	/** S3 — a avaliação de dificuldade que gerou os dois números acima. Escrita pelo MOTOR. */
+	difficulty?: DifficultyAssessment;
+	/** [GUIDELINES §7.1, §11.12.2] Que tipo de jogada esta opção é. Emitido pelo MODELO. */
+	intent?: ActionIntent;
+	/** [GUIDELINES §7.2, §11.12.2] O que pode piorar. ≤ 6 palavras. Emitido pelo MODELO. */
+	risks?: string;
+	/** [GUIDELINES §7.2, §11.12.2] Gasto dê no que der. ≤ 6 palavras, ou "nada". Emitido pelo MODELO. */
+	costs?: string;
 }
 
 export interface FateResult {
@@ -648,6 +809,32 @@ export interface StoryClock {
 	payoff: string;
 }
 
+/**
+ * Pedido do MODELO para mover um relógio. O motor aplica, clampa e decide se
+ * acata — o modelo nunca escreve `filled` direto. [GUIDELINES §4.3, §11.12.2]
+ */
+export interface ClockUpdate {
+	/** `StoryClock.id`. */
+	id: string;
+	/** −1 a +3. Negativo só quando a ficção desfaz pressão. */
+	delta: number;
+	/** Torna visível um relógio que estava oculto. */
+	reveal?: boolean;
+}
+
+/**
+ * Os seis movimentos duros do Mestre. No máximo um por turno, e só quando o grau
+ * do resultado o autoriza. O MODELO declara qual gastou; o motor audita.
+ * [GUIDELINES §3.4, §11.12.2]
+ */
+export type HardMoveKind =
+	| 'spend_resource'
+	| 'bad_spot'
+	| 'unwelcome_truth'
+	| 'approaching_threat'
+	| 'social_price'
+	| 'opportunity_with_price';
+
 /** Estado da cena corrente. Persistido junto com a história. */
 export interface SceneState {
 	id: string;
@@ -663,6 +850,31 @@ export interface SceneState {
 	exitReason?: SceneExitReason;
 	/** Relógios ativos nesta cena. */
 	clocks: StoryClock[];
+
+	// --- [GUIDELINES §11.12.1] — só preenchidos quando kind === 'dialogue' ---
+	/**
+	 * O que o INTERLOCUTOR PRINCIPAL da cena quer desta conversa. [GUIDELINES §5.1]:
+	 * sem isto, o NPC não fala. Escrito pelo MOTOR, que projeta aqui o `want` do NPC
+	 * principal ao abrir a cena.
+	 *
+	 * NÃO CONFUNDIR com `NpcSocialState.want` (S1): este é 1 por cena (a projeção que
+	 * os fragmentos de prompt §11.4/§11.5 interpolam); aquele é N, um por NPC, e é a
+	 * fonte de verdade. Ver §0.4 R3 da spec — cardinalidades diferentes, não unifique.
+	 */
+	npcWant?: string;
+	/**
+	 * Id, dentro de `clocks`, do relógio de paciência de 4 segmentos do interlocutor
+	 * principal. [GUIDELINES §5.1] Escrito pelo MOTOR.
+	 *
+	 * NÃO CONFUNDIR com `NpcSocialState.patienceClockId` (S1), que é por NPC.
+	 */
+	npcPatienceClockId?: string;
+
+	// --- Sistemas da Onda 2 (aditivos; ver as seções S2 e S4 no fim do arquivo) ---
+	/** S2 — presente somente quando `kind === 'combat'`. Escrito pelo MOTOR. */
+	combat?: CombatState;
+	/** S4 — freio contra o Mestre que veta demais. Escrito pelo MOTOR. */
+	refusals?: RefusalLedger;
 }
 
 /**
@@ -679,6 +891,19 @@ export type OutcomeDegree =
 	| 'failure_forward'
 	| 'critical_failure';
 
+/**
+ * Quão exposto o personagem está quando age — logo, **quão grave é o preço** do
+ * meio-termo. Derivada por regra determinística pelo MOTOR ([GUIDELINES §3.5]),
+ * nunca pelo modelo. `controlled` proíbe consequência persistente. [GUIDELINES §11.12.1]
+ */
+export type OutcomePosition = 'controlled' | 'risky' | 'desperate';
+
+/**
+ * Quanto a ação move o mundo: 1 / 2 / 3 segmentos de relógio.
+ * Derivado pelo MOTOR na mesma etapa da posição ([GUIDELINES §3.5]). [GUIDELINES §11.12.1]
+ */
+export type OutcomeEffect = 'limited' | 'standard' | 'great';
+
 /** Resultado resolvido de uma ação, produzido pelo motor antes de narrar. */
 export interface ActionOutcome {
 	degree: OutcomeDegree;
@@ -686,4 +911,497 @@ export interface ActionOutcome {
 	cost?: string;
 	/** Relógios que avançaram por causa deste resultado. */
 	advancedClockIds?: string[];
+	/**
+	 * OBRIGATÓRIO por [GUIDELINES §11.12.1]. Entra como parâmetro de resolução e é
+	 * repassado ao resultado; quem o deriva é o motor em §3.5. Escrito pelo MOTOR.
+	 */
+	position: OutcomePosition;
+	/** OBRIGATÓRIO por [GUIDELINES §11.12.1]. Derivado pelo MOTOR em §3.5. */
+	effect: OutcomeEffect;
+}
+
+// ============================================================================
+// S1 — ORÇAMENTO DE CONVERSA POR PERSONAGEM
+// ============================================================================
+//
+// O problema: não havia custo em falar. Um NPC respondia para sempre.
+// A bateria de paciência é POR PERSONAGEM e persiste entre cenas — é do
+// personagem, não da cena. Quem zera a paciência sai de forma diegética.
+//
+// Divisão de trabalho: o MODELO rotula o movimento social do jogador
+// (`SocialUpdate`); o MOTOR cobra o custo, decrementa `patience` e decide o
+// `status`. O modelo NUNCA vê nem escreve números de paciência.
+
+/** Papel do NPC NA CENA (não a profissão). Define a paciência base. Escrito pelo MOTOR. */
+export type SocialRole =
+	| 'confidant' // família, amante, aliado jurado — base 8
+	| 'patron' // quem dá missão, empregador — base 6
+	| 'merchant' // base 5
+	| 'bystander' // transeunte, curioso — base 4
+	| 'gatekeeper' // guarda, porteiro — base 3
+	| 'rival' // base 3
+	| 'hostile'; // base 2
+
+/**
+ * Ciclo de vida da disposição de conversar de um NPC. Escrito pelo MOTOR.
+ *
+ * `silent` e `withdrawn` são estados DIFERENTES de propósito: calar-se não é
+ * sair do lugar. O gatekeeper que encerra a conversa continua no portão.
+ */
+export type SocialStanceStatus =
+	| 'engaged' // conversa normal
+	| 'impatient' // patience <= 2: o Mestre DEVE mostrar o sinal físico
+	| 'leaving' // patience <= 0: o Mestre DEVE encerrar a conversa NESTE turno
+	| 'silent' // FICOU no posto: state = 'idle', segue em participantIds e no grid, whereNext dispensado
+	| 'withdrawn' // saiu do LOCAL: state = 'idle', fora de participantIds, whereNext obrigatório
+	| 'refusing'; // affection <= -60: não abre cena de diálogo
+
+/** Classificação do movimento social do jogador. O MODELO rotula; o MOTOR cobra. */
+export type SocialMove =
+	| 'repeat_refused' // custo 3
+	| 'repeat_topic' // custo 2
+	| 'hostile_move' // custo 2
+	| 'new_question' // custo 1 — padrão em caso de omissão
+	| 'stall' // custo 1
+	| 'address_other' // custo 0
+	| 'concede'; // custo 0 e +1 de recuperação
+
+/**
+ * Disposição de conversa de UM NPC. Persiste entre cenas — é do personagem,
+ * não da cena. Vive em `GameState.npcSocial`, chave = `characterId`.
+ * Escrito INTEIRAMENTE pelo MOTOR.
+ */
+export interface NpcSocialState {
+	characterId: string;
+	role: SocialRole;
+	/**
+	 * 0..patienceMax. Cheio SOMENTE na primeira vez que este NPC entra em cena.
+	 * Reabrir a cena NÃO restaura: quem já gastou volta com o que a regeneração
+	 * por ausência devolveu — min(patienceMax, patience + floor(Δturnos / 3)).
+	 */
+	patience: number;
+	/** clamp(BASE_BY_ROLE[role] + bônus de affection + bônus de trust, 2, 10). */
+	patienceMax: number;
+	status: SocialStanceStatus;
+	/** O que ESTE NPC quer da conversa. Concreto. Sem isso ele não fala. [GUIDELINES §5.1] */
+	want: string;
+	/** 0 = nada, 1 = parcial, 2 = satisfeito. Decide qual das três saídas ele usa. */
+	wantProgress: 0 | 1 | 2;
+	/** 1 a 3 assuntos que RECUPERAM paciência. */
+	interests: string[];
+	/** Chaves de assunto já gastas nesta cena. Zerado ao abrir cena nova. */
+	topicsCovered: string[];
+	/** Pedidos que ele já recusou nesta cena. Repetir custa 3. */
+	refusedDemands: string[];
+	lastInteractionTurn: number;
+	/**
+	 * Onde encontrá-lo depois que sair. ≤ 8 palavras.
+	 * OBRIGATÓRIO em 'withdrawn'; DISPENSADO em 'silent' — ele não saiu do lugar.
+	 */
+	whereNext?: string;
+	/**
+	 * Id do `StoryClock` de 4 segmentos que projeta esta bateria na cena corrente.
+	 * Criado ao abrir a cena, descartado ao fechá-la. [GUIDELINES §4.1]
+	 * Escrito pelo MOTOR em S1.2 (`npcSocial[id].patienceClockId = clock.id`).
+	 *
+	 * É a verdade POR NPC (N). A projeção do interlocutor principal (1 por cena)
+	 * mora em `SceneState.npcPatienceClockId` — cardinalidades diferentes.
+	 */
+	patienceClockId?: string;
+}
+
+/**
+ * O que o MODELO devolve por NPC endereçado, dentro de `GMResponse.socialUpdates`.
+ * Nunca contém números.
+ */
+export interface SocialUpdate {
+	characterId: string;
+	socialMove: SocialMove;
+	/** 2-3 palavras minúsculas nomeando o ASSUNTO, não a frase. */
+	topicKey?: string;
+	wantProgress?: 0 | 1 | 2;
+	/**
+	 * Obrigatório quando este NPC SAI DO LOCAL (status 'withdrawn'). ≤ 8 palavras.
+	 * Omitido quando ele fica no posto (status 'silent') — não foi a lugar nenhum.
+	 */
+	whereNext?: string;
+}
+
+// ============================================================================
+// S2 — CADÊNCIA DE BATALHA
+// ============================================================================
+//
+// O problema: combate era uma troca de golpes sem forma, sem rodada, sem
+// escalada e sem condição de fim. Divisão de trabalho: toda a aritmética é do
+// MOTOR — `escalation`, quem responde e `broken` nunca vêm do modelo. O modelo
+// só pode propor apostas e condições, e só na rodada 1.
+
+/** Os cinco eixos de aposta de um combate. Duas são declaradas na abertura. [GUIDELINES §6.3] */
+export type CombatStake = 'position' | 'resource' | 'time' | 'bond' | 'objective';
+
+/**
+ * Estado de um combate em curso. Vive em `SceneState.combat`, presente somente
+ * quando `SceneState.kind === 'combat'`. Escrito pelo MOTOR.
+ *
+ * Os três últimos campos são obrigatórios e nunca `undefined`: o motor os
+ * preenche com os padrões no mesmo instante em que cria o objeto, inclusive
+ * quando o combate abriu por gatilho do motor, sem uma linha do modelo.
+ */
+export interface CombatState {
+	/** `SceneState.id` ao qual pertence. */
+	sceneId: string;
+	/** 1-based. Invariante: `round === scene.budget.spent + 1`. */
+	round: number;
+	/**
+	 * 0..6. Trilha de escalada, adaptada do escalation die de 13th Age.
+	 * `escalation = min(6, round - 1)`. Só o MOTOR escreve.
+	 */
+	escalation: number;
+	hostileIds: string[];
+	allyIds: string[];
+	/** Quem reage nesta rodada. Escolhido por regra determinística do MOTOR. */
+	respondentId?: string;
+	/** Segundo a reagir. Só existe a partir de `escalation >= 3`. */
+	secondRespondentId?: string;
+	/** Hostis com hp <= 30% e `escalation >= 3`: fogem, rendem-se ou pedem trégua. */
+	broken: string[];
+	/** Exatamente 2. O motor põe o padrão na criação; o modelo pode sobrescrever na rodada 1. */
+	stakes: [CombatStake, CombatStake];
+	/** Exatamente 2 condições de vitória. [GUIDELINES §6.4] */
+	victoryConditions: [string, string];
+	/** Exatamente 1 condição de derrota. Derrota padrão é captura/perda, não morte. */
+	defeatCondition: string;
+}
+
+// ============================================================================
+// S3 — DIFICULDADE DE AÇÃO
+// ============================================================================
+//
+// O problema: `goodChance`/`badChance` vinham do modelo, sem escala nem
+// justificativa, e o resultado colapsava em bom/ruim/neutro. Divisão de
+// trabalho: o MODELO produz `rung`, `reason` e `statKey`; TODO o resto —
+// modificadores, `finalRung` e as duas chances — é derivado pelo MOTOR.
+
+/**
+ * Escada de dificuldade, 7 degraus. Condensada da escala 1-10 do Cypher System.
+ * 0 = Rotineiro (SEM sorteio, resultado 'success'); 6 = Heroico.
+ * Acima de 6 não existe: é veto (S4), não dificuldade.
+ */
+export type DifficultyRung = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/**
+ * De onde veio um passo de ajuste.
+ *
+ * SEM 'escalation' de propósito: a pressão de combate é paga uma única vez, nos
+ * modificadores de `goodChance`/`badChance` de S2. Somá-la também como passo de
+ * degrau contaria duas vezes e inverteria a assimetria calibrada de S2.
+ */
+export type DifficultyModifierSource =
+	| 'item'
+	| 'stat'
+	| 'ally'
+	| 'range'
+	| 'health'
+	| 'fiction'
+	| 'clock'
+	| 'trust';
+
+/** Um passo de ajuste. Mostrado ao jogador como etiqueta na opção. Escrito pelo MOTOR. */
+export interface DifficultyModifier {
+	/** Etiqueta para a UI. ≤ 4 palavras, no idioma da história. */
+	label: string;
+	/** −1 facilita um degrau, +1 dificulta um degrau. */
+	steps: -1 | 1;
+	source: DifficultyModifierSource;
+}
+
+/**
+ * A avaliação completa de uma ação. Vive em `ActionOption.difficulty`.
+ * O MODELO produz `rung`, `reason` e `statKey`; TODO o resto é do MOTOR.
+ * `goodChance`/`badChance` alimentam a conversão em `OutcomeDegree`
+ * definida em [GUIDELINES §3.2].
+ */
+export interface DifficultyAssessment {
+	/** Degrau cru, dado pelo MODELO. */
+	rung: DifficultyRung;
+	/** `clamp(rung + net, 0, 6)`, com `net` travado em [−2, +2]. Derivado pelo MOTOR. */
+	finalRung: DifficultyRung;
+	/** Justificativa do MODELO, nomeando o obstáculo real. ≤ 12 palavras. */
+	reason: string;
+	/** Chave de `CharacterStats` consultada. Busca tolerante; ausência não é erro. */
+	statKey?: string;
+	modifiers: DifficultyModifier[];
+	/** Derivados pelo MOTOR da tabela de degraus. */
+	goodChance: number;
+	badChance: number;
+}
+
+// ============================================================================
+// S4 — VETO DO MESTRE A AÇÃO LIVRE
+// ============================================================================
+//
+// O problema: o Mestre aceitava qualquer coisa que o jogador digitasse, ou
+// recusava sem ficção. Divisão de trabalho: o MODELO emite o veredito e a fala
+// do mundo; o MOTOR aplica a regra dura — 'refuse' NÃO consome turno, orçamento
+// de cena, relógio, paciência nem sorteio — e audita o `RefusalLedger`.
+
+export type ActionVerdict = 'allow' | 'translate' | 'refuse';
+
+/** As cinco categorias legítimas de recusa. Exaustivas. */
+export type RefusalReason =
+	| 'not_in_world' // o universo não tem isso
+	| 'character_cannot' // falta membro, perícia, item ou conhecimento, AGORA
+	| 'contradicts_fact' // o estado já nega isso
+	| 'off_stage' // o alvo não está aqui
+	| 'breaks_tone'; // importa elemento que o universo exclui
+
+/**
+ * Veredito sobre uma ação DIGITADA. Opções geradas nunca são vetadas.
+ * Emitido pelo MODELO; a regra dura de não-consumo é executada pelo MOTOR.
+ */
+export interface ActionRuling {
+	verdict: ActionVerdict;
+	reason?: RefusalReason;
+	/** A fala do mundo. ≤ 2 frases, no idioma da história. OBRIGATÓRIA em 'refuse'. */
+	inFiction?: string;
+	/** Quem fala. Personagem no palco, ou omitido para narração do mundo. */
+	speakerId?: string;
+	/** O que FUNCIONARIA. ≤ 10 palavras. OBRIGATÓRIO em 'refuse'. */
+	sideDoor?: string;
+	/** A ação de fato executada. OBRIGATÓRIO em 'translate'. */
+	translatedAs?: string;
+}
+
+/** Freio contra o Mestre que veta demais. Vive em `SceneState.refusals`. Escrito pelo MOTOR. */
+export interface RefusalLedger {
+	/** Recusas nesta cena. Teto: 2. */
+	sceneRefusals: number;
+	/** Turno da última recusa, qualquer categoria. Duas seguidas são proibidas. */
+	lastRefusalTurn: number;
+	/** Turno do último uso de cada categoria. Mesma categoria: 1 a cada 5 turnos. */
+	reasonLastUsedTurn: Partial<Record<RefusalReason, number>>;
+}
+
+// ============================================================================
+// S5 — MEMÓRIA EPISÓDICA E RECUPERAÇÃO POR RELEVÂNCIA
+// ============================================================================
+//
+// O problema: a janela de contexto era um recorte cru das últimas mensagens, e
+// a história esquecia promessas, dívidas e mortes. Divisão de trabalho: o
+// MODELO emite fatos (`MemoryEmission`, no máximo 2 por turno); o MOTOR atribui
+// id, importância final, `lastAccessTurn`, faz o scoring e escolhe o que injetar.
+
+/** Lista fechada. Nada fora daqui vira memória. */
+export type MemoryKind =
+	| 'promise' // importância base 8
+	| 'debt' // 8
+	| 'secret' // 7
+	| 'betrayal' // 9
+	| 'wound' // 6
+	| 'death' // 9
+	| 'bargain' // 6
+	| 'discovery' // 5
+	| 'refusal' // 4
+	| 'scene_summary'; // 3 — só o motor cria; o modelo nunca emite este kind
+
+export type MemoryStatus = 'open' | 'resolved' | 'broken' | 'archived';
+
+/**
+ * Um fato que a história não pode esquecer. Vive em `GameState.memories` e numa
+ * store própria. Escrito pelo MOTOR a partir de uma `MemoryEmission` do modelo.
+ *
+ * Recuperado por `score = recency + importance + relevance` (α = 1 nos três),
+ * modelado em Generative Agents (Park et al., arXiv:2304.03442).
+ * `recency = 0.98 ^ (turnoAtual − lastAccessTurn)`.
+ */
+export interface MemoryItem {
+	id: string;
+	gameId: string;
+	kind: MemoryKind;
+	/** Uma frase, ≤ 25 palavras, consequência primeiro. Nomes próprios por extenso. */
+	text: string;
+	/** QUEM participou. Eixo principal de recuperação (peso 0.5 na relevância). */
+	participantIds: string[];
+	locationId?: string;
+	/** ≤ 6, minúsculas, sem acento (peso 0.3 na relevância). */
+	keywords: string[];
+	/** 1..10. Base pela tabela do kind; o modelo ajusta ±2. */
+	importance: number;
+	/** Turno de criação. */
+	turn: number;
+	/** É ISTO que decai, não `turn`. Atualizado a cada recuperação. */
+	lastAccessTurn: number;
+	status: MemoryStatus;
+	/** Injetada sempre, ignorando o score. Teto de 4 simultâneas. */
+	pinned: boolean;
+	/** Prazo de promessa. Ao vencer sem resolução, o motor marca 'broken' sozinho. */
+	dueTurn?: number;
+}
+
+/**
+ * O que o MODELO emite, dentro de `GMResponse.memories`. Máximo 2 por turno —
+ * a maioria dos turnos emite zero.
+ */
+export interface MemoryEmission {
+	kind: Exclude<MemoryKind, 'scene_summary'>;
+	text: string;
+	participantIds: string[];
+	keywords: string[];
+	/** −2..+2 sobre a importância base do kind. */
+	importanceAdjust?: number;
+	dueTurn?: number;
+}
+
+// ============================================================================
+// S6 — GRAFO DE AFINIDADE E EMOÇÃO
+// ============================================================================
+//
+// O problema: `Character.relationships` era um único número 0-100 que misturava
+// gostar, confiar e temer. Divisão de trabalho: o MODELO emite RÓTULOS de evento
+// (`BondEvent`) e nunca números; o MOTOR tem a tabela de deltas, aplica o teto
+// por turno, guarda o resíduo e calcula as faixas.
+
+export type AffectionBand =
+	| 'nemesis' // <= -60
+	| 'hostile' // -59..-25
+	| 'wary' // -24..-8
+	| 'neutral' // -7..+7
+	| 'warm' // +8..+24
+	| 'loyal' // +25..+59
+	| 'devoted'; // >= +60
+
+export type TrustBand =
+	| 'betrayed'
+	| 'suspicious'
+	| 'guarded'
+	| 'neutral'
+	| 'open'
+	| 'confiding'
+	| 'unconditional';
+
+export type FearBand =
+	| 'none' // 0-14
+	| 'wary' // 15-39
+	| 'afraid' // 40-69
+	| 'terrified'; // >= 70
+
+/** Rótulos que o MODELO emite. Ele NUNCA emite números; o motor tem a tabela. */
+export type BondEventKind =
+	| 'saved_life'
+	| 'defended_them'
+	| 'showed_mercy'
+	| 'kept_promise'
+	| 'gave_gift'
+	| 'helped'
+	| 'paid_debt'
+	| 'shared_secret'
+	| 'refused_request'
+	| 'threatened'
+	| 'lied_caught'
+	| 'insulted'
+	| 'broke_promise'
+	| 'stole_from'
+	| 'sided_against'
+	| 'attacked'
+	| 'killed_ally';
+
+/**
+ * Uma aresta do grafo social. Vive em `GameState.bonds`, chave `${fromId}->${toId}`.
+ * Escrito pelo MOTOR.
+ *
+ * NPC→jogador usa os três eixos. NPC→NPC usa só `affection` (teto de 12 arestas).
+ * Jogador→NPC não é modelado, por decisão de projeto.
+ */
+export interface Bond {
+	/** Quem SENTE. Sempre um NPC. */
+	fromId: string;
+	/** Por quem: o jogador, ou outro NPC. */
+	toId: string;
+	/** −100..+100. Gostar e odiar são o mesmo eixo, com sinal. */
+	affection: number;
+	/** −100..+100. Acreditar na sua palavra. Não usado em arestas NPC→NPC. */
+	trust: number;
+	/** 0..100. Sem sinal: medo não é o oposto de afeto. Não usado em arestas NPC→NPC. */
+	fear: number;
+	/**
+	 * Resíduo do teto POR TURNO (25 / 25 / 30). Quando a soma dos eventos de um
+	 * turno passa do teto, o excedente fica aqui e é drenado no turno seguinte,
+	 * ANTES dos eventos novos, contra o mesmo teto. Descartado junto com a
+	 * decadência (10 turnos sem evento).
+	 *
+	 * Sem isto, `killed_ally` (−45) aplicaria −25 e perderia −20 para sempre,
+	 * virando um `attacked` (−25). Ver S6.2 / T6.1 da spec.
+	 */
+	pendingAffection?: number;
+	pendingTrust?: number;
+	pendingFear?: number;
+	lastEventTurn: number;
+	/** A UMA coisa que este NPC guarda a seu respeito. ≤ 12 palavras. Vai para a UI. */
+	note?: string;
+}
+
+/**
+ * O que o MODELO devolve por evento, dentro de `GMResponse.bondEvents`.
+ * Máximo 4 por turno, 2 por vínculo.
+ */
+export interface BondEvent {
+	/** Quem sente (um NPC). */
+	targetId: string;
+	kind: BondEventKind;
+	/** Até 3 contabilizadas; cada uma recebe 40% do Δaffection. */
+	witnessIds?: string[];
+	/** Atualiza `Bond.note`. ≤ 12 palavras. */
+	note?: string;
+}
+
+// ============================================================================
+// S7 — CACHE DE CENÁRIO VISITADO
+// ============================================================================
+//
+// O problema: revisitar um local regerava a descrição do zero, e a taverna de
+// ontem virava outra taverna. Divisão de trabalho: o MOTOR guarda e re-hidrata o
+// snapshot; o MODELO só pode acrescentar marcas do jogador, mudar estado de
+// elemento e — quando o motor conceder — um único fato de deriva.
+
+export type ElementState = 'intact' | 'opened' | 'broken' | 'burned' | 'taken' | 'locked';
+export type LocationDanger = 'safe' | 'watched' | 'hostile';
+export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
+
+/** Os únicos tipos de fato novo que a deriva pode acrescentar (elapsed >= 40). */
+export type DriftType = 'occupant' | 'repair' | 'notice';
+
+/** Onde um NPC estava quando o jogador saiu do local. Escrito pelo MOTOR. */
+export interface NpcPlacement {
+	characterId: string;
+	position: GridPosition;
+	state: Character['state'];
+	/** true quando a deriva o removeu do local. */
+	gone?: boolean;
+	/** Onde ele foi parar. Copiado de `NpcSocialState.whereNext` (S1). */
+	whereNext?: string;
+}
+
+/**
+ * UM por local, sobrescrito quando o jogador sai. Vive em
+ * `GameState.locationSnapshots` e numa store própria. Escrito pelo MOTOR.
+ *
+ * NÃO é histórico — histórico é `GridSnapshot`, que é por mensagem. Existe para
+ * re-hidratar um local sem regerar imagem, grid nem descrição.
+ */
+export interface LocationSnapshot {
+	locationId: string;
+	gameId: string;
+	/** A descrição usada em TODA revisita. Só muda por consequência, nunca por reescrita. */
+	canonicalDescription: string;
+	elements: GridElement[];
+	/** Chave = `GridElement.id`. O baú aberto continua aberto. */
+	elementStates: Record<string, ElementState>;
+	npcPlacements: NpcPlacement[];
+	/** ≤ 6 itens, ≤ 12 palavras cada. NUNCA derivam. */
+	playerChanges: string[];
+	exits: { toLocationId: string; label: string }[];
+	danger: LocationDanger;
+	timeOfDay: TimeOfDay;
+	lastVisitTurn: number;
+	visitCount: number;
 }
