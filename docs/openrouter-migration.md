@@ -1,20 +1,42 @@
-# Migração para OpenRouter — nota para a Onda 2
+# Migração para OpenRouter — nota histórica
 
-_Escrito em 5 de agosto de 2026 pela onda `onda1-openrouter-pivot`, para a filha
-`onda2-ai-modules`._
+_Escrito em 5 de agosto de 2026 pela onda `onda1-openrouter-pivot`, como plano para a
+filha `onda2-ai-modules`._
+
+> ## ⛔ DOCUMENTO HISTÓRICO — O PLANO FOI EXECUTADO
+>
+> **Revisado em 2026-08-06.** Este arquivo era uma **nota de hand-off** escrita **antes**
+> da migração, no tempo presente. Tudo que ele descreve como "pendente", "ainda não
+> ligado" ou "atrito que deixo para vocês" **já foi feito**. Lido literalmente hoje, ele
+> mente.
+>
+> Ele fica no repositório como registro de _como a decisão foi tomada_. **Para o estado
+> atual, leia [`docs/providers.md`](./providers.md) e
+> [`docs/architecture.md`](./architecture.md).**
+>
+> ### O que já não é verdade (conferido arquivo por arquivo em 2026-08-06)
+>
+> | O que este documento diz | O que é verdade hoje |
+> | --- | --- |
+> | "Nenhum arquivo fora de `constants/models.ts` importa `TASK_MODELS` / `IMAGE_MODEL_CHAIN` / `PRIMARY_PROVIDER`" · "nada roda por OpenRouter ainda" | O caminho de execução existe ponta a ponta: `services/providers/index.ts:27-36` importa o registry; `generateTextForTask` lê `TASK_MODELS` (`index.ts:211-232`) e `generateImage` percorre `IMAGE_MODEL_CHAIN` (`index.ts:250-288`); `utils/ai.ts:26` também importa. |
+> | "`ProviderCredentials` ainda declara `opencode: string` obrigatório e `openrouter?: string` opcional — isso está invertido" | **Já foi invertido.** `services/providers/contracts.ts:65-68`: `openrouter: string` obrigatório, `opencode?: string` opcional. |
+> | "`services/providers/` contém apenas `contracts.ts`" | 7 módulos, todos implementados: `contracts` (223 L), `http` (538 L), `index` (417 L), `json` (333 L), `opencodeZen` (272 L), `openRouter` (596 L), `webSpeech` (172 L). |
+> | "o mapa `MODEL_CONFIG` em `services/ai/openaiClient.ts:87-108`" e as 12 linhas que citam esse intervalo | `MODEL_CONFIG` **não existe mais**. `openaiClient.ts` tem **63 linhas** e é fachada de reexport. A escolha de modelo é por tarefa, em `TASK_MODELS`. |
+> | "`playerMessageProcessing` não tem `AiTask` correspondente" | Tem. `constants/models.ts:279` (união) e `:376-381` (Pro, `high`, `temperature: 0.7`, JSON). |
+> | A tabela "Outros literais soltos" (`gpt-4.1`, `gpt-image-1-mini`, `gpt-4o-mini-tts`, `whisper-1`, `tts-1`) | **Zero ocorrências em código.** `grep -rn "gpt-4\.1\|gpt-image-1\|gpt-4o-mini-tts\|whisper-1\|tts-1" services/ utils/ components/ hooks/ App.tsx` só devolve comentários registrando que os literais foram removidos. As linhas citadas também não existem mais. |
+> | "`VoiceSettings.tsx:107-108` cita `gpt-4o-mini-tts` e `tts-1` na UI — precisa mudar" | Já mudou, e há teste travando: `__tests__/components/VoiceSettings.test.tsx:189` afirma `not.toMatch(/gpt-4o-mini-tts\|tts-1/)`. |
+> | "`__tests__/services/openaiClient.test.ts:325-389` — asserções de log com `gpt-4o-mini-tts`; **estes testes quebram**" | Aquelas linhas hoje são testes de faixa de dado de `resolveAction`. A única menção ao modelo no arquivo (linha 622) afirma o oposto: que ele não existe mais. |
+> | "`localStorage`: `storywell_openrouter_key`" · "ler `infinitum_api_key` uma vez para migração e remover" | **Nada no app jamais escreveu `storywell_openrouter_key`.** A UI grava e lê `infinitum_api_key` (`hooks/useGameEngine.ts:1717,1729,321`), e `resolveCredentials` a lê como credencial do OpenRouter **em toda chamada**, sem removê-la (`services/providers/index.ts:105-114`). `docs/providers.md` §1 descreve isso corretamente. |
+>
+> **O que continua verdadeiro:** a decisão em si (OpenRouter para tudo, uma chave),
+> `PRIMARY_PROVIDER = 'openrouter'`, `OPENCODE_ZEN_ENABLED = false`, e o motivo de cada
+> escolha de modelo.
 
 ## O que mudou de decisão
 
 O projeto usava **OpenCode Zen para texto** e OpenRouter só para imagem e voz.
 Isso foi **invertido**: **OpenRouter passa a fazer tudo** — texto, imagem, voz e
 transcrição — com **uma única chave**.
-
-⚠️ **Estado real, para não haver mal-entendido:** esta onda **declarou** a decisão;
-não a ligou. Nenhum arquivo fora de `constants/models.ts` e destes docs importa
-`TASK_MODELS`, `IMAGE_MODEL_CHAIN` ou `PRIMARY_PROVIDER`. Os literais OpenAI
-seguem todos no lugar (inventário completo abaixo) e **nada roda por OpenRouter
-ainda**. O wiring é de vocês. Se alguém disser que "já está funcionando por
-OpenRouter", está errado — o registry existe, o caminho de execução não.
 
 `constants/models.ts` marca a decisão de forma executável:
 

@@ -1,264 +1,314 @@
 # storywell.games
 
-> Motor de RPG narrativo em tempo real que combina GPT-4.1, mapas táticos, áudio 3D e prompts versionados para criar campanhas single-player no navegador.
+> RPG narrativo single-player que roda **inteiro no navegador**. Um Mestre de jogo movido a LLM
+> conduz a história; o mundo, os vínculos e a memória persistem no IndexedDB da sua máquina.
 
-**Versão narrativa:** 2.0.73 · **Stack:** React 19 + Vite 6 · **Engine de IA:** OpenAI GPT-4.1 / gpt-4.1-mini / gpt-image-1-mini / Whisper / gpt-4o-mini-tts
+**Versão:** 2.0.73 · **Stack:** React 19 + Vite 6 + TypeScript · **Provedor de IA:** OpenRouter
+(texto, imagem, voz e transcrição com **uma única chave**) · **Backend:** nenhum
 
 ---
 
 ## Sumário
 
-1. [Panorama](#panorama)
-2. [O que o jogador vivencia](#o-que-o-jogador-vivencia)
-3. [Fluxo de jogo em 3 atos](#fluxo-de-jogo-em-3-atos)
-4. [Como executar o projeto](#como-executar-o-projeto)
-5. [Sistemas em destaque](#sistemas-em-destaque)
-6. [Audiovisual dinâmico](#audiovisual-dinâmico)
-7. [Internacionalização e acessibilidade](#internacionalização-e-acessibilidade)
-8. [Roadmap e observabilidade](#roadmap-e-observabilidade)
-9. [Contribuindo](#contribuindo)
-10. [Apêndice técnico](#apêndice-técnico)
+1. [O que o jogo faz](#o-que-o-jogo-faz)
+2. [Como rodar](#como-rodar)
+3. [Como configurar a chave do OpenRouter](#como-configurar-a-chave-do-openrouter)
+4. [Modelos usados](#modelos-usados)
+5. [Os sete sistemas](#os-sete-sistemas)
+6. [Um turno, do começo ao fim](#um-turno-do-começo-ao-fim)
+7. [Estrutura do repositório](#estrutura-do-repositório)
+8. [Qualidade: o que é medido](#qualidade-o-que-é-medido)
+9. [Limitações conhecidas](#limitações-conhecidas)
+10. [Contribuindo](#contribuindo)
+11. [Documentação](#documentação)
 
 ---
 
-## Panorama
+## O que o jogo faz
 
-storywell.games é um playground single-player onde o navegador se transforma em uma mesa de RPG completa. O jogador escolhe um universo, descreve seu herói e, a cada turno, recebe cinco ações possíveis com riscos explícitos. Ao selecionar (ou escrever) uma ação, o motor calcula probabilidades por meio do **sistema de Destino (Fate)**, envia todo o estado do jogo para prompts especialistas e retorna narrações com atualizações persistentes (inventário, ouro, grid tático, relacionamentos, etc.).
+Você escolhe um universo, descreve seu personagem e joga por turnos. A cada turno o Mestre narra o
+que aconteceu e oferece **cinco ações** — ou você escreve a sua. O que o jogo faz de diferente:
 
-Diferenciais:
-- **Motor 100% web:** nada de backend próprio; IndexedDB + prompts versionados garantem persistência mesmo offline.
-- **Prompt stack modular:** cada etapa (onboarding, GM, opções, grid, análise custom) tem builder próprio em `services/ai/prompts/`.
-- **Mapa 10x10 com snapshots:** cada mensagem guarda posição espacial para replays táticos.
-- **Transparência:** o jogador vê antes os riscos de sucesso/falha e pode inspecionar o raciocínio de ações customizadas.
+| Recurso                        | O que significa na prática                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| **Risco visível**              | Cada ação mostra a chance de dar muito certo e de dar muito errado **antes** de você clicar.                     |
+| **Seis graus de desfecho**     | Não existe só "deu certo/deu errado": há sucesso crítico, sucesso, sucesso a custo, sucesso parcial, falha que empurra a história e falha crítica. |
+| **NPC com paciência**          | Todo personagem tem um limite de conversa. Ele **nunca** é restaurado — nem trocando de cena, nem dando presente. Insistir tem preço. |
+| **Combate que termina**        | Batalha é uma cena com limite mole de 5 e duro de 8 rodadas, e a pressão sobe a cada rodada.                     |
+| **O Mestre pode dizer "não"**  | Ação impossível para o universo é **vetada antes** de ser resolvida — e recusa não gasta o seu turno.            |
+| **Memória episódica**          | Promessa, dívida, traição e segredo viram fatos com importância, prazo e consequência. O NPC lembra.             |
+| **Vínculos que mudam**         | Afeto, confiança e medo formam um grafo por par de personagens, com decadência e testemunhas.                    |
+| **Cenário que continua**       | O baú que você abriu continua aberto quando você volta. O guarda que você matou não está de pé.                  |
+| **Mapa tático 10×10**          | O `StoryCard` gira e mostra a posição de todo mundo na cena.                                                     |
+| **Arte gerada**                | Avatar de personagem e fundo de local são gerados sob demanda e cacheados.                                       |
+| **Voz nos dois sentidos**      | TTS para ouvir a narração, transcrição para falar em vez de digitar (com fallback para a Web Speech API do navegador). |
+| **Tema por história**          | Paleta e tipografia são geradas por história e aplicadas em runtime.                                             |
+| **6 idiomas**                  | `en`, `pt`, `es`, `fr`, `ru`, `zh` — o idioma vale para a UI **e** para os prompts.                              |
 
-## O que o jogador vivencia
+Tudo isso roda no cliente. Não há servidor do jogo: o estado inteiro fica no IndexedDB do seu
+navegador, e a única saída de rede é para o provedor de IA.
 
-| Experiência | Descrição |
-| --- | --- |
-| **Onboarding guiado** | Wizard colaborativo coleta universo, personagem, tom e restrições. |
-| **Sugestões de ação** | Após cada resposta do GM, cinco ações curtas vêm com percentual de boa/má sorte. |
-| **Modo “Outro”** | Jogador descreve qualquer ação; um prompt dedicado calcula probabilidades e exibe um parecer antes da confirmação. |
-| **Mapa tático** | StoryCard pode ser "flipado" para mostrar o grid 10x10 da cena, com NPCs em tempo real. |
-| **Áudio bidirecional** | Botões para TTS (gpt-4o-mini-tts) e entrada de voz (Whisper) humanizam a sessão. |
-| **Avatares/Backgrounds** | Sempre que surge NPC/Lugar novo, o sistema tenta gerar arte coerente com o estilo escolhido. |
+---
 
-## Fluxo de jogo em 3 atos
+## Como rodar
 
-1. **Input → Fate**  
-   Jogador escolhe uma opção ou escreve algo. `ActionInput` roda `rollFate` com base na probabilidade exibida e envia (texto + fateResult) para `useGameEngine`.
-2. **Processamento → GM**  
-   `useGameEngine` classifica o texto (ação x fala), monta o contexto (últimas 100 mensagens, heavyContext, universeContext, instruções narrativas) e chama `generateGameTurn` → `buildGameMasterPrompt`. Eventos bons/ruins são injetados como `FATE EVENT` no prompt.
-3. **Resposta → Estado Persistente**  
-   O `GMResponse` retorna mensagens estruturadas, atualizações de stats/inventário/local, novos NPCs e event logs. O hook salva tudo no IndexedDB (`dbService.saveGame`), dispara `updateHeavyContext` e pré-carrega as próximas ações (`generateActionOptions`).
+**Pré-requisitos:** Node.js 22+ (é a versão usada no CI) e npm 10+.
 
-## Como executar o projeto
-
-1. **Pré-requisitos**
-   - Node.js 20+ e npm 10+
-   - Chave da API OpenAI (inserida dentro do app na primeira execução)
-2. **Instalação**
-   ```bash
-   npm install
-   ```
-3. **Ambiente de desenvolvimento**
-   ```bash
-   npm run dev
-   ```
-   A UI pedirá sua API key e idioma preferido.
-4. **Build de produção**
-   ```bash
-   npm run build && npm run preview
-   ```
-5. **Testes**
-   ```bash
-   npm test            # suíte Jest completa
-   npm run test:watch  # modo watch
-   npm run test:coverage
-   ```
-6. **Utilitários adicionais**
-   - `npm run validate:translations` garante que todos os arquivos i18n têm chaves sincronizadas.
-   - Husky roda automaticamente (hook `prepare`).
-
-## Sistemas em destaque
-
-### Sistema de Destino e Probabilidades
-- `generateActionOptions` (prompt `actionOptions.prompt.ts`) monta cinco ações com `goodChance`/`badChance` entre 0 e 50.
-- `rollFate` gera o evento concreto e mostra o `FateToast` instantaneamente.
-- `analyzeCustomAction` garante que ações livres recebam o mesmo tratamento, com raciocínio explicado ao jogador.
-
-### Heavy Context & Universe Context
-- `heavyContext.prompt.ts` mantém missões, problemas, preocupações e threads narrativas sempre atualizadas.
-- `universeContext` dá coesão cultural (moedas, gírias, etiquetas) e serve como "bíblia" para o GM.
-
-### Economia e Inventário Estruturado
-- `constants/economy.ts` define categorias, faixas de preço e regras de comércio.
-- Inventários usam `Item[]` com metadata completa; prompts e UI usam helpers de `utils/inventory.ts` para formatar/validar.
-
-### Mapa em Grade 10x10
-- `GridMap` renderiza snapshots armazenados na store `grids` do IndexedDB.
-- `gridUpdate.prompt.ts` compara últimas ações com o log para mover personagens, respeitando velocidade e colisões.
-
-### Narrativa guiada por gênero
-- `narrativeStyles.ts` gera instruções baseadas em 15 gêneros, controle de pacing, vozes de NPC e threads.
-- Opcionalmente, `narrativeQualityAnalysis.prompt.ts` audita o texto para mostrar/dizer.
-
-### Sistema de Refinamento Colaborativo de Estilo Narrativo
-O sistema de estilo narrativo permite ao jogador controlar como a IA narra a história. Dois modos disponíveis:
-
-| Modo | Comportamento |
-| --- | --- |
-| **Auto** | A IA adapta tom e pacing automaticamente baseado no gênero do universo |
-| **Custom** | Fluxo colaborativo onde a IA pergunta preferências do jogador |
-
-**Fluxo colaborativo (Custom):**
-1. Jogador descreve seu estilo preferido em texto livre (ex: "frases curtas, ritmo rápido")
-2. IA analisa a descrição e faz perguntas clarificadoras sobre CADÊNCIA, TOM, POV e TÉCNICAS
-3. Jogador responde via opções pré-definidas ou texto livre
-4. Após coletar informações suficientes (máximo 3 perguntas), a IA gera um briefing final
-5. Briefing é salvo e usado em todos os prompts de narração
-
-**Onde configurar:**
-- Durante onboarding (StoryCreator): aparece após configurar o mundo quando modo Custom está selecionado
-- Settings (NarrativeStyleModal): permite ajustar a qualquer momento durante o jogo
-
-**Arquivos relacionados:**
-- `services/ai/prompts/narrativeStyleRefinement.prompt.ts` — prompt de avaliação e refinamento
-- `services/ai/openaiClient.ts` → `processNarrativeStyleStep()` — função que processa cada etapa
-- `components/NarrativeStyleModal/` — modal de configuração no settings
-- `components/StoryCreator.tsx` — integração no onboarding
-
-## Audiovisual dinâmico
-
-- **Avatares:** `characterAvatar.prompt.ts` + `generateCharacterAvatar` criam retratos coerentes com o visual escolhido no onboarding.
-- **Backgrounds:** `locationBackground.prompt.ts` gera cenas únicas por localização.
-- **TTS/STT:** Botões de voz chamam `gpt-4o-mini-tts` e `Whisper`; resultados são armazenados no estado local, sem backend.
-
-### Sistema de Som de Interface (UI Click Sound)
-
-O sistema de som de clique fornece feedback sonoro instantâneo para todos os elementos interativos da interface.
-
-**Características técnicas:**
-
-| Aspecto | Implementação |
-| --- | --- |
-| **API** | Web Audio API com `AudioContext` e `AudioBuffer` |
-| **Latência** | ~0ms (áudio pré-carregado na memória) |
-| **Comportamento** | Clique rápido interrompe som anterior |
-| **Suporte touch** | Pointer Events (unifica mouse + touch) |
-| **Event delegation** | Captura global no document |
-
-**Arquitetura:**
-
-```
-services/sound.ts         # Serviço singleton de áudio (Web Audio API)
-hooks/useClickSound.tsx   # Provider + Context + Hook
-public/assets/*.wav       # Arquivos de áudio
+```bash
+npm ci            # instalação reprodutível a partir do package-lock.json
+npm run dev       # servidor de desenvolvimento do Vite
 ```
 
-**Elementos com som automático:**
-- `<button>`, `<a href>`, `<input type="button|submit|checkbox|radio">`
-- Elementos com `role="button|link|menuitem|tab|option"`
-- Elementos com `tabindex` (exceto `-1`)
-- Elementos com `cursor: pointer`
+Abra o endereço que o Vite imprimir; a UI vai pedir a chave de API e o idioma.
 
-**Por que Web Audio API:**
-1. **Sem delay:** Buffer decodificado na memória, reprodução instantânea
-2. **Interrupção:** Novo clique para o som anterior (evita sobreposição)
-3. **Cross-browser:** Funciona em todos os navegadores modernos
-4. **Touch-friendly:** Pointer Events funcionam com mouse, touch e stylus
+**Build e preview de produção:**
 
-**Uso programático:**
-
-```tsx
-import { useClickSound } from './hooks/useClickSound';
-
-function MyComponent() {
-  const { enabled, setEnabled, playClickSound } = useClickSound();
-
-  return (
-    <button onClick={() => setEnabled(!enabled)}>
-      {enabled ? 'Desativar' : 'Ativar'} som de clique
-    </button>
-  );
-}
+```bash
+npm run build
+npm run preview
 ```
 
-**Configuração:**
-- Preferência salva em `localStorage` (chave: `storywell.clickSoundEnabled`)
-- Volume padrão: 25%
-- Inicialização lazy: aguarda primeira interação do usuário (política de autoplay dos navegadores)
+**Testes e verificações:**
 
-**Efeitos visuais de clique:**
-- Todos os elementos interativos têm efeito visual de "press" (`transform: scale(0.96)`)
-- Cards clicáveis: usar classe `clickable click-card`
-- Botões ícone: usar classe `icon-btn`
-- Efeito retro especial para `.retro-btn` (translate + scale)
-- Feedback tátil aprimorado em dispositivos touch
+```bash
+npm test                       # suíte Jest completa
+npm run test:watch             # modo watch
+npm run test:coverage          # com limiar de cobertura (é o que o CI roda)
+npm run lint                   # eslint
+npm run format:check           # prettier
+npm run validate:translations  # chaves de i18n sincronizadas entre os 6 idiomas
+npm run typecheck              # tsc da aplicação
+npm run typecheck:all          # aplicação + testes + configs de build
+```
 
-## Internacionalização e acessibilidade
+Os hooks do Husky rodam sozinhos (`prepare`). Para pular num commit pontual: `HUSKY=0 git commit`.
+Ao instalar dependências em worktree ou CI, use `HUSKY=0 npm ci` — o script `prepare` grava
+`core.hooksPath` no diretório `.git`, que numa worktree é **compartilhado** com o repositório
+principal.
 
-- Idiomas suportados: EN, PT, ES, FR, RU, ZH. O idioma define prompts, UI e hints do Fate.
-- `useThemeColors` aplica paletas geradas pela IA e garante contraste mínimo.
-- `VoiceInput` e `FateToast` incluem feedback textual + visual + auditivo.
+---
 
-## Roadmap e observabilidade
+## Como configurar a chave do OpenRouter
 
-- **Métricas planejadas:** custo por turno, latência média por prompt, saturação de heavyContext.
-- **Melhorias em andamento:** resumo automático de universos longos, painel dev com último prompt + fate, versão 2.0 da economia (docs/ITEM_CURRENCY_SYSTEM_PROPOSAL.md).
-- Consulte `docs/roadmap.md` e `definitive-analize.md` para diagnósticos recentes.
+O jogo precisa de **uma** chave, a do [OpenRouter](https://openrouter.ai). Ela cobre texto, imagem,
+voz e transcrição.
+
+1. Crie uma conta gratuita em `https://openrouter.ai` e gere a chave em
+   `https://openrouter.ai/keys` (formato `sk-or-...`).
+2. Ponha crédito na conta — o OpenRouter é pré-pago e você paga só o que usar. O painel deles mostra
+   o custo exato de cada requisição.
+3. Rode o app e cole a chave no campo `ENTER OPENROUTER KEY...` da tela inicial. Há um guia passo a
+   passo dentro do próprio app, na ajuda da tela inicial.
+4. A chave é gravada no **`localStorage` do seu navegador** e enviada direto ao OpenRouter. Ela não
+   passa por nenhum servidor deste projeto — não existe servidor deste projeto. Você pode revogá-la
+   a qualquer momento no painel do OpenRouter.
+
+> ℹ️ **Detalhe de implementação, para quem for mexer no código:** a chave é **gravada** sob o nome
+> legado `localStorage['infinitum_api_key']` (`hooks/useGameEngine.ts:1717`), enquanto a leitura
+> (`resolveCredentials`, `readStoredApiKey`) tenta `storywell_openrouter_key` **primeiro** e cai para
+> a legada. Nada no app escreve na chave nova, então na prática toda credencial existente mora na
+> velha — e a leitura dela **não pode** ser removida sem deslogar todo mundo. Uma chave da OpenAI
+> não funciona em campo nenhum.
+
+**Sem chave**, o comportamento é explícito e não silencioso:
+
+| Capacidade  | Sem chave                                             |
+| ----------- | ----------------------------------------------------- |
+| Texto       | erro `invalid_key` legível — o jogo não anda           |
+| Imagem      | erro `unsupported` legível — sem avatar e sem cenário  |
+| Voz         | cai para a **Web Speech API** do navegador             |
+| Transcrição | Web Speech, limitada (só microfone ao vivo, não arquivo) |
+
+**Nenhum segredo entra no bundle.** `vite.config.ts` usa `envPrefix: []`, o workflow de deploy não
+injeta chave nenhuma e `.gitignore` cobre `.env`. Credencial vem do `localStorage` do usuário, ponto.
+
+---
+
+## Modelos usados
+
+Toda decisão de modelo mora em **`constants/models.ts`**, e em nenhum outro lugar. Nenhum chamador
+escreve nome de modelo: ele pede uma **tarefa** (`generateTextForTask('gameMaster', …)`) e o registry
+responde com modelo, esforço de raciocínio, temperatura e formato.
+
+| Capacidade   | Modelo                                                                          |
+| ------------ | ------------------------------------------------------------------------------- |
+| Texto (padrão) | `deepseek/deepseek-v4-pro` — tudo que o jogador **lê** ou entre o que **escolhe** |
+| Texto (exceção) | `deepseek/deepseek-v4-flash` — só as 5 tarefas inertes ao jogador (paleta, fonte, classificação interna, ping de chave) |
+| Imagem       | `qwen/qwen-image-3` → `bytedance-seed/seedream-4.5` → `qwen/qwen-image-3-pro` → `google/gemini-3.1-flash-image` |
+| Voz          | `openai/gpt-audio-mini` → `openai/gpt-audio`                                     |
+| Transcrição  | `openai/gpt-audio-mini`, reserva `google/gemini-3.5-flash-lite`                  |
+
+A cadeia de imagem é **chinesa por custo-benefício** ($0,030–0,040 por imagem), com um disjuntor
+não-chinês no fim para sobreviver a uma queda que atinja Alibaba e ByteDance ao mesmo tempo. A conta
+completa, com benchmark e preço, está em [`docs/image-model-selection.md`](docs/image-model-selection.md).
+
+**OpenCode Zen** continua no código como alternativa de texto, mas está **desligado**
+(`OPENCODE_ZEN_ENABLED = false`), e o roteador obedece à flag.
+
+---
+
+## Os sete sistemas
+
+| #      | Sistema                    | Motor                                 |
+| ------ | -------------------------- | ------------------------------------- |
+| **S1** | Paciência por personagem    | `services/game/social.ts`             |
+| **S2** | Cadência de batalha         | `services/game/combat.ts`             |
+| **S3** | Dificuldade em 7 degraus    | `services/game/difficulty.ts`         |
+| **S4** | Veto do Mestre              | `services/game/ruling.ts`             |
+| **S5** | Memória episódica           | `services/memory/episodicMemory.ts`   |
+| **S6** | Grafo de afinidade          | `services/game/bonds.ts`              |
+| **S7** | Cache de cenário            | `services/scenes/locationSnapshot.ts` |
+
+Todos são **função pura**: sem React, sem IndexedDB, sem rede, sem `Date.now()` e sem
+`Math.random()` — o turno chega como parâmetro e o sorteio é injetado, para o teste ser
+determinístico. A regra que os atravessa:
+
+> **O modelo emite rótulos. O motor calcula números.**
+
+Especificação em [`docs/game-mechanics-spec.md`](docs/game-mechanics-spec.md); doutrina em
+[`docs/rpg-design-guidelines.md`](docs/rpg-design-guidelines.md).
+
+---
+
+## Um turno, do começo ao fim
+
+```
+escolha (ou ação escrita à mão)
+   │
+   ├─ 1  evaluateRuling (S4) ......... 'refuse' PARA AQUI, sem gastar o turno
+   ├─ 2  deriveDifficulty (S3) + applyEscalationChances (S2) + resolveAction
+   ├─ 3  generateGameTurn ............ o Mestre narra o desfecho JÁ decidido
+   ├─ 4  deriva de cenário (S7) ANTES da regeneração de paciência (S1)
+   ├─ 5  runMemoryMaintenance (S5)
+   ├─ 6  vínculos (S6), um ledger por turno
+   └─ 7  turnCount++ e scene.budget.spent++ no mesmo ponto
+   │
+   └─ saveGame (IndexedDB) · heavyContext · grid · pré-carga das próximas opções
+```
+
+A ordem vive em `hooks/turnPipeline.ts`, e **nenhuma regra de jogo mora lá** — só a ordem.
+
+---
+
+## Estrutura do repositório
+
+```
+constants/models.ts      ponto ÚNICO de decisão de modelo (23 tarefas)
+constants/tokens.ts      escalas visuais estáticas (espaço, raio, sombra, z-index)
+services/providers/      camada de provedor: fetch nativo, retry, timeout, concorrência
+services/ai/             prompts (15 builders) + tradução estado ↔ modelo
+services/game/           MOTOR PURO — S1, S2, S3, S4, S6 + orçamento de cena
+services/memory/         MOTOR PURO — S5
+services/scenes/         MOTOR PURO — S7
+services/db.ts           Data Mapper sobre IndexedDB (v4, 8 stores)
+hooks/turnPipeline.ts    a ordem do turno (e só a ordem)
+hooks/useGameEngine.ts   estado React + persistência + orquestração
+contexts/                ApiKeyContext — a chave do OpenRouter para a árvore inteira
+components/atoms/        14 átomos
+components/molecules/    12 moléculas
+components/             16 organismos
+i18n/locales.ts          6 idiomas
+__tests__/              suíte Jest espelhando a árvore
+docs/                   arquitetura, provedores, mecânicas, tooling
+scripts/                verificação de provedor, sondagem, validação de i18n
+```
+
+---
+
+## Qualidade: o que é medido
+
+Medido em **2026-08-06**, neste commit (`d46732a`, 2 commits antes de `c66fd26`):
+
+| Comando                                    | Resultado                                     |
+| ------------------------------------------ | --------------------------------------------- |
+| `npm run build`                            | ✅ 1854 módulos transformados                  |
+| `npm test`                                 | ✅ 73 suítes · 1740 testes · 53 snapshots      |
+| `npm run test:coverage`                    | ✅ 73,65% statements · 60,37% branches         |
+| `npm run lint`                             | ✅ 0 erros · 99 avisos                         |
+| `npm run format:check`                     | ✅                                             |
+| `npm run validate:translations`            | ✅                                             |
+| `npx tsc -p tsconfig.node.json --noEmit`   | ✅ 0 erros                                     |
+| `npx tsc -p tsconfig.json --noEmit`        | ⚠️ 25 erros (não bloqueante, medidos)          |
+| `npx tsc -p tsconfig.test.json --noEmit`   | ⚠️ 118 erros (não bloqueante, medidos)         |
+
+O que cada gate **não** mede — e a dívida por arquivo — está em [`docs/tooling.md`](docs/tooling.md).
+Um gate verde não quer dizer "está tudo certo": quer dizer "aquilo que ele olha está certo".
+
+---
+
+## Limitações conhecidas
+
+Registradas aqui porque escondê-las é pior do que tê-las.
+
+1. **Nada foi comprovado contra o OpenRouter real.** Não há chave válida no ambiente de
+   desenvolvimento; `npx tsx scripts/verify-providers.ts` devolve hoje **0 PASS · 4 FAIL · 2 SKIP**
+   (as falhas são `401 invalid_key`). O que **está** provado é o que o app **manda** — rota, id de
+   modelo, corpo e cabeçalho — por sondagem de rota e por testes com `fetch` mockado que inspecionam
+   a requisição real. A ida e a volta com um modelo respondendo, não.
+2. **A direção de tom emocional do TTS não é aplicada.** `POST /audio/speech` do OpenRouter aceita
+   `model`, `input`, `voice`, `response_format` e `speed` — e nada mais. O jogo monta uma direção de
+   tom por NPC e ela **não chega ao modelo**; o adapter a descarta em voz alta (`console.warn` +
+   `SpeechResponse.unsupportedDirectives`) para o silêncio não passar por sucesso.
+3. **A cadeia de voz não foi otimizada.** Existem **19 modelos de TTS dedicados** em
+   `?output_modalities=speech` — incluindo chineses (`qwen/qwen-audio-3.0-tts-flash`,
+   `minimax/speech-2.8-*`) — que **não foram avaliados**, porque a base de cobrança é outra (token de
+   texto de entrada contra token de áudio de saída) e faltou o dado para fechar a comparação. Fica em
+   aberto.
+4. **Os modelos de imagem chineses são ~5% piores em benchmark.** Qwen-Image-Bench:
+   `seedream-4.5` = **56,78** contra **59,82** do Nano Banana 2. A troca foi feita pelo custo
+   2,2–3,4× menor, e é declarada, não escondida.
+5. **A chave é gravada sob o nome legado `infinitum_api_key`**, embora a leitura prefira
+   `storywell_openrouter_key` — nada no app escreve na chave nova. Ver a nota na seção da chave.
+6. **25 erros de tipo na aplicação e 118 nos testes**, medidos e visíveis no CI em modo não
+   bloqueante. **15 dos 25** estão em `utils/inventory.ts`.
+7. **Nenhum gate mede** acessibilidade, tamanho de bundle, licença de dependência, `npm audit` nem
+   performance.
+
+---
 
 ## Contribuindo
 
-1. Abra uma issue descrevendo a mudança desejada (novo prompt, ajuste de UI, etc.).
-2. Crie branch com convenção `feature/<tema>`.
-3. Rode `npm test` + `npm run validate:translations` antes de abrir PR.
-4. Descreva quais prompts/serviços foram afetados e se há impacto em custos ou modelos usados.
+1. Abra uma issue descrevendo a mudança.
+2. Crie o branch a partir de `main`.
+3. Antes do PR, rode: `npm run build`, `npm test`, `npm run lint`, `npm run format:check`,
+   `npm run validate:translations`.
+4. No PR, diga quais prompts, tarefas ou sistemas foram afetados e se há impacto em custo por turno.
 
-> **Importante:** prompts são tratados como "assets versionados". Atualize sempre os documentos relacionados (neste README, `docs/architecture.md`, `docs/analise-sistemas-probabilidades.md`) quando fizer alterações de comportamento.
+Regras que valem para toda contribuição:
 
----
+- **Nenhum id de modelo fora de `constants/models.ts`.**
+- **Nenhuma URL, cabeçalho ou corpo de requisição fora de `services/providers/`.**
+- **Nenhum número de regra de jogo fora de `services/game/**`, `services/memory/**` e
+  `services/scenes/**`.** Se você precisou escrever um limiar em `hooks/` ou num prompt, o lugar dele
+  é outro.
+- **Arquivo novo nasce verificado pelo Prettier.** A quarentena de `.prettierignore` é nominal, por
+  arquivo existente — nunca acrescente uma pasta.
+- **Atualize a documentação junto.** Se você mudar fluxo, prompt ou estrutura de dados, atualize
+  [`docs/architecture.md`](docs/architecture.md) no mesmo PR. Este repositório já teve documentação
+  mentindo sobre a própria versão por duas versões inteiras.
+- **Não escreva número que você não mediu.** Todo número em documentação vem com o comando que o
+  produziu.
 
-## Apêndice técnico
-
-### Estrutura do repositório
-
-```
-/components               # UI (ActionInput, StoryCard, GridMap, FateToast)
-/hooks                    # Regras de negócio (useGameEngine, useCardNavigation)
-/services/ai              # openaiClient + prompts modularizados
-/services/db.ts           # Data Mapper IndexedDB (stores: games, characters, locations, messages, events, grids)
-/utils                    # Helpers (inventory, AI wrappers, sanitizações)
-/constants                # Economia, fontes, etc.
-/docs                     # Arquitetura, banco, propostas
-/tests/__tests__          # Suítes Jest (hooks, serviços, componentes)
-```
-
-### Pipeline de prompts por turno
-
-1. (Opcional) `buildPlayerMessageProcessingPrompt`
-2. `buildGameMasterPrompt`
-3. `buildHeavyContextPrompt`
-4. (Opcional) `buildNarrativeQualityAnalysisPrompt`
-5. `buildActionOptionsPrompt`
-6. `buildCustomActionAnalysisPrompt` (quando jogador usa “Outro”)
-7. `buildGridUpdatePrompt`
-
-### Banco de dados IndexedDB
-
-`dbService` separa o `GameState` em seis stores: `games`, `characters`, `locations`, `messages`, `events`, `grids`. Cada store indexa por `gameId` e é hidratada novamente quando o jogo é recarregado.
-
-### Testes e ferramentas
-
-- **Jest + Testing Library:** cobrem `useGameEngine`, `openaiClient` e `ActionInput`.
-- **fake-indexeddb:** simula IndexedDB em ambiente de teste.
-- **Scripts úteis:** `npm run test:update-snapshots`, `npm run validate:translations`.
-
-### Referências adicionais
-
-- `docs/architecture.md` — detalha o ciclo completo do turno, narrativa e memória.
-- `docs/database_structure.md` — explica o modelo relacional no IndexedDB.
-- `docs/analise-sistemas-probabilidades.md` — mergulho nos prompts de probabilidades e fate.
+Estilo e nomenclatura: [`docs/coding-standards.md`](docs/coding-standards.md).
 
 ---
 
-*Atualizado em 13 de dezembro de 2025*
+## Documentação
+
+| Documento                                                                | Assunto                                                    |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| [`docs/architecture.md`](docs/architecture.md)                           | Camadas, atomic design, os 7 sistemas, o turno, persistência |
+| [`docs/providers.md`](docs/providers.md)                                 | Contratos de API, retry, erros, harness de verificação      |
+| [`docs/tooling.md`](docs/tooling.md)                                     | Gates, dívida de tipos medida, quarentenas, segredos        |
+| [`docs/coding-standards.md`](docs/coding-standards.md)                   | Estilo, nomenclatura, padrões de prompt e componente        |
+| [`docs/game-mechanics-spec.md`](docs/game-mechanics-spec.md)             | Engenharia dos 7 sistemas                                   |
+| [`docs/rpg-design-guidelines.md`](docs/rpg-design-guidelines.md)         | Doutrina de mestragem                                       |
+| [`docs/database_structure.md`](docs/database_structure.md)               | Modelo de dados do IndexedDB                                |
+| [`docs/image-model-selection.md`](docs/image-model-selection.md)         | Escolha dos modelos de imagem, com preço e benchmark        |
+| [`docs/openrouter-capabilities.md`](docs/openrouter-capabilities.md)     | Catálogo sondado do OpenRouter                              |
+| [`docs/openrouter-migration.md`](docs/openrouter-migration.md)           | O pivô OpenAI → OpenRouter                                  |
+| [`docs/dead-code-removal.md`](docs/dead-code-removal.md)                 | O que foi removido, com prova por `grep`                    |
+
+---
+
+*Licença: ver [`LICENSE`](LICENSE). Última revisão deste README: 2026-08-06.*

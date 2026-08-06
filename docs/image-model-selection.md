@@ -373,13 +373,13 @@ cobrar um centavo a mais. **O preço não é o obstáculo.**
 
 - 2K tem **exatamente 4x os pixels** de 1K (2048²/1024² = 4; e 2048×1152 /
   1024×576 = 4 no 16:9).
-- As imagens são persistidas como data URI base64 — `Character.avatarBase64` e
-  `Location.backgroundImage` (`types.ts:103,114`). Base64 codifica 3 bytes em 4
-  caracteres: **exatamente `ceil(n/3)×4`**, ou ~1,333x sobre o binário, mais os 22
-  caracteres do prefixo `data:image/png;base64,`.
-- `dbService.saveGame` (`services/db.ts:101-109`) faz `put` em **toda** linha de
-  personagem e **toda** linha de local a cada save. Cada imagem é re-serializada em
-  **cada save**, não uma vez.
+- As imagens são persistidas como data URI base64 — `Character.avatarBase64`
+  (`types.ts:119`) e `Location.backgroundImage` (`types.ts:130`). Base64 codifica 3
+  bytes em 4 caracteres: **exatamente `ceil(n/3)×4`**, ou ~1,333x sobre o binário,
+  mais os 22 caracteres do prefixo `data:image/png;base64,`.
+- `dbService.saveGame` (`services/db.ts:169`, com os laços de `put` em
+  `services/db.ts:186-194`) grava **toda** linha de personagem e **toda** linha de
+  local a cada save. Cada imagem é re-serializada em **cada save**, não uma vez.
 
 Ordem de grandeza (o fator 4x e o 1,333x são exatos; o tamanho do PNG é
 estimativa — depende de conteúdo e de `output_format`):
@@ -392,13 +392,17 @@ estimativa — depende de conteúdo e de `output_format`):
 
 ### E o que 2K compraria em pixels visíveis: nada
 
-- **Avatar:** renderiza a `h-10 w-10` (40 px) no mobile e `md:h-16 md:w-16` (64 px)
-  no desktop (`ChatBubble.view.tsx:239`). A 2x de DPR são 128 px de device. Uma
-  fonte de 1024 px já é **8x superamostrada por lado** (64x em área). 2K seria 16x
-  por lado.
+- **Avatar:** renderiza a `w-12 h-12` (48 px) no mobile e `md:w-16 md:h-16` (64 px)
+  no desktop — `components/StoryCard/StoryCard.view.tsx:443`. A 2x de DPR são 128 px
+  de device. Uma fonte de 1024 px já é **8x superamostrada por lado** (64x em área).
+  2K seria 16x por lado.
+  _(Correção: revisões anteriores deste documento — e o comentário de
+  `constants/models.ts:203-204` — citavam `ChatBubble.view.tsx:239` e `h-10 w-10`.
+  `ChatBubble` foi removido na purga de código morto e a classe do mobile é `w-12`.
+  A conta não muda: 48 px continua muito abaixo de 1024.)_
 - **Fundo de local:** entra como `bg-cover` atrás de um overlay de opacidade
-  **0,85** (`App.tsx:632-646`). Só 15% do sinal da imagem chega ao olho. 2K
-  melhoraria a nitidez de uma camada que está 85% coberta.
+  **0,85** (`App.tsx:660`). Só 15% do sinal da imagem chega ao olho. 2K melhoraria a
+  nitidez de uma camada que está 85% coberta.
 
 **Decisão: `1K`.** Não porque 2K seja impossível — é possível e sai de graça no
 primário — mas porque 2K multiplica por 4 o volume que o IndexedDB reescreve a cada
@@ -406,7 +410,12 @@ save para comprar resolução que a interface descarta. O fato foi corrigido; a
 escolha continua a mesma, agora por um motivo verdadeiro.
 
 **A alavanca que sobra, para a onda seguinte:** o enum `output_format` da rota
-aceita `webp`, e `utils/ai.ts:279` hoje fixa `data:image/png;base64,`. WebP na
-mesma resolução corta o binário numa fração do PNG, sem custo nenhum de API. Se o
-peso no IndexedDB virar problema — e com ~56 MB por save ele vira — **esse** é o
-lugar de mexer primeiro, não a resolução.
+aceita `webp`, e o app não o pede. O data URI é montado em
+`services/providers/openRouter.ts:261` como
+`` `data:${entry.media_type ?? 'image/png'};base64,${entry.b64_json}` `` — ou seja, o
+mime **vem da resposta** e o `image/png` é só o padrão quando o provedor não o
+informa; quem fixa `data:image/png;base64,` de verdade é o caminho de redimensionamento
+por canvas (`utils/ai.ts:136`, em `blobToDataUrl`). WebP na mesma resolução corta o
+binário numa fração do PNG, sem custo nenhum de API. Se o peso no IndexedDB virar
+problema — e com ~56 MB por save ele vira — **esse** é o lugar de mexer primeiro, não a
+resolução.

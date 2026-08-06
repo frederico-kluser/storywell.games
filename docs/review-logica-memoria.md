@@ -1,5 +1,22 @@
 # Review de Lógica e Gerenciamento de Memória
 
+> ## ⚠️ REVIEW DATADA — parte já foi corrigida
+>
+> **Reconferida em 2026-08-06.** Este documento é um diagnóstico anterior aos commits
+> `ac5ae2d` e à Onda 2. Três dos cinco problemas do resumo executivo **já foram
+> resolvidos**; os outros dois continuam abertos.
+>
+> | Problema apontado | Estado hoje |
+> | --- | --- |
+> | Duplicar dados pesados no IndexedDB (mensagens dentro do store `games`) | ✅ **Resolvido.** As 7 coleções pesadas são descartadas do `metaData` nos **dois** pontos de escrita (`services/db.ts:178-184` e `:243-252`) e sobrescritas explicitamente na leitura. As duas regras estão comentadas no ponto exato, marcadas como regras de perda de dados. |
+> | Replicar `avatarBase64` / `locationBackgroundImage` dentro de cada `gridSnapshot` | ✅ **Resolvido** (commit `ac5ae2d`). `GridCharacterPosition` hoje tem só `characterId`, `characterName`, `position` e `isPlayer` (`types.ts:666-675`) — nenhuma imagem. Avatar e cenário são resolvidos **no render**. |
+> | Salvamento completo para interação leve de UI | ✅ **Resolvido.** Existe `dbService.saveGameMeta`, que abre transação sobre `games` apenas e é usada no caminho leve (`hooks/useGameEngine.ts:616`), com guarda para não escrever quando nada mudou. |
+> | Manter histórias completas em memória React por tempo indefinido | ⚠️ **Aberto.** |
+> | Áudio/microfone sem ciclo de vida robusto | ⚠️ **Parcialmente.** `hooks/useAudioPlayback.ts` passou a existir com exclusão mútua, cache e erro visível; o ciclo de vida do microfone em `VoiceInput` não foi reauditado nesta revisão. |
+>
+> Leia o resto do documento com essa tabela ao lado. Onde ele descreve o código atual, pode
+> estar descrevendo o de dezembro de 2025.
+
 Este documento consolida os principais problemas encontrados na análise estática do projeto, com foco em lógica de estado, retenção de memória, persistência indevida e pontos de correção prioritários.
 
 ## Resumo Executivo

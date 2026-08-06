@@ -1,5 +1,21 @@
 # Guia definitivo dos modelos da OpenAI API — dezembro de 2025
 
+> ## ⚠️ REFERÊNCIA DE TERCEIROS, DATADA — não descreve este projeto
+>
+> **Revisado em 2026-08-06.** Este é um catálogo de modelos **da OpenAI**, congelado em
+> **dezembro de 2025**. Ele não faz nenhuma afirmação sobre este repositório, e não deve
+> ser lido como "os modelos que usamos".
+>
+> **O storywell.games não chama a OpenAI.** O provedor único é o **OpenRouter**
+> (`constants/models.ts:107`), e os modelos de texto são `deepseek/deepseek-v4-pro` e
+> `deepseek/deepseek-v4-flash`. Para o catálogo que vale, veja
+> [`docs/openrouter-capabilities.md`](./openrouter-capabilities.md) — sondado contra a API
+> real, com o script que reproduz cada linha.
+>
+> _Nota de procedência: a frase abaixo cita `new-1.md`, `new-2.md` e `new-3.md` como
+> fontes. **Esses três arquivos não existem no repositório**, então a procedência declarada
+> não é verificável._
+
 Este documento consolida e padroniza as informações dos arquivos `new-1.md`, `new-2.md` e `new-3.md`, ajustando todos os
 dados a partir da documentação pública mais recente da OpenAI. A ideia é funcionar como uma "fonte única da verdade"
 para quem precisa escolher, combinar ou operar modelos na API ao final de 2025.

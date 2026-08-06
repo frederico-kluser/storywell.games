@@ -9,28 +9,34 @@
 > caro que a Onda 2 pode cometer, porque metade do vocabulário deste texto **ainda não existe no
 > código**.
 >
-> **(a) Tipos JÁ congelados em `types.ts:586-689`.** Existem hoje, verificados por `grep`, e nenhum
-> deles pode ser alterado:
-> `SceneExitReason` (601-608), `SceneStatus` (610), `SceneKind` (613), `SceneBudget` (623-630),
-> `StoryClock` (637-649), `SceneState` (652-668), `OutcomeDegree` (674-681) e
-> `ActionOutcome` (683-689 — que tem **exatamente três campos**: `degree`, `cost?`,
-> `advancedClockIds?`).
+> **(a) Tipos congelados do sistema de cena.** Existem, e nenhum deles pode ser alterado.
+> Linhas reconferidas em **2026-08-06** (as do texto original — 586-689 — ficaram para trás
+> quando `types.ts` cresceu):
+> `SceneExitReason` (762), `SceneStatus` (771), `SceneKind` (774), `SceneBudget` (784),
+> `StoryClock` (798), `SceneState` (839), `OutcomeDegree` (886) e `ActionOutcome` (908).
 >
-> **(b) Campos que este documento PROPÕE adicionar.** **Não existem em `types.ts` hoje** —
-> `grep -nE "controlled|risky|desperate|'limited'|npcWant|npcPatience|intent|risks|costs" types.ts`
-> retorna **zero linhas**. Cada um deles só pode ser interpolado num prompt **depois** que a adição
-> de schema de **[§11.12](#1112-adições-ao-schema-de-resposta-json-schema-para-o-motor)** estiver
-> implementada. A lista é fechada:
+> > **Atualização de 2026-08-06:** `ActionOutcome` **não tem mais três campos** — tem
+> > cinco. `position` e `effect` deixaram de ser proposta e viraram campos **obrigatórios**
+> > (`types.ts:918,920`), escritos pelo MOTOR. Ver o item (b).
 >
-> | Campo proposto | Onde entra | Usado em | Adição declarada em |
-> |---|---|---|---|
-> | `ActionOutcome.position` — `controlled \| risky \| desperate` | `types.ts` | §3.1, §3.5, §3.6, §11.3 | §11.12 |
-> | `ActionOutcome.effect` — `limited \| standard \| great` | `types.ts` | §3.1, §3.5, §11.3 | §11.12 |
-> | `SceneState.npcWant` | `types.ts` | §5.1, §11.5 | §11.12 |
-> | `SceneState.npcPatienceClockId` | `types.ts` | §5.1, §11.5 | §11.12 |
-> | `ActionOption.intent` — `PRESS \| LEVERAGE \| PROBE \| SIDESTEP \| ESCALATE` | `actionOptionsSchema` | §7.1, §11.7 | §11.12 |
-> | `ActionOption.risks`, `ActionOption.costs` | `actionOptionsSchema` | §7.2, §11.7 | §11.12 |
-> | `sceneUpdate`, `clockUpdates`, `hardMoveUsed` | `gmResponseSchema` | §2.4, §4.3, §3.4 | §11.12 |
+> **(b) Campos que este documento PROPUNHA adicionar — ✅ TODOS JÁ EXISTEM.**
+>
+> > **Atualização de 2026-08-06.** Quando este documento foi escrito, os sete campos abaixo
+> > não existiam e o texto dizia que
+> > `grep -nE "controlled|risky|desperate|npcWant|npcPatience|intent|risks|costs" types.ts`
+> > retornava **zero linhas**. **Isso mudou:** a adição de schema de §11.12 foi
+> > implementada (commit `baeed24`, `PREP-onda-2`) e os sete estão em `types.ts`. A
+> > restrição "só interpole depois de implementar" **não se aplica mais** — pode usar.
+>
+> | Campo | Onde vive hoje | Usado em |
+> |---|---|---|
+> | `ActionOutcome.position` — `controlled \| risky \| desperate` | `types.ts:899` (`OutcomePosition`), campo em `:918` | §3.1, §3.5, §3.6, §11.3 |
+> | `ActionOutcome.effect` — `limited \| standard \| great` | `types.ts:905` (`OutcomeEffect`), campo em `:920` | §3.1, §3.5, §11.3 |
+> | `SceneState.npcWant` | `types.ts:864` | §5.1, §11.5 |
+> | `SceneState.npcPatienceClockId` | `types.ts:871` | §5.1, §11.5 |
+> | `ActionOption.intent` — `PRESS \| LEVERAGE \| PROBE \| SIDESTEP \| ESCALATE` | `types.ts:449` (`ActionIntent`) | §7.1, §11.7 |
+> | `ActionOption.risks`, `ActionOption.costs` | `types.ts:451`, `:453` | §7.2, §11.7 |
+> | `sceneUpdate`, `clockUpdates`, `hardMoveUsed` | `types.ts:364`, `:385`, `:388` | §2.4, §4.3, §3.4 |
 >
 > **(c) Regra dura:** nada fora das listas (a) e (b) deve ser inventado. Se um prompt precisa de um
 > campo que não aparece em nenhuma das duas, esse campo não existe — mude o prompt, não o contrato.

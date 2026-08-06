@@ -338,6 +338,16 @@ Honestidade sobre o alcance desta sondagem:
    **não estimei essa taxa de propósito** — foi exatamente esse tipo de número
    chutado que produziu os erros que esta revisão corrigiu. É a única decisão de
    modelo desta onda que fica declaradamente incompleta.
-7. **Nenhuma destas escolhas foi exercida contra a API.** Não há chave válida, e
-   nenhum código do app importa este registry ainda. Tudo aqui é decisão baseada
-   em catálogo — o primeiro turno de jogo real por OpenRouter ainda não aconteceu.
+7. **Nenhuma destas escolhas foi exercida contra a API.** Não há chave válida:
+   `npx tsx scripts/verify-providers.ts` devolve **0 PASS · 4 FAIL · 2 SKIP** (as
+   falhas são `401 invalid_key`). Tudo aqui é decisão baseada em catálogo — o
+   primeiro turno de jogo real por OpenRouter ainda não aconteceu.
+
+   **O registry, esse sim, já é consumido pelo código** — a frase anterior desta
+   linha, que dizia o contrário, estava errada. Ele é importado por
+   `services/providers/index.ts:27-36` (`TASK_MODELS`, `IMAGE_MODEL_CHAIN`,
+   `SPEECH_MODEL_CHAIN`, `PRIMARY_PROVIDER`, `OPENCODE_ZEN_ENABLED`,
+   `CREDENTIAL_STORAGE_KEYS`, `TRANSCRIPTION_MODEL`,
+   `TRANSCRIPTION_FALLBACK_MODEL`), por `utils/ai.ts:26` e por
+   `scripts/verify-providers.ts:26`. O caminho de execução existe ponta a ponta; o
+   que não existe é a prova contra o serviço real.

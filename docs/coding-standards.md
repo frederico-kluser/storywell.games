@@ -1,8 +1,17 @@
 # Guia de Padrões de Código · storywell.games
 
-_Atualizado em 13 de dezembro de 2025_
+_Atualizado em 6 de agosto de 2026_
 
-Este documento consolida os padrões observados no código atual (React 19 + TypeScript) e serve como referência para novas contribuições. A análise considerou os arquivos principais do front-end (`components/ActionInput`, `StoryCard`, `GridMap`, `VoiceInput`), hooks (`useGameEngine`, `useCardNavigation`), serviços (`services/ai/openaiClient`, `services/db.ts`, `services/ai/prompts/*`) e utilitários (`utils/*.ts`).
+Este documento consolida os padrões do código atual (React 19 + TypeScript) e serve como referência para novas contribuições. A análise considerou os organismos (`components/ActionInput`, `StoryCard`, `GridMap`, `VoiceInput`), o design system (`components/atoms/**`, `components/molecules/**`, `constants/tokens.ts`), os hooks (`useGameEngine`, `turnPipeline`, `useCardNavigation`), os serviços (`services/providers/**`, `services/ai/**`, `services/game/**`, `services/db.ts`) e os utilitários (`utils/*.ts`).
+
+## 0. As quatro regras de camada
+
+Antes de qualquer detalhe de estilo, estas quatro decidem **onde** o código vai. Violá-las é o único tipo de comentário de review que não é negociável.
+
+1. **Nenhum id de modelo fora de `constants/models.ts`.** Chamadores pedem uma _tarefa_ (`generateTextForTask('gameMaster', …)`), nunca um modelo.
+2. **Nenhuma URL, cabeçalho ou corpo de requisição fora de `services/providers/`.**
+3. **Nenhum número de regra de jogo fora de `services/game/**`, `services/memory/**` e `services/scenes/**`.** O modelo emite rótulos; o motor calcula números. `hooks/turnPipeline.ts` decide a _ordem_, e só a ordem.
+4. **Átomo não importa molécula; molécula não importa organismo, serviço nem hook de domínio.** A regra está escrita nos barris `components/atoms/index.ts` e `components/molecules/index.ts`.
 
 ## 1. Linguagem, formatação e tooling
 
@@ -16,19 +25,28 @@ Este documento consolida os padrões observados no código atual (React 19 + Typ
 
 | Item | Padrão | Exemplos |
 | --- | --- | --- |
-| Componentes React | Pasta e arquivo em PascalCase | `components/StoryCard/StoryCard.tsx`, `components/FateToast/index.tsx` |
-| Hooks | snake? não, `useCamelCase` | `hooks/useGameEngine.ts`, `hooks/useThemeColors.tsx` |
-| Serviços | descritivo em camelCase | `services/db.ts`, `services/ai/openaiClient.ts` |
+| Átomos | `components/atoms/<Nome>/<Nome>.tsx` + `index.ts`, reexportados pelo barril | `components/atoms/Button/Button.tsx` |
+| Moléculas | `components/molecules/<Nome>/<Nome>.tsx` + `index.ts`, reexportadas pelo barril | `components/molecules/Modal/Modal.tsx` |
+| Organismos | pasta PascalCase com `index.ts`, ou arquivo PascalCase solto na raiz de `components/` | `components/StoryCard/StoryCard.view.tsx`, `components/FateToast/FateToast.tsx`, `components/TutorialModal.tsx` |
+| Hooks | `useCamelCase` | `hooks/useGameEngine.ts`, `hooks/useThemeColors.tsx` |
+| Serviços | descritivo em camelCase, agrupado por assunto | `services/db.ts`, `services/game/social.ts`, `services/providers/http.ts` |
 | Builders de prompt | `<nome>.prompt.ts` com função `build<Name>Prompt` | `services/ai/prompts/actionOptions.prompt.ts` |
 | Utilitários | camelCase curto | `utils/inventory.ts`, `utils/messages.ts` |
-| Constantes | arquivos em `constants/`, nomes UPPER_SNAKE | `constants/economy.ts`, `constants/fonts.ts` |
-| Testes | `__tests__/` espelhando pasta alvo | `__tests__/components/ActionInput.test.tsx`, `__tests__/services/openaiClient.test.ts` |
+| Constantes | arquivos em `constants/`, nomes UPPER_SNAKE | `constants/models.ts`, `constants/tokens.ts` |
+| Testes | `__tests__/` espelhando a pasta alvo | `__tests__/components/atoms/Button.test.tsx`, `__tests__/services/providers/…` |
+
+Um organismo com view separada usa o sufixo `.view.tsx` (`StoryCard.view.tsx`): a view é o
+render puro, e o `index.ts` é a porta pública do módulo.
 
 ## 3. Funções e serviços
 
-- **Assinaturas previsíveis:** quando interagirmos com a OpenAI, o primeiro parâmetro é quase sempre `apiKey`, seguido do estado (`gameState`, `config`, etc.) e `language` (ver `generateGameTurn`, `generateActionOptions`, `analyzeCustomAction`). Mantenha essa ordem em novas integrações.
-- **Async/await obrigatório:** evite `Promise.then`; envolva blocos em `try/catch` e logue erros com contexto (`console.error('[Theme] Generation failed:', error)` em `openaiClient.ts`).
+- **Assinaturas previsíveis:** nas funções de `services/ai/**`, o primeiro parâmetro é quase sempre `apiKey` (hoje, a chave do **OpenRouter**), seguido do estado (`gameState`, `config`, …) e de `language` — ver `generateGameTurn` (`services/ai/turn.ts:70`), `generateActionOptions`, `analyzeCustomAction`. Mantenha essa ordem em novas integrações.
+- **Tarefa, nunca modelo:** toda chamada de LLM passa por `queryLLM({ task })` / `generateTextForTask(task, …)`. Se você precisou escrever `'deepseek/…'` num módulo, o lugar dele é `constants/models.ts`.
+- **Async/await obrigatório:** evite `Promise.then`; envolva blocos em `try/catch` e logue erros com contexto e prefixo (`console.error('[Theme] Generation failed:', error)`).
+- **Erro tipado:** falha de provedor chega como `ProviderError` com `kind` estável (`invalid_key`, `insufficient_quota`, `rate_limit`, `timeout`, `content_policy`, `bad_response`, `network`, `unsupported`, …). Trate pelo `kind`, não por `String(error).includes(...)`.
+- **JSON de modelo:** use **sempre** `parseJsonResponse` (`services/providers/json.ts`). Ele cobre cerca markdown, preâmbulo em prosa, vírgula final e resposta truncada. Nunca `JSON.parse` cru numa resposta de LLM.
 - **Schema enforcement:** qualquer prompt que espera JSON adiciona `schemaInstruction` (vide `buildGameMasterPrompt`, `buildCustomActionAnalysisPrompt`). Replique essa prática em novos prompts.
+- **Motor puro:** funções em `services/game/**`, `services/memory/**` e `services/scenes/**` não podem chamar rede, tocar IndexedDB, usar React, `Date.now()` nem `Math.random()`. O turno chega como `turnCount` e o sorteio chega como parâmetro (`roll: () => number`) — é isso que torna o teste determinístico.
 - **Helpers reutilizáveis:** utilize `utils/inventory` (`formatInventoryForPrompt`, `isItemInventory`) e `constants/economy` para evitar repetir lógica em prompts/serviços.
 
 ## 4. Componentes React
@@ -36,7 +54,8 @@ Este documento consolida os padrões observados no código atual (React 19 + Typ
 - **Declaração:** `export const ComponentName: React.FC<Props> = ({ ... }) => { ... }`. Desestruture props logo na assinatura.
 - **Hooks locais agrupados:** chame `useState`, `useEffect`, `useMemo` no topo, agrupando estados por domínio (ex.: `ActionInput` separa estados de UI, custom action e Fate).
 - **Funções internas nomeadas:** declare handlers (`handleSend`, `handleOptionClick`) com `const` e arrow functions, mantenha a ordem em que são usados.
-- **Estilos:** classes Tailwind-like em `className`, com `useThemeColors` injetando cores quando necessário (`ActionInput`).
+- **Estilos — a regra em uma linha:** _escala estática vem de `constants/tokens.ts`; cor, fonte e tamanho de fonte vêm de `useThemeColors()`._ Não escreva utilitário de cor do Tailwind (`bg-stone-900`, `text-green-400`) em componente novo: a paleta é gerada por história e muda em runtime. Espaçamento, raio, sombra retrô, tamanho de ícone e `z-index` saem dos tokens (`SPACING`, `RADIUS`, `retroShadow`, `ICON_SIZE_CLASS`, `Z_INDEX_CLASS`) — não repita `4px 4px 0px` nem `z-50` à mão.
+- **Componha antes de escrever:** se a sua tela precisa de um botão, um modal ou uma barra de status, use o átomo ou a molécula que já existe (14 átomos, 12 moléculas). Se precisou de dois átomos juntos com uma responsabilidade só, é uma molécula nova — não um organismo maior.
 - **Feedback ao usuário:** componentes que disparam efeitos assíncronos devem setar indicadores de loading (`isLoadingOptions`, `isProcessing`), e exibir fallback visuais/textuais.
 
 ## 5. Hooks personalizados
@@ -66,20 +85,36 @@ Este documento consolida os padrões observados no código atual (React 19 + Typ
 ## 9. Testes e ferramentas
 
 - **Frameworks:** Jest + Testing Library; `fake-indexeddb` para testar persistência.
-- **Estrutura:** use mocks regionais para serviços (`jest.mock('../../services/ai/openaiClient')`).
-- **Snapshots:** quando alterar prompts críticos, atualize e valide snapshots relacionados (vide `tests/core.test.ts`).
-- **Scripts úteis:** `npm run test:watch`, `npm run validate:translations`.
+- **Estrutura:** use mocks regionais para serviços (`jest.mock('../../services/ai/openaiClient')`). Para provedor, mocke `fetch` e **inspecione o corpo da requisição** — é assim que se prova que a tarefa certa mandou o modelo certo (`__tests__/services/aiTaskWiring.test.ts`).
+- **Motor puro se testa sem mock nenhum:** injete o `roll` e compare o objeto devolvido. Se um teste de `services/game/**` precisou de mock, a função deixou de ser pura.
+- **Snapshots:** ao alterar UI de propósito, rode `npm run test:update-snapshots` **à mão** e revise o diff antes de commitar. O `pre-push` **valida** snapshots; ele não os regrava mais.
+- **Nunca escreva número medido sem o comando.** Isto vale para teste, para comentário e para documentação. Contagem de erro de tipo é `... 2>&1 | grep -c "error TS"`, nunca `wc -l`.
+- **Scripts úteis:** `npm run test:watch`, `npm run test:coverage`, `npm run validate:translations`.
 
 ## 10. Documentação
 
-- README e documentos em `docs/` devem ser atualizados sempre que mudar fluxo, prompts ou estrutura de dados. Utilize o mesmo tom descritivo/métrico (seções claras, tabelas, diagramas Mermaid).
+- README e documentos em `docs/` devem ser atualizados **no mesmo PR** sempre que mudar fluxo, prompt, tarefa de modelo ou estrutura de dados. Use o mesmo tom descritivo/métrico (seções claras, tabelas).
+- **Todo número em documentação vem com o comando que o produziu.** Este repositório já carregou uma versão errada no `docs/architecture.md` por duas versões inteiras; a regra existe por causa disso.
+- **O que não funciona é obrigatório de escrever.** Se uma capacidade não foi provada contra o serviço real, diga isso onde ela é descrita. Um SKIP não é um PASS.
+- `README.md` e `docs/**` estão na quarentena de Markdown do `.prettierignore`, então um documento tocado **não** precisa passar por `prettier --write`. Confira antes de assumir o contrário (`docs/tooling.md` §5.1 tem o comando).
 
 ## 11. Itens fora do padrão (pendências)
 
+### 11.1 Resolvidas — não reabra
+
+| Item | O que aconteceu |
+| --- | --- |
+| `services/geminiService.ts` | **Removido.** Era um reexport de 1 linha de `openaiClient` com nome mentiroso — nunca houve Gemini no projeto. Os três consumidores (`components/VoiceInput.tsx`, o teste dele e `tests/unit.test.ts`) foram reapontados para `services/ai/openaiClient`. Prova em `docs/dead-code-removal.md`. |
+| `tests/unit.test.ts` | **Removido**, junto com `tests/core.test.ts` e o diretório `tests/`. Nenhum dos dois era executado (`testMatch` do Jest só casa `__tests__/**`) nem verificado por tsconfig algum. |
+| `components/VoiceInput.tsx` | **Parcialmente alinhado.** Importa de `services/ai/openaiClient` (`VoiceInput.tsx:4`) e não usa mais `alert()` para erro — o erro é visível na UI. Continua na quarentena nominal de `.prettierignore`, então a formatação ainda não convergiu; sair de lá é `npx prettier --write` + remover a linha, em commit `style:` isolado. |
+
+### 11.2 Abertas
+
 | Item | Observação |
 | --- | --- |
-| `components/VoiceInput.tsx` | Usa indentação em espaços e aspas duplas, dispara `alert()` diretamente para erros e consome `transcribeAudio` via `services/geminiService`. Deve ser alinhado ao restante da base (tabs, mensagens amigáveis, import direto de `services/ai`). |
-| `services/geminiService.ts` | Apenas reexporta `openaiClient`. Mantém nomenclatura legada "Gemini" que já não condiz com o uso do GPT-4.1. Ideal remover/renomear para evitar confusão e atualizar imports (`VoiceInput`, testes). |
-| `tests/unit.test.ts` | Ainda referencia `geminiService` (legado). Revisar para aderir ao padrão atual de serviços em `services/ai`. |
+| `services/ai/openaiClient.ts` | O nome está errado desde o pivô: o provedor é o **OpenRouter**, não a OpenAI. O arquivo hoje é uma fachada de 63 linhas que reexporta 13 módulos. Renomear exige tocar os chamadores e `__tests__/services/openaiClient.test.ts` — está registrado no cabeçalho do próprio arquivo. |
+| Chave no `localStorage` | `CREDENTIAL_STORAGE_KEYS.openrouter` (`storywell_openrouter_key`) é a primeira opção **na leitura** (`services/providers/index.ts`, `contexts/ApiKeyContext.tsx`), mas **nada escreve nela**: `hooks/useGameEngine.ts:1717,1729` grava em `infinitum_api_key`. Migrar exige escrever na nova e continuar lendo a velha. |
+| `utils/inventory.ts` | Concentra **15 dos 25** erros de tipo da aplicação. Ver `docs/tooling.md` §3.4. |
+| `eslint.config.js:203-222` | Override temporário que desliga `no-restricted-imports` para `utils/ai.ts`. O motivo dele acabou (`grep -rn "from 'openai'" utils/ services/` sai vazio); o próprio comentário manda apagá-lo. |
 
 Manter este documento versionado junto com o código garante que colaboradores novos tenham clareza sobre estilo e arquitetura antes de abrir PRs.

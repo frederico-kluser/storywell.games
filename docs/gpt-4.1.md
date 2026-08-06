@@ -1,5 +1,22 @@
 # Prompt Engineering para GPT-4.1: Guia Completo para Desenvolvimento de Games
 
+> ## ⚠️ REFERÊNCIA DE TERCEIROS — o projeto NÃO usa GPT-4.1
+>
+> **Revisado em 2026-08-06.** Este documento é material de referência sobre um modelo da
+> OpenAI. Ele **não descreve este projeto**, e nenhuma linha dele foi verificada contra o
+> código.
+>
+> **O storywell.games usa `deepseek/deepseek-v4-pro` e `deepseek/deepseek-v4-flash`, pelo
+> OpenRouter** (`constants/models.ts:115-121`). Onde este arquivo fala em "janela de 1M
+> com saída de 32.768 tokens", os números do projeto são outros: Pro = 1.048.576 de
+> contexto / 384.000 de saída; Flash = 1.048.576 / 131.072.
+>
+> As **técnicas** de prompt (instrução literal, tags XML, uso da janela de contexto)
+> continuam úteis e são parcialmente aplicadas em `services/ai/prompts/`. Os **números,
+> preços e nomes de modelo** não valem para este repositório. Para o que o projeto usa de
+> fato, veja [`docs/openrouter-capabilities.md`](./openrouter-capabilities.md) e
+> `constants/models.ts`.
+
 O GPT-4.1, lançado em **14 de abril de 2025**, representa uma mudança fundamental em prompt engineering: o modelo segue instruções de forma **literal e precisa**, não inferindo mais a intenção implícita do usuário. Para desenvolvedores de games, isso significa maior controle sobre comportamentos complexos, mas exige prompts explícitos e bem estruturados. Com janela de contexto de **1 milhão de tokens** e saída de **32.768 tokens**, o modelo oferece capacidade sem precedentes para sistemas de jogo elaborados.
 
 ---

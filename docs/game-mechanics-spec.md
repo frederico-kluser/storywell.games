@@ -1,7 +1,33 @@
 # Especificação de Mecânicas — 7 sistemas novos
 
-> **Status:** especificação executável. Cada sistema aqui é implementável ao pé da letra: tem
-> números, tipo TypeScript, transição de estado, texto de prompt, UI, testes falsificáveis e custo.
+> ## ✅ IMPLEMENTADA — esta spec deixou de ser plano
+>
+> **Conferido em 2026-08-06.** Os sete sistemas existem em código, como função pura:
+>
+> | Sistema | Implementação |
+> | --- | --- |
+> | S1 paciência | `services/game/social.ts` |
+> | S2 combate | `services/game/combat.ts` |
+> | S3 dificuldade | `services/game/difficulty.ts` (adaptador em `services/ai/difficulty.ts`) |
+> | S4 veto | `services/game/ruling.ts` |
+> | S5 memória | `services/memory/episodicMemory.ts` |
+> | S6 vínculos | `services/game/bonds.ts` |
+> | S7 cenário | `services/scenes/locationSnapshot.ts` |
+>
+> A ordem de §8 está costurada em `hooks/turnPipeline.ts`, e a persistência de S5/S7 está
+> nos stores `memories` e `locationSnapshots` do IndexedDB v4.
+>
+> **Este arquivo continua sendo a fonte normativa** dos números e das transições — onde ele
+> contradiz o código, o código está errado. O que mudou é o tempo verbal: ler "a Onda 2 vai
+> fazer X" como "X está feito".
+>
+> Onde o texto cita `types.ts:586-689` para os tipos congelados, as linhas de hoje são
+> **762-921**; e `ActionOutcome` passou a ter **cinco** campos (`degree`, `cost?`,
+> `advancedClockIds?`, `position`, `effect`), não três.
+
+> **Status original:** especificação executável. Cada sistema aqui é implementável ao pé da letra:
+> tem números, tipo TypeScript, transição de estado, texto de prompt, UI, testes falsificáveis e
+> custo.
 >
 > **Público:** os agentes da Onda 2 (`onda2-game-systems` e `onda2-prompts-rewrite`).
 >

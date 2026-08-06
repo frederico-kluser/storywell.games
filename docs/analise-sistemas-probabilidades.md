@@ -1,6 +1,58 @@
 # Análise dos Sistemas de Probabilidade, Avaliação e Resolução de Ações
 
-Este documento descreve, de forma reflexiva, como os três blocos que envolvem porcentagens de sucesso/falha funcionam hoje: a geração das opções sugeridas, a análise quando o jogador prefere escrever algo próprio e a resolução narrativa que considera o bônus de sucesso ou o demérito de falha. Ele serve como guia para quem precisar ajustar prompts, fluxos ou validações.
+> ## ⛔ ANÁLISE DATADA — o pipeline descrito abaixo foi SUBSTITUÍDO
+>
+> **Revisado em 2026-08-06.** Este documento analisa o sistema de probabilidades como ele
+> era **antes** do pivô para o OpenRouter e antes dos sete sistemas de jogo. A estrutura do
+> raciocínio continua útil (é o mergulho mais detalhado que existe sobre o assunto), mas
+> **as afirmações concretas sobre modelo, função e fluxo estão erradas**. As correções
+> abaixo foram conferidas arquivo por arquivo.
+>
+> Para o estado atual: [`docs/architecture.md`](./architecture.md) §6,
+> [`docs/game-mechanics-spec.md`](./game-mechanics-spec.md) §S3 e
+> `services/game/difficulty.ts`.
+>
+> ### As três mudanças estruturais que invalidam o texto
+>
+> 1. **`rollFate` não existe mais.** Foi substituída por `resolveAction`
+>    (`services/ai/actionResolution.ts:181`) + `toFateResult` (`:219`). As únicas
+>    ocorrências do nome antigo no repositório são comentários históricos.
+> 2. **O desfecho não é mais bom/ruim/neutro.** São **seis graus** (`OutcomeDegree`,
+>    `types.ts:886-892`): falha crítica, falha que empurra a história, sucesso parcial,
+>    sucesso a custo, sucesso, sucesso crítico. E a ordem de avaliação das faixas passou a
+>    ser **ruim → meio → bom**, não "ruim → bom → resto".
+> 3. **O modelo não emite mais porcentagem.** Ele **nomeia um degrau** de 0 a 6; o motor
+>    deriva `goodChance`/`badChance` da `RUNG_TABLE` (`services/game/difficulty.ts:55-63`).
+>    Os prompts dizem isso literalmente: _"NEVER output goodChance or badChance. The engine
+>    writes them from the rung."_ (`actionOptions.prompt.ts:438`,
+>    `customActionAnalysis.prompt.ts:316`). O `clampChances` de 0–50 sobrevive **apenas**
+>    como caminho de compatibilidade, para quando um modelo antigo devolve número cru.
+>
+> ### Correções pontuais
+>
+> | Onde | O que o texto diz | O que é verdade hoje |
+> | --- | --- | --- |
+> | §1, §3, §5 e a tabela final | `generateActionOptions`, `analyzeCustomAction`, `generateGameTurn` e `rollFate` moram em `services/ai/openaiClient.ts` | `openaiClient.ts` tem **63 linhas** e é fachada de reexport. As implementações estão em `services/ai/turn.ts:70,147,257`; a resolução, em `services/ai/actionResolution.ts`. |
+> | §§ que citam modelo | "envia tudo ao **GPT-4.1**"; "`MODEL_CONFIG.actionOptions`"; "`MODEL_CONFIG = { gridUpdate: 'gpt-4.1' }`"; "tiers gpt-4.1 vs gpt-4.1-mini" | `MODEL_CONFIG` foi **apagado**. A escolha é por **tarefa** em `TASK_MODELS` (`constants/models.ts:319-395`): `gameMaster`, `actionOptions`, `customActionAnalysis` e `gridUpdate` são todos `deepseek/deepseek-v4-pro`, pelo OpenRouter. Nenhum literal `gpt-4.1` existe em código. |
+> | "quando o serviço da **OpenAI** oscila" | — | O app não chama a OpenAI. Provedor único: OpenRouter (`constants/models.ts:107`). |
+> | "bloco **ABSOLUTE FATE OUTCOME (DIRECTIVE)**" e "sessão **ACTION RESOLUTION LOGIC**" | — | Nenhuma das duas strings existe. O bloco `fateInstruction` está **explicitamente revogado** e substituído por `<resolution>`, que cobre os seis graus (`gameMaster.prompt.ts:1184-1188`). |
+> | "bloco **Probability Calibration** (Safe/Moderate/High/Extreme, soma ≤ 80)" e "**Quality Rubric**" / "**Critical Outcome Directive**" | — | Nenhuma dessas seções existe. O prompt hoje carrega a tabela de degraus 0–6 (`actionOptions.prompt.ts:324-341`) e uma seção `# Quality Rules` (`:430-438`). O schema pede `rung`, `reason`, `statKey` (`:510-534`). |
+> | "injeta os **últimos 100 diálogos**" (opções e ação custom) | — | **6 mensagens**, via `getNarrativeWindow` / `SIDE_TASK_RECENT_MESSAGES` (`services/ai/prompts/helpers.ts:62`). |
+> | "`generateGameTurn` … últimas **100 mensagens**" | — | `formatRecentMessagesForPrompt`, janela de **12 de ficção + 2 de sistema** (`utils/messages.ts:27,43,238`). `getRecentMessagesForPrompt` está `@deprecated` e seu padrão é 12, não 100. |
+> | "Merge do grid no cliente (`openaiClient.ts`)" | — | `services/ai/grid.ts:50` (`updateGridPositions`). |
+> | "`openaiClient.ts` — `ProcessedSegment`, `classifyAndProcessPlayerInput`" | — | `services/ai/playerInput.ts:90,154`. |
+> | "`types.ts` — interface `InputSegment` exportada" | — | `InputSegment` não está em `types.ts`; vive em `services/ai/prompts/textClassification.prompt.ts`. |
+> | "o front só suporta **pt/en/es**" e "novos idiomas previstos (FR/RU/ZH)" | — | Os **seis** já estão implementados: `types.ts:1` → `'en' \| 'pt' \| 'es' \| 'fr' \| 'ru' \| 'zh'`. |
+>
+> ### O que continua verdadeiro (verificado)
+>
+> Cinco opções por turno (`services/ai/turn.ts:42`); o fallback de `analyzeCustomAction`
+> devolvendo 15/15 com `reasoning: 'Analysis failed, using default values'`
+> (`turn.ts:354-360`); os prefixos de dica `"Critical Success:"` / `"Critical Error:"`
+> (`actionOptions.prompt.ts:434-435`); e a seção de locais conhecidos, hoje
+> `<known_locations>` (`gameMaster.prompt.ts:1276-1410`).
+
+Este documento descreve, de forma reflexiva, como os três blocos que envolvem porcentagens de sucesso/falha funcionavam **na versão anterior do motor**: a geração das opções sugeridas, a análise quando o jogador prefere escrever algo próprio e a resolução narrativa que considera o bônus de sucesso ou o demérito de falha. Leia-o junto com a caixa de correções acima.
 
 ## 1. Fluxo Geral de Uma Ação
 1. **Sugestões carregadas** – O componente `components/ActionInput/ActionInput.tsx` observa quando um novo turno termina e chama `generateActionOptions` (em `services/ai/openaiClient.ts`). O resultado permanece apenas no estado local do componente e é substituído assim que outra mensagem muda o contexto.
@@ -511,7 +563,7 @@ Checam strings chave, limites e parsing
 
 Quebra detectada antes do merge
 ```
-5. **Versionamento Formal de Prompts:** Documentar e implementar um mecanismo de versionamento/flags nos builders (ex.: `PROMPT_VERSION` em `GameState.config`). Isso permite ativar novas instruções gradualmente por campanha ou universo, reduz risco em campanhas longas e segue o princípio de migrações descrito em `docs/ITEM_CURRENCY_SYSTEM_PROPOSAL.md`.
+5. **Versionamento Formal de Prompts:** Documentar e implementar um mecanismo de versionamento/flags nos builders (ex.: `PROMPT_VERSION` em `GameState.config`). Isso permite ativar novas instruções gradualmente por campanha ou universo e reduz risco em campanhas longas. O precedente de migração versionada no projeto é o `DB_VERSION` do IndexedDB — ver [`docs/database_structure.md`](./database_structure.md).
 
 ```
 Definir `PROMPT_VERSION`/flags nos builders

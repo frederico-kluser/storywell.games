@@ -1,5 +1,25 @@
 # Advanced Techniques Guide: Navigating Constraints in GPT-image-1-mini
 
+> ## ⚠️ ESCOPO — leia antes de usar este documento
+>
+> **Revisado em 2026-08-06.** Este arquivo foi escrito quando o projeto gerava imagem pelo
+> `gpt-image-1-mini` da OpenAI. **Isso mudou.** Hoje a imagem sai do OpenRouter, pela
+> cadeia `qwen/qwen-image-3` → `bytedance-seed/seedream-4.5` → `qwen/qwen-image-3-pro` →
+> `google/gemini-3.1-flash-image` (`constants/models.ts:150-159`). O literal
+> `gpt-image-1-mini` não existe mais em código.
+>
+> **O que continua valendo e é carga viva:** a **seção 1**, de técnicas de prompt
+> (descrever em vez de nomear, enquadramento artístico, geração em dois passos). Ela é
+> citada literalmente dentro do pipeline — `services/ai/imageGeneration.ts:22-24` embute
+> `IMAGE_PROMPT_DOC_EXCERPT = "Excerpt from docs/bypass.md: …"` e o alimenta ao prompt de
+> reescrita, com até 3 tentativas. **Não apague este arquivo sem trocar aquela referência.**
+>
+> **O que NÃO vale mais:** tudo que fala de tiers de conta da OpenAI, de
+> `api.openai.com`, de limites de taxa da OpenAI, ou o exemplo em Python com
+> `'model': 'gpt-image-1-mini'`. O app nunca chama a OpenAI direto; a única credencial é a
+> do OpenRouter, e o fallback real é a cadeia de quatro modelos acima
+> (`services/providers/index.ts`).
+
 This document complements previous guides with specific techniques developed by the community to interact effectively
 with the **GPT-image-1-mini** model, overcoming common usage, content, and access limitations.
 

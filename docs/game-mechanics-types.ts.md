@@ -1,5 +1,17 @@
 # Tipos novos — pronto para colar no commit PREP da Onda 2
 
+> ## ✅ JÁ COLADO — arquivo histórico
+>
+> **Conferido em 2026-08-06.** Os tipos deste documento **já estão em `types.ts`**, aplicados
+> pelo commit `baeed24` (`PREP-onda-2`). Nada aqui é pendência.
+>
+> **`types.ts` na raiz é a fonte única.** Se este arquivo divergir dele, é este que está
+> desatualizado — não copie daqui para o código. Ele fica como registro de _por que_ cada
+> tipo tem a forma que tem.
+>
+> A citação `types.ts:586-689` abaixo também envelheceu: os tipos de cena estão hoje em
+> **762-921**.
+
 > **O que é este arquivo:** todas as interfaces TypeScript de `docs/game-mechanics-spec.md`, num só
 > lugar, na ordem em que devem entrar em `types.ts`. Cada bloco está marcado como **ADITIVO** (não
 > quebra nada) ou **QUEBRA CHAMADORES** (com a lista dos chamadores).

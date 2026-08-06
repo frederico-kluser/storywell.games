@@ -93,7 +93,7 @@ Alteração **obrigatória** para manter a suíte verde:
 |---|---|---|
 | `components/CharacterZoomModal.tsx` (99 LOC) + `__tests__/components/CharacterZoomModal.test.tsx` + snapshot | **É UI morta, não código morto.** `App.tsx:10` importa e `App.tsx:1087` monta o componente, mas `setZoomModalData` só é chamado com `null` (`App.tsx:1089`) e nunca com um valor — o estado nasce `null` em `App.tsx:182` e nunca recebe dados, logo `isOpen` é sempre `false` e o modal **nunca abre**. | **Onda 3 (`onda3-app-shell`, dona de `App.tsx`).** Decidir entre (a) ligar `setZoomModalData({ imageSrc, name })` ao clique no avatar do personagem — o que dá propósito ao componente — ou (b) remover o componente **junto com** as linhas 10, 182 e 1087-1092 de `App.tsx`. Remover o componente sem tocar em `App.tsx` quebraria o build, e `App.tsx` está fora do escopo desta onda. |
 | `components/StoryCreationLoader/StoryCreationLoader.tsx` | **VIVO.** Importado por `App.tsx:11` via caminho profundo (a pasta não tem `index.ts`). Não confundir com o `ProgressLoader`, removido acima. | Nenhuma ação. Registrado apenas para evitar confusão futura entre os dois "loaders". |
-| `docs/coding-standards.md:81-83` | Fora do escopo desta onda (`docs/**` é somente leitura, exceto este arquivo). | **Onda que for dona de `docs/`.** As três pendências listadas ali foram resolvidas: `geminiService` foi removido, `VoiceInput` teve import e `alert()` corrigidos, e `tests/unit.test.ts` deixou de existir. Restam apenas a indentação/aspas de `VoiceInput.tsx`. As linhas devem ser atualizadas. |
+| `docs/coding-standards.md` §11 | Fora do escopo desta onda (`docs/**` é somente leitura, exceto este arquivo). | ✅ **Feito em 2026-08-06.** `docs/coding-standards.md` §11 foi dividido em "11.1 Resolvidas" e "11.2 Abertas": `geminiService` removido, `VoiceInput` com import e `alert()` corrigidos, `tests/unit.test.ts` inexistente. A única pendência que sobrou daquele bloco é a formatação de `VoiceInput.tsx`, que continua na quarentena nominal de `.prettierignore`. |
 
 ---
 
@@ -105,6 +105,15 @@ Alteração **obrigatória** para manter a suíte verde:
 | `npx jest` | 24 suítes / 639 testes / 56 snapshots | **22 suítes / 585 testes / 45 snapshots — todos passando**, nenhum snapshot obsoleto |
 | `npx tsc --noEmit \| wc -l` | 78 | **74** |
 | `git status --porcelain` | — | limpo após o commit |
+
+> ⚠️ **Correção de método (2026-08-06):** a linha do `tsc` acima usa `wc -l`, que **infla o
+> número** — o `tsc` quebra mensagens longas em várias linhas. A forma correta é
+> `... 2>&1 | grep -c "error TS"`. Os valores 78 → 74 não são contagens de erro; são
+> contagens de linha. Ver o cabeçalho de `docs/tooling.md`. Números atuais, medidos
+> corretamente: **25** na aplicação e **118** nos testes.
+>
+> Os demais números desta tabela são de 2026-08-05 e continuam corretos **para aquele
+> commit**. Neste worktree (`d46732a`) o repositório está em 73 suítes / 1740 testes / 53 snapshots (em `c66fd26`, 2 commits à frente, seriam 76/1815/53).
 
 A redução de 2 suítes / 54 testes / 11 snapshots corresponde exatamente aos testes de
 `ChatBubble` e `ProgressLoader`, removidos junto com seus componentes.
