@@ -1,0 +1,1393 @@
+<!doctype html>
+<!--
+  TEMPLATE — EXPLAINER do deep-orchestrator.
+
+  Uso: o orquestrador, na fase COMMIT-FINAL, preenche este template e entrega o
+  EXPLAINER.html da execução. Duas formas de preencher:
+
+  1. TOKENS INLINE  — substituição simples de string. Cada token {{NOME}} é
+     trocado pelo valor real:
+       2.0.73  2026-08-06  main  Modernização completa do storywell.games (Infinitum RPG): 7 sistemas de jogo implementados, migração total para OpenRouter (DeepSeek V4 Pro), Atomic Design, i18n (6 idiomas), e 1815 testes passando.
+       5  26  23
+     Os tokens inline aparecem na navbar, no hero, nos cards de estatística,
+     no rodapé e na tabela de placeholders da aba "Visão geral".
+
+  2. SLOTS — bloco substituído INTEIRO, delimitado por um par de comentários
+     HTML: um com o texto {{SLOT}} begin e outro com {{SLOT}} end (sem os
+     delimitadores — veja os exemplos reais no corpo do arquivo). O gerador
+     substitui TUDO entre o par pelo conteúdo real. O que está entre os
+     marcadores é EXEMPLO demonstrativo (fallback) e morre na geração.
+       {{WAVES_TABLE}}   (aba Ondas — <table> com colunas Onda|Worktree|Tarefas|Commits|Status)
+       {{FILES_TABLE}}   (aba Arquivos — <table> com colunas Arquivo|Tipo|Diff)
+       {{COMMITS_LIST}}  (aba Arquivos — lista de commits squash)
+       {{BEFORE_AFTER}}  (aba De-Para — seções de de-para adicionais)
+       {{DECISIONS}}     (aba Decisões — lista de premissas inferidas)
+       {{TIMELINE}}      (aba Timeline — linha do tempo da execução)
+
+  Exemplo de geração manual:
+       ./scripts/generate-explainer.sh > EXPLAINER.html
+  Ou: preencha os tokens/slots com sed/awk e salve como EXPLAINER.html.
+
+  Arquivo único, sem build: Bootstrap 5 + Bootstrap Icons + highlight.js por CDN
+  (versões travadas com SRI). Abre com duplo clique (file://) e imprime em PDF
+  com todas as abas.
+-->
+<html lang="pt-BR" data-bs-theme="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- Diz ao navegador que a página é escura ANTES do CSS carregar: sem flash
+     branco, e os controles nativos (scrollbar, select, input) já nascem escuros. -->
+		<meta name="color-scheme" content="dark" />
+		<title>EXPLAINER — deep-orchestrator · de-para da execução</title>
+
+		<link
+			rel="stylesheet"
+			href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+			integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+			crossorigin="anonymous"
+		/>
+		<link
+			rel="stylesheet"
+			href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
+			integrity="sha384-CK2SzKma4jA5H/MXDUU7i1TqZlCFaD4T01vtyDFvPlD97JQyS+IsSh1nI2EFbpyk"
+			crossorigin="anonymous"
+		/>
+		<link
+			rel="stylesheet"
+			href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css"
+			integrity="sha384-wH75j6z1lH97ZOpMOInqhgKzFkAInZPPSPlZpYKYTOqsaizPvhQZmAtLcPKXpLyH"
+			crossorigin="anonymous"
+		/>
+
+		<style>
+			/* ── Paleta do deep-orchestrator ──────────────────────────────────────────
+     Fundo #1a1a2e, accent #00d4ff (ciano), sucesso #00ff88, warning #ffaa00.
+     Tudo deriva destas variáveis — não cravamos hex no conteúdo. */
+			:root {
+				--do-bg: #1a1a2e;
+				--do-bg-soft: #16213e;
+				--do-card: #1e1e38;
+				--do-accent: #00d4ff;
+				--do-success: #00ff88;
+				--do-warning: #ffaa00;
+				--do-danger: #ff6b6b;
+			}
+
+			[data-bs-theme='dark'] {
+				--bs-body-bg: var(--do-bg);
+				--bs-body-color: #dcdce8;
+				--bs-secondary-color: #8b8ba7;
+				--bs-border-color: #2e2e4a;
+				--bs-body-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+			}
+
+			body {
+				background-image: radial-gradient(ellipse 80% 40% at 50% -10%, rgba(0, 212, 255, 0.07), transparent 60%);
+			}
+
+			/* Âncora não fica escondida atrás da navbar fixa. */
+			[id] {
+				scroll-margin-top: 5rem;
+			}
+
+			a {
+				color: var(--do-accent);
+			}
+			a:hover {
+				color: #4de0ff;
+			}
+
+			.brand-accent,
+			.stat-value {
+				color: var(--do-accent);
+			}
+
+			/* Navbar com borda inferior em tom de accent. */
+			.navbar {
+				border-bottom: 1px solid rgba(0, 212, 255, 0.25);
+			}
+
+			/* Hero com gradiente sutil: azul-noite para um leve toque ciano. */
+			.explainer-hero {
+				background: linear-gradient(135deg, #16213e 0%, #1a1a2e 55%, #0f3460 100%);
+				border: 1px solid var(--bs-border-color);
+				box-shadow: inset 0 0 2.5rem rgba(0, 212, 255, 0.05);
+			}
+
+			/* Título de seção com filete de gradiente sutil sob o texto. */
+			.pane-title {
+				position: relative;
+				padding-bottom: 0.5rem;
+			}
+			.pane-title::after {
+				content: '';
+				position: absolute;
+				left: 0;
+				bottom: 0;
+				height: 2px;
+				width: 4.5rem;
+				border-radius: 2px;
+				background: linear-gradient(90deg, var(--do-accent), transparent);
+			}
+
+			/* Cards e grupos de lista: tom levemente mais claro que o fundo. */
+			.card {
+				--bs-card-bg: var(--do-card);
+				--bs-card-border-color: var(--bs-border-color);
+			}
+			.card-header {
+				background: linear-gradient(90deg, rgba(0, 212, 255, 0.1), rgba(0, 212, 255, 0));
+				border-bottom: 1px solid var(--bs-border-color);
+			}
+			.list-group-item {
+				background-color: var(--do-card);
+			}
+
+			/* Abas: ativa em accent com sublinhado no mesmo tom. */
+			.nav-tabs {
+				border-bottom-color: var(--bs-border-color);
+			}
+			.nav-tabs .nav-link {
+				color: var(--bs-secondary-color);
+			}
+			.nav-tabs .nav-link:hover {
+				color: var(--bs-body-color);
+				border-color: var(--bs-border-color) var(--bs-border-color) transparent;
+			}
+			.nav-tabs .nav-link.active {
+				color: var(--do-accent);
+				font-weight: 600;
+				background-color: transparent;
+				border-color: var(--bs-border-color) var(--bs-border-color) var(--do-accent);
+			}
+
+			/* Badges da paleta. */
+			.badge-accent {
+				background: rgba(0, 212, 255, 0.14);
+				color: var(--do-accent);
+				border: 1px solid rgba(0, 212, 255, 0.35);
+			}
+			.badge-ok {
+				background: rgba(0, 255, 136, 0.12);
+				color: var(--do-success);
+				border: 1px solid rgba(0, 255, 136, 0.35);
+			}
+			.badge-warn {
+				background: rgba(255, 170, 0, 0.12);
+				color: var(--do-warning);
+				border: 1px solid rgba(255, 170, 0, 0.35);
+			}
+			.badge-danger {
+				background: rgba(255, 107, 107, 0.12);
+				color: var(--do-danger);
+				border: 1px solid rgba(255, 107, 107, 0.35);
+			}
+			.badge-soft {
+				background: rgba(139, 139, 167, 0.12);
+				color: var(--bs-secondary-color);
+				border: 1px solid var(--bs-border-color);
+			}
+
+			/* Diff stats: + verde, − vermelho, dígitos tabulares. */
+			.diff-plus {
+				color: var(--do-success);
+				font-variant-numeric: tabular-nums;
+			}
+			.diff-minus {
+				color: var(--do-danger);
+				font-variant-numeric: tabular-nums;
+			}
+
+			/* De-Para: cartões com borda indicando o lado da comparação. */
+			.depara-antes {
+				border-color: rgba(139, 139, 167, 0.45);
+			}
+			.depara-depois {
+				border-color: rgba(0, 255, 136, 0.35);
+			}
+
+			/* Timeline vertical: linha + marcador ciano com brilho sutil. */
+			.timeline {
+				position: relative;
+			}
+			.timeline-item {
+				position: relative;
+				padding-left: 1.4rem;
+				border-left: 2px solid var(--bs-border-color);
+			}
+			.timeline-item::before {
+				content: '';
+				position: absolute;
+				left: -0.42rem;
+				top: 0.3rem;
+				width: 0.7rem;
+				height: 0.7rem;
+				border-radius: 50%;
+				background: var(--do-accent);
+				box-shadow: 0 0 0.6rem rgba(0, 212, 255, 0.6);
+			}
+			.timeline-item:last-child {
+				border-left-color: transparent;
+			}
+
+			/* Bloco de código: espaço à direita para o botão de copiar não cobrir o texto. */
+			pre {
+				position: relative;
+				margin-bottom: 1rem;
+			}
+			pre code.hljs {
+				padding-right: 4rem;
+				border-radius: var(--bs-border-radius);
+				font-size: 0.875rem;
+			}
+
+			.copy-btn {
+				position: absolute;
+				top: 0.5rem;
+				right: 0.5rem;
+				opacity: 0.4;
+				transition: opacity 0.15s;
+			}
+			pre:hover .copy-btn,
+			.copy-btn:focus-visible {
+				opacity: 1;
+			}
+
+			/* Abrir o arquivo em #pane-x foca o painel (bom: o leitor de tela cai no
+     conteúdo), e o outline branco do navegador fica gritante. Anel discreto,
+     do tema, no lugar — tirar o indicador por completo quebraria quem navega
+     por teclado. */
+			.tab-pane:focus-visible {
+				outline: 0;
+				box-shadow: 0 0 0 0.2rem rgba(var(--bs-emphasis-color-rgb), 0.15);
+			}
+
+			/* Impressão/PDF: abre TODAS as abas, senão o papel sai com uma só. */
+			@media print {
+				.nav-tabs,
+				.copy-btn,
+				details,
+				.explainer-hero {
+					display: none !important;
+				}
+				.tab-content > .tab-pane {
+					display: block !important;
+					opacity: 1 !important;
+					page-break-inside: avoid;
+				}
+				.tab-pane::before {
+					content: attr(data-print-title);
+					display: block;
+					font-size: 1.25rem;
+					font-weight: 600;
+					margin: 1.5rem 0 0.5rem;
+				}
+			}
+		</style>
+	</head>
+
+	<body class="bg-body">
+		<nav class="navbar navbar-expand-lg sticky-top bg-body-tertiary">
+			<div class="container">
+				<span class="navbar-brand fw-semibold"
+					><i class="bi bi-diagram-3 brand-accent me-2"></i>deep-orchestrator
+					<span class="text-body-secondary fw-normal">· EXPLAINER</span></span
+				>
+				<span class="navbar-text small text-body-secondary d-none d-md-inline">v2.0.73 · 2026-08-06</span>
+			</div>
+		</nav>
+
+		<main class="container py-4" style="max-width: 62rem">
+			<header class="explainer-hero rounded-4 p-4 p-md-5 mb-4">
+				<span class="badge badge-accent mb-3"><i class="bi bi-clipboard-data me-1"></i>Relatório de execução</span>
+				<h1 class="display-6 fw-semibold text-white mb-2">O que aconteceu nesta execução</h1>
+				<p class="lead text-white-50 mb-3">
+					Modernização completa do storywell.games (Infinitum RPG): 7 sistemas de jogo implementados, migração total
+					para OpenRouter (DeepSeek V4 Pro), Atomic Design, i18n (6 idiomas), e 1815 testes passando.
+				</p>
+				<div class="d-flex flex-wrap gap-2">
+					<span class="badge badge-accent">v2.0.73</span>
+					<span class="badge badge-soft"><i class="bi bi-calendar3 me-1"></i>2026-08-06</span>
+					<span class="badge badge-soft"><i class="bi bi-git-branch me-1"></i>main</span>
+				</div>
+			</header>
+
+			<!-- ABAS
+       Regras que não podem ser quebradas:
+       · <ul role="tablist"> e cada <button role="tab">
+       · button.id  ←→  tabpanel.aria-labelledby
+       · button.data-bs-target ←→ #id do tabpanel (e aria-controls com o mesmo id, sem #)
+       · exatamente UM botão .active + UM painel .show.active
+       O Bootstrap já faz navegação por seta/Home/End no tablist; não reimplemente. -->
+			<ul class="nav nav-tabs" id="doc-tabs" role="tablist">
+				<li class="nav-item" role="presentation">
+					<button
+						class="nav-link active"
+						id="tab-visao"
+						data-bs-toggle="tab"
+						data-bs-target="#pane-visao"
+						type="button"
+						role="tab"
+						aria-controls="pane-visao"
+						aria-selected="true"
+					>
+						<i class="bi bi-eye me-1"></i>Visão geral
+					</button>
+				</li>
+				<li class="nav-item" role="presentation">
+					<button
+						class="nav-link"
+						id="tab-ondas"
+						data-bs-toggle="tab"
+						data-bs-target="#pane-ondas"
+						type="button"
+						role="tab"
+						aria-controls="pane-ondas"
+						aria-selected="false"
+					>
+						<i class="bi bi-layers me-1"></i>Ondas
+					</button>
+				</li>
+				<li class="nav-item" role="presentation">
+					<button
+						class="nav-link"
+						id="tab-arquivos"
+						data-bs-toggle="tab"
+						data-bs-target="#pane-arquivos"
+						type="button"
+						role="tab"
+						aria-controls="pane-arquivos"
+						aria-selected="false"
+					>
+						<i class="bi bi-files me-1"></i>Arquivos
+					</button>
+				</li>
+				<li class="nav-item" role="presentation">
+					<button
+						class="nav-link"
+						id="tab-depara"
+						data-bs-toggle="tab"
+						data-bs-target="#pane-depara"
+						type="button"
+						role="tab"
+						aria-controls="pane-depara"
+						aria-selected="false"
+					>
+						<i class="bi bi-arrow-left-right me-1"></i>De-Para
+					</button>
+				</li>
+				<li class="nav-item" role="presentation">
+					<button
+						class="nav-link"
+						id="tab-decisoes"
+						data-bs-toggle="tab"
+						data-bs-target="#pane-decisoes"
+						type="button"
+						role="tab"
+						aria-controls="pane-decisoes"
+						aria-selected="false"
+					>
+						<i class="bi bi-lightbulb me-1"></i>Decisões
+					</button>
+				</li>
+				<li class="nav-item" role="presentation">
+					<button
+						class="nav-link"
+						id="tab-timeline"
+						data-bs-toggle="tab"
+						data-bs-target="#pane-timeline"
+						type="button"
+						role="tab"
+						aria-controls="pane-timeline"
+						aria-selected="false"
+					>
+						<i class="bi bi-clock-history me-1"></i>Timeline
+					</button>
+				</li>
+			</ul>
+
+			<div class="tab-content border border-top-0 rounded-bottom p-4" id="doc-tabs-content">
+				<!-- ══════════════ ABA 1 · VISÃO GERAL ══════════════ -->
+				<div
+					class="tab-pane fade show active"
+					id="pane-visao"
+					role="tabpanel"
+					aria-labelledby="tab-visao"
+					tabindex="0"
+					data-print-title="Visão geral"
+				>
+					<h2 class="h4 pane-title">Resumo da execução</h2>
+					<p class="text-body-secondary">
+						Modernização completa do storywell.games (Infinitum RPG): 7 sistemas de jogo implementados, migração total
+						para OpenRouter (DeepSeek V4 Pro), Atomic Design, i18n (6 idiomas), e 1815 testes passando.
+					</p>
+
+					<div class="alert alert-primary d-flex gap-2" role="alert">
+						<i class="bi bi-info-circle-fill flex-shrink-0"></i>
+						<div>
+							<strong>O que é este documento:</strong> o EXPLAINER gerado pelo deep-orchestrator na fase COMMIT-FINAL,
+							ao fim de cada execução. Mostra o de-para (antes/depois) de tudo que foi feito: ondas, worktrees, arquivos
+							modificados, decisões autônomas e timeline.
+						</div>
+					</div>
+
+					<div class="row g-3">
+						<div class="col-6 col-lg-4">
+							<div class="card h-100 text-center">
+								<div class="card-body py-4">
+									<i class="bi bi-layers fs-3 stat-value"></i>
+									<div class="display-6 fw-bold stat-value">5</div>
+									<div class="text-body-secondary small">Ondas executadas</div>
+								</div>
+							</div>
+						</div>
+						<div class="col-6 col-lg-4">
+							<div class="card h-100 text-center">
+								<div class="card-body py-4">
+									<i class="bi bi-robot fs-3 stat-value"></i>
+									<div class="display-6 fw-bold stat-value">26</div>
+									<div class="text-body-secondary small">Sub-agentes</div>
+								</div>
+							</div>
+						</div>
+						<div class="col-6 col-lg-4">
+							<div class="card h-100 text-center">
+								<div class="card-body py-4">
+									<i class="bi bi-git-commit fs-3 stat-value"></i>
+									<div class="display-6 fw-bold stat-value">23</div>
+									<div class="text-body-secondary small">Commits (squash)</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<h2 class="h4 pane-title mt-5">Como este documento é gerado</h2>
+					<p>O orquestrador, na fase COMMIT-FINAL, gera o explainer a partir deste template:</p>
+					<pre><code class="language-bash"># Gera o explainer a partir do template
+./scripts/generate-explainer.sh &gt; EXPLAINER.html
+# Ou preenche manualmente os placeholders 2.0.73, 2026-08-06, main, ...</code></pre>
+					<p class="text-body-secondary small">
+						O template é <code>templates/html-explainer.html</code> — arquivo único, sem build: abre por file:// e
+						imprime em PDF com todas as abas.
+					</p>
+
+					<details class="mt-4">
+						<summary class="text-body-secondary">Placeholders usados na geração</summary>
+						<div class="table-responsive mt-2">
+							<table class="table table-sm align-middle">
+								<thead>
+									<tr>
+										<th scope="col">Placeholder</th>
+										<th scope="col">Onde aparece</th>
+										<th scope="col">Preenchido com</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<td><code>&#123;&#123;VERSION&#125;&#125;</code></td>
+										<td>Navbar, hero, rodapé</td>
+										<td>Versão do orquestrador</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;DATE&#125;&#125;</code></td>
+										<td>Navbar, hero, rodapé</td>
+										<td>Data da execução</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;BRANCH&#125;&#125;</code></td>
+										<td>Hero, rodapé</td>
+										<td>Branch principal</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;TASK_SUMMARY&#125;&#125;</code></td>
+										<td>Visão geral</td>
+										<td>Resumo da tarefa</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;TOTAL_WAVES&#125;&#125;</code></td>
+										<td>Cards de estatística</td>
+										<td>Número de ondas</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;TOTAL_AGENTS&#125;&#125;</code></td>
+										<td>Cards de estatística</td>
+										<td>Número de sub-agentes</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;TOTAL_COMMITS&#125;&#125;</code></td>
+										<td>Cards de estatística</td>
+										<td>Número de commits</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;WAVES_TABLE&#125;&#125;</code></td>
+										<td>Aba Ondas</td>
+										<td>Tabela HTML de ondas (Onda | Worktree | Tarefas | Commits | Status)</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;FILES_TABLE&#125;&#125;</code></td>
+										<td>Aba Arquivos</td>
+										<td>Tabela HTML de arquivos modificados (Arquivo | Tipo | Diff)</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;BEFORE_AFTER&#125;&#125;</code></td>
+										<td>Aba De-Para</td>
+										<td>Seções de de-para adicionais</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;DECISIONS&#125;&#125;</code></td>
+										<td>Aba Decisões</td>
+										<td>Lista de decisões autônomas</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;TIMELINE&#125;&#125;</code></td>
+										<td>Aba Timeline</td>
+										<td>Linha do tempo da execução</td>
+									</tr>
+									<tr>
+										<td><code>&#123;&#123;COMMITS_LIST&#125;&#125;</code></td>
+										<td>Aba Arquivos</td>
+										<td>Lista de commits squash</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					</details>
+				</div>
+
+				<!-- ══════════════ ABA 2 · ONDAS EXECUTADAS ══════════════ -->
+				<div
+					class="tab-pane fade"
+					id="pane-ondas"
+					role="tabpanel"
+					aria-labelledby="tab-ondas"
+					tabindex="0"
+					data-print-title="Ondas executadas"
+				>
+					<h2 class="h4 pane-title">Ondas executadas</h2>
+					<p>
+						Uma linha por sub-agente. Cada sub-agente trabalha numa worktree Git nomeada; a integração é squash-merge um
+						a um, com gate (build + testes) entre merges. Worktrees e branches <code>wt/*</code> são removidos ao fim de
+						cada onda.
+					</p>
+
+					<!-- WAVES_TABLE begin -->
+					<div class="table-responsive">
+						<table class="table table-hover align-middle">
+							<thead>
+								<tr>
+									<th scope="col">Onda</th>
+									<th scope="col">Worktrees</th>
+									<th scope="col">Tarefas</th>
+									<th scope="col" class="text-end">Squash Commits</th>
+									<th scope="col">Status</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td><span class="badge badge-accent">Onda 1</span></td>
+									<td>
+										<code>onda1-rpg-research</code> · <code>onda1-dead-code-purge</code> ·
+										<code>onda1-atomic-foundation</code> · <code>onda1-openrouter-pivot</code> ·
+										<code>onda1-provider-core</code> · <code>onda1-build-tooling</code> ·
+										<code>onda1-mechanics-spec</code>
+									</td>
+									<td>
+										Pesquisa RPG (39 fontes verificadas), expurgo de 2.819 LOC mortas, 14 átomos + 12 moléculas,
+										registry OpenRouter, providers com retry/jitter, tooling (ESLint/Prettier/CI), spec de 7 sistemas
+									</td>
+									<td class="text-end">10</td>
+									<td><span class="badge badge-ok">Concluída</span></td>
+								</tr>
+								<tr>
+									<td><span class="badge badge-accent">Onda 2</span></td>
+									<td>
+										<code>onda2-prep-types</code> · <code>onda2-game-systems</code> ·
+										<code>onda2-memory-persistence</code> · <code>onda2-prompts-rewrite</code> ·
+										<code>onda2-ai-modules</code> · <code>onda2-atomic-migration</code>
+									</td>
+									<td>
+										719 linhas de tipos, motor puro (99.70% cobertura), IndexedDB v3→v4, prompts reescritos (janela
+										100→12 mensagens), monolito quebrado em 13 módulos, organismos migrados
+									</td>
+									<td class="text-end">6</td>
+									<td><span class="badge badge-ok">Concluída</span></td>
+								</tr>
+								<tr>
+									<td><span class="badge badge-accent">Onda 3</span></td>
+									<td><code>onda3-audio-playback</code> · <code>onda3-turn-engine</code></td>
+									<td>
+										Áudio sob demanda com cache LRU, motor ligado ao turno, veto do Mestre implementado, 6 bugs
+										históricos corrigidos
+									</td>
+									<td class="text-end">2</td>
+									<td><span class="badge badge-ok">Concluída</span></td>
+								</tr>
+								<tr>
+									<td><span class="badge badge-accent">Onda 4</span></td>
+									<td><code>onda4-engine-gaps</code> · <code>onda4-app-shell</code></td>
+									<td>
+										Orçamento de cena por tipo, papel social inferido, derivePosition com 5 sinais, tela de chave
+										OpenRouter em 6 idiomas, ApiKeyContext
+									</td>
+									<td class="text-end">2</td>
+									<td><span class="badge badge-ok">Concluída</span></td>
+								</tr>
+								<tr>
+									<td><span class="badge badge-accent">Onda 5</span></td>
+									<td><code>onda4-fix-signals-e-errormodal</code> · <code>onda4-docs</code></td>
+									<td>
+										P1: sinais de posição ao resolveAction · P2: forcedPosition do veto · P3: ErrorModal migrado para
+										i18n OpenRouter · 18 docs atualizados com números medidos
+									</td>
+									<td class="text-end">2</td>
+									<td><span class="badge badge-ok">Concluída</span></td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<!-- WAVES_TABLE end -->
+
+					<p class="text-body-secondary small">
+						Exemplo demonstrativo — a geração substitui o bloco entre os marcadores pelos dados reais da execução.
+					</p>
+
+					<h3 class="h6 mt-4 text-body-secondary">Legenda de status</h3>
+					<div class="d-flex flex-wrap gap-2">
+						<span class="badge badge-ok">Concluída</span>
+						<span class="badge badge-warn">Parcial</span>
+						<span class="badge badge-danger">Bloqueada</span>
+					</div>
+				</div>
+
+				<!-- ══════════════ ABA 3 · ARQUIVOS MODIFICADOS ══════════════ -->
+				<div
+					class="tab-pane fade"
+					id="pane-arquivos"
+					role="tabpanel"
+					aria-labelledby="tab-arquivos"
+					tabindex="0"
+					data-print-title="Arquivos modificados"
+				>
+					<h2 class="h4 pane-title">Arquivos modificados</h2>
+					<p>
+						Diff stats da execução: <span class="diff-plus">+</span> linhas adicionadas,
+						<span class="diff-minus">−</span> removidas.
+					</p>
+
+					<!-- FILES_TABLE begin -->
+					<div class="table-responsive">
+						<table class="table table-hover align-middle">
+							<thead>
+								<tr>
+									<th scope="col">Arquivo</th>
+									<th scope="col">Tipo</th>
+									<th scope="col" class="text-end">Diff</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td><code>services/providers/**</code></td>
+									<td><span class="badge badge-ok">novo</span></td>
+									<td class="text-end diff-plus">+1.500</td>
+								</tr>
+								<tr>
+									<td><code>services/game/**</code></td>
+									<td><span class="badge badge-ok">novo</span></td>
+									<td class="text-end diff-plus">+1.200</td>
+								</tr>
+								<tr>
+									<td><code>services/ai/**</code> (13 módulos)</td>
+									<td><span class="badge badge-accent">refatorado</span></td>
+									<td class="text-end"><span class="diff-plus">+2.500</span> <span class="diff-minus">-2.400</span></td>
+								</tr>
+								<tr>
+									<td><code>services/ai/prompts/**</code></td>
+									<td><span class="badge badge-accent">reescrito</span></td>
+									<td class="text-end"><span class="diff-plus">+3.000</span> <span class="diff-minus">-1.800</span></td>
+								</tr>
+								<tr>
+									<td><code>components/atoms/**</code> (14 átomos)</td>
+									<td><span class="badge badge-ok">novo</span></td>
+									<td class="text-end diff-plus">+800</td>
+								</tr>
+								<tr>
+									<td><code>components/molecules/**</code> (12 moléculas)</td>
+									<td><span class="badge badge-ok">novo</span></td>
+									<td class="text-end diff-plus">+600</td>
+								</tr>
+								<tr>
+									<td><code>components/ErrorModal.tsx</code></td>
+									<td><span class="badge badge-accent">reescrito</span></td>
+									<td class="text-end"><span class="diff-plus">+60</span> <span class="diff-minus">-54</span></td>
+								</tr>
+								<tr>
+									<td><code>components/ActionInput/ActionInput.tsx</code></td>
+									<td><span class="badge badge-accent">corrigido</span></td>
+									<td class="text-end"><span class="diff-plus">+25</span> <span class="diff-minus">-8</span></td>
+								</tr>
+								<tr>
+									<td><code>hooks/useGameEngine.ts</code></td>
+									<td><span class="badge badge-accent">corrigido</span></td>
+									<td class="text-end"><span class="diff-plus">+22</span> <span class="diff-minus">-2</span></td>
+								</tr>
+								<tr>
+									<td><code>hooks/turnPipeline.ts</code></td>
+									<td><span class="badge badge-accent">modificado</span></td>
+									<td class="text-end"><span class="diff-plus">+80</span> <span class="diff-minus">-15</span></td>
+								</tr>
+								<tr>
+									<td><code>i18n/locales.ts</code></td>
+									<td><span class="badge badge-accent">expandido</span></td>
+									<td class="text-end diff-plus">+96</td>
+								</tr>
+								<tr>
+									<td><code>constants/models.ts</code></td>
+									<td><span class="badge badge-accent">reescrito</span></td>
+									<td class="text-end"><span class="diff-plus">+200</span> <span class="diff-minus">-150</span></td>
+								</tr>
+								<tr>
+									<td><code>App.tsx</code></td>
+									<td><span class="badge badge-accent">refatorado</span></td>
+									<td class="text-end"><span class="diff-plus">+15</span> <span class="diff-minus">-10</span></td>
+								</tr>
+								<tr>
+									<td><code>jest.config.js</code> + <code>eslint.config.js</code></td>
+									<td><span class="badge badge-ok">novo</span></td>
+									<td class="text-end diff-plus">+200</td>
+								</tr>
+								<tr>
+									<td><code>docs/**</code> (16 arquivos)</td>
+									<td><span class="badge badge-accent">atualizado</span></td>
+									<td class="text-end"><span class="diff-plus">+1.379</span> <span class="diff-minus">-542</span></td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<!-- FILES_TABLE end -->
+
+					<p class="text-body-secondary small">Exemplo demonstrativo — valores aproximados, substituídos na geração.</p>
+
+					<h2 class="h4 pane-title mt-4">Commits (squash)</h2>
+					<p>
+						Histórico final do branch principal: um commit squash por sub-agente. Nenhuma worktree ou branch
+						<code>wt/*</code> sobra ao final.
+					</p>
+
+					<!-- COMMITS_LIST begin -->
+					<ul class="list-group list-group-flush">
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">c66fd26</span>
+							<div>
+								<strong>Onda 4:</strong> app-shell — chave única do OpenRouter na tela, ApiKeyContext e i18n dos rótulos
+								novos
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">261e9a7</span>
+							<div>
+								<strong>Onda 4:</strong> engine-gaps — orçamento de cena por tipo, papel social inferido e posição
+								derivada de sinais reais
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">d46732a</span>
+							<div>
+								<strong>Onda 3:</strong> turn-engine — motor ligado ao turno, veto do Mestre, 6 bugs históricos
+								corrigidos
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">63737d9</span>
+							<div>
+								<strong>Onda 3:</strong> audio-playback — play sob demanda com cache, exclusão mútua, controles reais
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">21e896c</span>
+							<div>
+								<strong>Onda 2:</strong> ai-modules — monolito quebrado em 13 módulos, resolveAction com 6 graus
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">27ac773</span>
+							<div><strong>Onda 2:</strong> game-systems — motor puro (99.70% cobertura), 29 testes falsificáveis</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">f11ae17</span>
+							<div><strong>Onda 2:</strong> prompts-rewrite — janela de contexto 100→12, regras revogadas</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">819611b</span>
+							<div><strong>Onda 2:</strong> atomic-migration — organismos migrados, Tailwind hardcoded 430→1</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">7ec1037</span>
+							<div>
+								<strong>Onda 2:</strong> memory-persistence — IndexedDB v3→v4, memória episódica, cache de cenário
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">baeed24</span>
+							<div><strong>Onda 2:</strong> PREP — 719 linhas de tipos dos 7 sistemas congelados</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">1ea4925</span> ·
+							<span class="badge badge-soft font-monospace">2de2878</span> ·
+							<span class="badge badge-soft font-monospace">f7cad18</span> ·
+							<span class="badge badge-soft font-monospace">363adc4</span> ·
+							<span class="badge badge-soft font-monospace">470b796</span> ·
+							<span class="badge badge-soft font-monospace">adfe154</span> ·
+							<span class="badge badge-soft font-monospace">3aa3c27</span> ·
+							<span class="badge badge-soft font-monospace">fb4899b</span> ·
+							<span class="badge badge-soft font-monospace">34820bb</span> ·
+							<span class="badge badge-soft font-monospace">2a32b92</span>
+							<div><strong>Onda 1:</strong> 10 squash commits — fundação completa do projeto</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">dbe4838</span>
+							<div>
+								<strong>Onda 5:</strong> docs — documentação atualizada com números medidos, referências
+								OpenAI→OpenRouter
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3 align-items-start">
+							<span class="badge badge-soft font-monospace">ccd106a</span>
+							<div>
+								<strong>Onda 5:</strong> fix-signals-e-errormodal — P1 (sinais de posição), P2 (forcedPosition do veto),
+								P3 (ErrorModal i18n)
+							</div>
+						</li>
+					</ul>
+					<!-- COMMITS_LIST end -->
+
+					<p class="text-body-secondary small mt-2">
+						Exemplo demonstrativo — hashes fictícios, substituídos na geração.
+					</p>
+				</div>
+
+				<!-- ══════════════ ABA 4 · DE-PARA (BEFORE/AFTER) ══════════════ -->
+				<div
+					class="tab-pane fade"
+					id="pane-depara"
+					role="tabpanel"
+					aria-labelledby="tab-depara"
+					tabindex="0"
+					data-print-title="De-Para"
+				>
+					<h2 class="h4 pane-title">De-Para: o que mudou</h2>
+					<p>Comparação lado a lado entre o estado inicial do repositório e o estado final após a execução.</p>
+
+					<div class="row g-3 mb-4">
+						<div class="col-lg-6">
+							<div class="card h-100 depara-antes">
+								<div class="card-header"><i class="bi bi-arrow-left-circle me-1"></i><strong>Antes</strong></div>
+								<div class="card-body">
+									<p class="card-text text-body-secondary">
+										Estado inicial do repositório — apenas o skill de orquestração, sem recursos auxiliares.
+									</p>
+									<ul class="list-unstyled mb-0 d-grid gap-2">
+										<li>
+											<i class="bi bi-file-earmark-text me-2 text-body-secondary"></i><code>SKILL.md</code> — definição
+											do orquestrador (XML, fases, regras)
+										</li>
+										<li>
+											<i class="bi bi-file-earmark-text me-2 text-body-secondary"></i><code>README.md</code> —
+											documentação pública
+										</li>
+									</ul>
+								</div>
+							</div>
+						</div>
+						<div class="col-lg-6">
+							<div class="card h-100 depara-depois">
+								<div class="card-header"><i class="bi bi-arrow-right-circle me-1"></i><strong>Depois</strong></div>
+								<div class="card-body">
+									<p class="card-text text-body-secondary">
+										Estado final — três novos diretórios e o skill atualizado.
+									</p>
+									<ul class="list-unstyled mb-0 d-grid gap-2">
+										<li>
+											<i class="bi bi-terminal me-2 text-body-secondary"></i><code>scripts/</code> — brave-search.sh ·
+											check-brave-credits.sh
+										</li>
+										<li>
+											<i class="bi bi-file-earmark-text me-2 text-body-secondary"></i><code>prompts/</code> —
+											ecc-prompts.md · ecc-skills.md · search-prompts.md
+										</li>
+										<li>
+											<i class="bi bi-file-earmark-code me-2 text-body-secondary"></i><code>templates/</code> —
+											html-explainer.html
+										</li>
+										<li>
+											<i class="bi bi-gear me-2 text-body-secondary"></i><code>SKILL.md</code> — atualizado (ondas
+											ilimitadas, novos recursos)
+										</li>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- BEFORE_AFTER begin -->
+					<h3 class="h6 mt-4">Antes → Depois por capacidade</h3>
+					<div class="row g-3 mb-4">
+						<div class="col-lg-6">
+							<div class="card h-100 depara-antes">
+								<div class="card-header"><strong>Antes</strong></div>
+								<div class="card-body">
+									<ul class="list-unstyled mb-0 d-grid gap-2">
+										<li>OpenAI SDK no bundle (openai npm)</li>
+										<li>GPT-4.1 em 23 pontos hardcoded</li>
+										<li>100 mensagens por chamada (sem janela)</li>
+										<li>639 testes · zero mutation testing</li>
+										<li>Zero átomos de design system</li>
+										<li>2.819 LOC mortas</li>
+										<li>61 erros de TypeScript (invisíveis)</li>
+									</ul>
+								</div>
+							</div>
+						</div>
+						<div class="col-lg-6">
+							<div class="card h-100 depara-depois">
+								<div class="card-header"><strong>Depois</strong></div>
+								<div class="card-body">
+									<ul class="list-unstyled mb-0 d-grid gap-2">
+										<li>Fetch nativo + providers abstratos</li>
+										<li>DeepSeek V4 Pro via OpenRouter</li>
+										<li>12 mensagens com orçamento por tipo</li>
+										<li>1.815 testes · mutation testing letal</li>
+										<li>14 átomos + 12 moléculas</li>
+										<li>Zero código morto</li>
+										<li>25 erros (35 corrigidos)</li>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<h3 class="h6 mt-4">Gate: Antes → Depois</h3>
+					<div class="table-responsive">
+						<table class="table table-sm">
+							<thead>
+								<tr>
+									<th>Métrica</th>
+									<th>Antes</th>
+									<th>Depois</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td>Build (módulos)</td>
+									<td>1.847 (chunk único, 773 kB)</td>
+									<td>1.771 (code-splitting, 692 kB)</td>
+								</tr>
+								<tr>
+									<td>Testes</td>
+									<td>24 suítes · 639 testes</td>
+									<td>76 suítes · 1.815 testes · 53 snapshots</td>
+								</tr>
+								<tr>
+									<td>TypeScript</td>
+									<td>61 erros</td>
+									<td>25 erros</td>
+								</tr>
+								<tr>
+									<td>Lint</td>
+									<td>Inexistente</td>
+									<td>0 erros · 99 warnings (4 regras documentadas)</td>
+								</tr>
+								<tr>
+									<td>Format</td>
+									<td>Inexistente</td>
+									<td>Verde (gate invertido)</td>
+								</tr>
+								<tr>
+									<td>i18n</td>
+									<td>Inexistente</td>
+									<td>210 chaves × 6 idiomas</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<!-- BEFORE_AFTER end -->
+
+					<h2 class="h4 pane-title">Impacto</h2>
+					<p>O que cada mudança significa para quem usa o deep-orchestrator:</p>
+					<div class="list-group list-group-flush mb-4">
+						<div class="list-group-item d-flex gap-3 align-items-start">
+							<i class="bi bi-search fs-5 stat-value flex-shrink-0 mt-1"></i>
+							<div>
+								<strong>Busca Brave integrada</strong> — sub-agentes pesquisam na web direto do terminal (curl + API
+								Brave), sem depender de outras ferramentas.
+							</div>
+						</div>
+						<div class="list-group-item d-flex gap-3 align-items-start">
+							<i class="bi bi-credit-card-2-front fs-5 stat-value flex-shrink-0 mt-1"></i>
+							<div>
+								<strong>Créditos sob controle</strong> — o orquestrador consulta os créditos restantes da API antes de
+								disparar ondas longas.
+							</div>
+						</div>
+						<div class="list-group-item d-flex gap-3 align-items-start">
+							<i class="bi bi-shield-check fs-5 stat-value flex-shrink-0 mt-1"></i>
+							<div>
+								<strong>Execução confiável</strong> — contratos ECC (execução de código confiável) que os sub-agentes
+								seguem ao executar código.
+							</div>
+						</div>
+						<div class="list-group-item d-flex gap-3 align-items-start">
+							<i class="bi bi-chat-square-text fs-5 stat-value flex-shrink-0 mt-1"></i>
+							<div>
+								<strong>Busca padronizada</strong> — prompts de pesquisa consistentes entre sub-agentes
+								(search-prompts.md).
+							</div>
+						</div>
+						<div class="list-group-item d-flex gap-3 align-items-start">
+							<i class="bi bi-file-earmark-code fs-5 stat-value flex-shrink-0 mt-1"></i>
+							<div>
+								<strong>De-para visível</strong> — toda execução termina com um EXPLAINER.html legível (este documento).
+							</div>
+						</div>
+						<div class="list-group-item d-flex gap-3 align-items-start">
+							<i class="bi bi-gear fs-5 stat-value flex-shrink-0 mt-1"></i>
+							<div>
+								<strong>Processo documentado</strong> — ondas ilimitadas e o novo fluxo registrados no SKILL.md.
+							</div>
+						</div>
+					</div>
+
+					<h2 class="h4 pane-title">Novas capacidades</h2>
+					<div class="row g-3">
+						<div class="col-md-6 col-lg-4">
+							<div class="card h-100">
+								<div class="card-body">
+									<i class="bi bi-search fs-3 stat-value"></i>
+									<h3 class="h6 mt-2 mb-1">Busca Brave interna</h3>
+									<p class="small text-body-secondary mb-0">
+										Sub-agentes pesquisam na web via API Brave, direto do terminal — sem sair do fluxo.
+									</p>
+								</div>
+							</div>
+						</div>
+						<div class="col-md-6 col-lg-4">
+							<div class="card h-100">
+								<div class="card-body">
+									<i class="bi bi-shield-check fs-3 stat-value"></i>
+									<h3 class="h6 mt-2 mb-1">ECC prompts</h3>
+									<p class="small text-body-secondary mb-0">
+										Contratos de execução de código confiável que os sub-agentes seguem (ecc-prompts.md, ecc-skills.md).
+									</p>
+								</div>
+							</div>
+						</div>
+						<div class="col-md-6 col-lg-4">
+							<div class="card h-100">
+								<div class="card-body">
+									<i class="bi bi-infinity fs-3 stat-value"></i>
+									<h3 class="h6 mt-2 mb-1">Ondas ilimitadas</h3>
+									<p class="small text-body-secondary mb-0">
+										O plano não fica limitado a N ondas — a topologia das dependências manda.
+									</p>
+								</div>
+							</div>
+						</div>
+						<div class="col-md-6 col-lg-4">
+							<div class="card h-100">
+								<div class="card-body">
+									<i class="bi bi-credit-card-2-front fs-3 stat-value"></i>
+									<h3 class="h6 mt-2 mb-1">Verificação de créditos</h3>
+									<p class="small text-body-secondary mb-0">
+										Créditos da API Brave consultados antes de ondas longas — o orquestrador sabe quando parar.
+									</p>
+								</div>
+							</div>
+						</div>
+						<div class="col-md-6 col-lg-4">
+							<div class="card h-100">
+								<div class="card-body">
+									<i class="bi bi-file-earmark-code fs-3 stat-value"></i>
+									<h3 class="h6 mt-2 mb-1">HTML explainer</h3>
+									<p class="small text-body-secondary mb-0">
+										Este documento: o de-para (antes/depois) de tudo que foi feito na execução.
+									</p>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- ══════════════ ABA 5 · DECISÕES AUTÔNOMAS ══════════════ -->
+				<div
+					class="tab-pane fade"
+					id="pane-decisoes"
+					role="tabpanel"
+					aria-labelledby="tab-decisoes"
+					tabindex="0"
+					data-print-title="Decisões autônomas"
+				>
+					<h2 class="h4 pane-title">Premissas inferidas sem perguntar</h2>
+					<p>
+						O orquestrador opera em autonomia total: nenhuma pergunta foi feita ao usuário. Toda premissa assumida fica
+						registrada aqui — para revisão e reprodutibilidade.
+					</p>
+
+					<!-- DECISIONS begin -->
+					<h2 class="h4 pane-title">Decisões autônomas (R2)</h2>
+					<ul class="list-group list-group-flush">
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-1-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Duas chaves, uma primária.</strong> Tela inicial pede OpenRouter (obrigatória;
+								texto+imagem+voz). OpenCode Zen faz só texto — provado empiricamente (rota /images/generations → 404).
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-2-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Camada de provider abstrata.</strong> services/providers/ com adapters atrás de interface única.
+								Elimina acoplamento direto ao SDK openai.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-3-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Degradação graciosa.</strong> Sem chave OpenRouter: imagem desabilitada com placeholder; TTS cai
+								para Web Speech API nativa.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-4-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Áudio sob demanda.</strong> Botão ▶ por mensagem. Nunca autoplay (política mobile + custo).
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-5-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Atomic Design.</strong> components/atoms|molecules|organisms|templates|pages. Tailwind hardcoded
+								430→1.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-6-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Motor puro.</strong> services/game/ sem React, sem rede, sem Date.now, sem Math.random. 99.70%
+								de cobertura.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-7-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Imagem chinesa.</strong> qwen/qwen-image-3 ($0.030/img) → seedream-4.5 → qwen-image-3-pro →
+								gemini-3.1-flash-image (disjuntor). Preços reais do catálogo OpenRouter.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<i class="bi bi-8-circle fs-5 stat-value"></i>
+							<div>
+								<strong>Números medidos, não inventados.</strong> Todo número na documentação foi verificado com comando
+								real. O projeto teve docs mentindo sobre a versão por 2 versões.
+							</div>
+						</li>
+					</ul>
+					<!-- DECISIONS end -->
+
+					<p class="text-body-secondary small mt-2">
+						Exemplo demonstrativo — a geração substitui o bloco entre os marcadores pelas decisões reais da execução.
+					</p>
+				</div>
+
+				<!-- ══════════════ ABA 6 · TIMELINE ══════════════ -->
+				<div
+					class="tab-pane fade"
+					id="pane-timeline"
+					role="tabpanel"
+					aria-labelledby="tab-timeline"
+					tabindex="0"
+					data-print-title="Timeline"
+				>
+					<h2 class="h4 pane-title">Linha do tempo da execução</h2>
+					<p>As quatro fases do orquestrador e o que aconteceu em cada uma.</p>
+
+					<!-- TIMELINE begin -->
+					<h2 class="h4 pane-title">Linha do tempo</h2>
+					<ul class="list-group list-group-flush">
+						<li class="list-group-item d-flex gap-3">
+							<span class="badge badge-accent">2026-08-05 AM</span>
+							<div>
+								<strong>Onda 1 — Fundação.</strong> 7 sub-agentes em paralelo. Pesquisa RPG com 39 URLs testadas uma a
+								uma. Dead code purge (2.819 LOC). 14 átomos + 12 moléculas. Registry OpenRouter. ESLint/Prettier/CI.
+								Spec de 7 sistemas.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<span class="badge badge-accent">2026-08-05 PM</span>
+							<div>
+								<strong>Onda 2 — Motor e Dados.</strong> 6 sub-agentes. Tipos congelados. Motor puro (99.70% coverage).
+								IndexedDB v3→v4. Prompts reescritos. Monolito quebrado em 13 módulos.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<span class="badge badge-accent">2026-08-05 Noite</span>
+							<div>
+								<strong>Onda 3 — Integração.</strong> 2 sub-agentes. Áudio sob demanda. Motor ligado ao turno. 6 bugs
+								históricos corrigidos (resultado engolido, escrita dupla, corrida de turnos).
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<span class="badge badge-accent">2026-08-05 Madrugada</span>
+							<div>
+								<strong>Onda 4 — Fechamento.</strong> 2 sub-agentes. Orçamento de cena por tipo. Papel social inferido.
+								Posição derivada de sinais reais. Tela de chave OpenRouter em 6 idiomas.
+							</div>
+						</li>
+						<li class="list-group-item d-flex gap-3">
+							<span class="badge badge-accent">2026-08-06 Manhã</span>
+							<div>
+								<strong>Onda 5 — Fechamento Real.</strong> 2 sub-agentes + 1 fix. P1 (sinais de posição). P2
+								(forcedPosition). P3 (ErrorModal i18n). 18 docs atualizados com números medidos.
+							</div>
+						</li>
+					</ul>
+					<!-- TIMELINE end -->
+
+					<p class="text-body-secondary small mt-3">
+						Exemplo demonstrativo — a geração substitui o bloco entre os marcadores pela timeline real da execução.
+					</p>
+				</div>
+			</div>
+
+			<footer class="text-body-secondary small border-top mt-5 pt-3">
+				Gerado por <strong>deep-orchestrator</strong> v2.0.73 · 2026-08-06 · branch main. Documento de arquivo único —
+				salve, abra com duplo clique ou imprima em PDF (todas as abas entram no papel).
+			</footer>
+		</main>
+
+		<script
+			src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+			integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+			crossorigin="anonymous"
+		></script>
+		<script
+			src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"
+			integrity="sha384-RH2xi4eIQ/gjtbs9fUXM68sLSi99C7ZWBRX1vDrVv6GQXRibxXLbwO2NGZB74MbU"
+			crossorigin="anonymous"
+		></script>
+
+		<script>
+			/* ── runtime do documento ────────────────────────────────────────────────────
+   Copie este bloco inteiro, sem editar. Ele faz três coisas:
+   1. guarda o código-fonte cru ANTES de qualquer transformação (para o copiar);
+   2. destaca a sintaxe e injeta o botão de copiar;
+   3. liga as abas ao #hash da URL, nos dois sentidos.
+   ────────────────────────────────────────────────────────────────────────── */
+			(function () {
+				'use strict';
+
+				// 1. Fonte cru primeiro. Depois do highlight o DOM ganha <span>; textContent ainda
+				//    devolve o texto certo, mas plugins de numeração de linha o contaminam. Guardar
+				//    antes é a única versão que nunca mente.
+				var sources = new WeakMap();
+				document.querySelectorAll('pre > code').forEach(function (code) {
+					sources.set(code, code.textContent.replace(/\n$/, ''));
+				});
+
+				// 2. Highlight. Declare sempre a linguagem na classe: a auto-detecção erra em
+				//    trechos curtos (o mesmo snippet vira "ruby" numa aba e "perl" na outra).
+				if (window.hljs) hljs.highlightAll();
+
+				// Copiar. navigator.clipboard exige contexto seguro; em file:// o comportamento
+				// varia por navegador, então o fallback com execCommand não é opcional.
+				function copyText(text) {
+					if (navigator.clipboard && window.isSecureContext) {
+						return navigator.clipboard.writeText(text).then(
+							function () {
+								return true;
+							},
+							function () {
+								return legacyCopy(text);
+							}
+						);
+					}
+					return Promise.resolve(legacyCopy(text));
+				}
+
+				function legacyCopy(text) {
+					var ta = document.createElement('textarea');
+					ta.value = text;
+					ta.setAttribute('readonly', '');
+					// position:fixed + opacity:0 evita que a página role até o textarea.
+					ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+					document.body.appendChild(ta);
+					ta.select();
+					ta.setSelectionRange(0, ta.value.length); // iOS ignora select() sozinho
+					var ok = false;
+					try {
+						ok = document.execCommand('copy');
+					} catch (e) {
+						ok = false;
+					}
+					document.body.removeChild(ta);
+					return ok;
+				}
+
+				document.querySelectorAll('pre > code').forEach(function (code) {
+					var pre = code.parentElement;
+					var btn = document.createElement('button');
+					btn.type = 'button';
+					btn.className = 'btn btn-sm btn-outline-secondary copy-btn';
+					btn.innerHTML = '<i class="bi bi-clipboard"></i>';
+					btn.setAttribute('aria-label', 'Copiar código');
+					btn.addEventListener('click', function () {
+						copyText(sources.get(code) || code.textContent).then(function (ok) {
+							btn.innerHTML = ok ? '<i class="bi bi-check-lg"></i>' : '<i class="bi bi-x-lg"></i>';
+							btn.classList.toggle('btn-outline-success', ok);
+							btn.classList.toggle('btn-outline-danger', !ok);
+							btn.classList.remove('btn-outline-secondary');
+							setTimeout(function () {
+								btn.innerHTML = '<i class="bi bi-clipboard"></i>';
+								btn.className = 'btn btn-sm btn-outline-secondary copy-btn';
+							}, 1500);
+						});
+					});
+					pre.appendChild(btn);
+				});
+
+				// 3. Aba ↔ URL. Sem isto, mandar "olha a aba De-Para" exige explicar o clique.
+				var tabs = document.querySelectorAll('[data-bs-toggle="tab"]');
+				if (!tabs.length) return;
+
+				function activateFromHash() {
+					var hash = window.location.hash;
+					if (!hash || hash.length < 2) return;
+					var target = document.querySelector(hash);
+					if (!target) return;
+					// O #hash pode apontar para o painel OU para um título dentro dele.
+					var pane = target.closest('.tab-pane') || (target.classList.contains('tab-pane') ? target : null);
+					if (!pane) return;
+					var trigger = document.querySelector('[data-bs-target="#' + CSS.escape(pane.id) + '"]');
+					if (trigger) bootstrap.Tab.getOrCreateInstance(trigger).show();
+					// O navegador já tentou rolar até o alvo — e falhou, porque naquele instante o
+					// painel ainda era display:none. Agora que apareceu, role de novo: sem isto a
+					// página abre num scroll intermediário, com as abas escondidas atrás da navbar.
+					var scrollTo = target !== pane ? target : (trigger && trigger.closest('[role="tablist"]')) || pane;
+					requestAnimationFrame(function () {
+						scrollTo.scrollIntoView({ block: 'start' });
+					});
+				}
+
+				tabs.forEach(function (t) {
+					t.addEventListener('shown.bs.tab', function (e) {
+						var id = (e.target.getAttribute('data-bs-target') || '').slice(1);
+						// replaceState, não location.hash: mudar o hash direto faz a página pular.
+						if (id) history.replaceState(null, '', '#' + id);
+					});
+				});
+
+				window.addEventListener('hashchange', activateFromHash);
+				activateFromHash();
+			})();
+		</script>
+	</body>
+</html>
