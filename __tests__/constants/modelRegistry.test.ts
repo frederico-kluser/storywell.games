@@ -212,7 +212,11 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 		});
 
 		it('a cadeia de voz está na ordem declarada', () => {
-			expect([...SPEECH_MODEL_CHAIN]).toEqual(['openai/gpt-audio-mini', 'openai/gpt-audio']);
+			expect([...SPEECH_MODEL_CHAIN]).toEqual([
+				'hexgrad/kokoro-82m',
+				'microsoft/mai-voice-2-flash',
+				'qwen/qwen-audio-3.0-tts-flash',
+			]);
 		});
 
 		it('a transcrição tem principal e reserva, de fornecedores diferentes', () => {

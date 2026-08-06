@@ -50,6 +50,7 @@ describe('services/providers — roteamento por capacidade', () => {
 		global.fetch = jest.fn();
 		localStorage.clear();
 		jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		jest.spyOn(console, 'info').mockImplementation(() => undefined);
 	});
 
 	afterEach(() => jest.restoreAllMocks());
@@ -363,8 +364,8 @@ describe('services/providers — roteamento por capacidade', () => {
 			const result = await synthesizeSpeech('era uma vez', BOTH);
 
 			expect(result.audioBase64).toBe('SUQz');
-			expect(bodyOf(0).model).toBe('openai/gpt-audio-mini');
-			expect(bodyOf(1).model).toBe('openai/gpt-audio');
+			expect(bodyOf(0).model).toBe('hexgrad/kokoro-82m');
+			expect(bodyOf(1).model).toBe('microsoft/mai-voice-2-flash');
 		});
 	});
 

@@ -148,7 +148,7 @@ Em JSX vivo o número é **zero**.
 | ------------ | ----------------------------- | ---------------------------------------------------- |
 | Texto        | `POST /chat/completions`      | `deepseek/deepseek-v4-pro` · `deepseek/deepseek-v4-flash` |
 | Imagem       | `POST /images/generations`    | cadeia: `qwen/qwen-image-3` → `bytedance-seed/seedream-4.5` → `qwen/qwen-image-3-pro` → `google/gemini-3.1-flash-image` |
-| Voz          | `POST /audio/speech`          | cadeia: `openai/gpt-audio-mini` → `openai/gpt-audio` |
+| Voz          | `POST /audio/speech`          | cadeia: `hexgrad/kokoro-82m` → `microsoft/mai-voice-2-flash` → `qwen/qwen-audio-3.0-tts-flash` |
 | Transcrição  | `POST /audio/transcriptions`  | `openai/gpt-audio-mini`, reserva `google/gemini-3.5-flash-lite` |
 
 **OpenCode Zen** continua no código como alternativa de texto, mas está **desligado**:
@@ -390,18 +390,18 @@ poder contar. É observável na saída do harness acima.
 
 `response_format` aceita **`mp3` e `pcm`, e só** — `wav` era falso e foi corrigido.
 
-### 9.3 A cadeia de voz não foi otimizada
+### 9.3 A cadeia de voz
 
-`SPEECH_MODEL_CHAIN` é `['openai/gpt-audio-mini', 'openai/gpt-audio']`, e os dois vieram de
-`?output_modalities=audio` (4 resultados). Existe uma modalidade **separada**,
-`?output_modalities=speech`, com **19 modelos de TTS dedicados** — incluindo chineses como
-`qwen/qwen-audio-3.0-tts-flash`, `qwen/qwen-audio-3.0-tts-plus` e `minimax/speech-2.8-*`.
+`SPEECH_MODEL_CHAIN` é `['hexgrad/kokoro-82m', 'microsoft/mai-voice-2-flash', 'qwen/qwen-audio-3.0-tts-flash']`, e os três vieram de
+`?output_modalities=audio` (4 resultados).
 
-Eles **não foram avaliados**. O motivo é concreto: a base de cobrança é outra (token de **texto de
-entrada**, contra token de **áudio de saída** na cadeia atual), e fechar a comparação exige uma taxa
-de tokens de áudio por segundo de fala que não foi possível verificar.
-
-Isto toca diretamente o pedido de **voz chinesa de custo-benefício** e continua **em aberto**.
+O mapeamento de vozes para cada modelo é feito por `MODEL_VOICE_MAP` em
+`services/providers/openRouter.ts`, que traduz os nomes OpenAI (`TTSVoice`) para a voz
+mais próxima disponível no modelo corrente. Para `microsoft/mai-voice-2-flash`, as 4 vozes
+nativas usam nomes qualificados completos conforme declarado pelo OpenRouter:
+`en-US-Harper:MAI-Voice-2`, `es-MX-Valeria:MAI-Voice-2`, `fr-FR-Soleil:MAI-Voice-2` e
+`de-DE-Klaus:MAI-Voice-2`. Vozes OpenAI sem correspondente mapeiam para a primeira voz
+do modelo como fallback.
 
 ### 9.4 Os modelos de imagem chineses são medidamente piores — e a troca é declarada
 

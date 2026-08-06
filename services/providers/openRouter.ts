@@ -59,7 +59,7 @@ const PROVIDER: ProviderId = 'openrouter';
 const APP_REFERER = 'https://storywell.games';
 const APP_TITLE = 'storywell.games';
 
-/** Vozes do conjunto OpenAI, que é o que `openai/gpt-audio*` expõe. */
+/** Vozes do conjunto OpenAI — mantidas para compatibilidade com o tipo `TTSVoice` de `utils/ai.ts`. A tradução para o modelo corrente é feita por `translateVoice`. */
 export const OPENROUTER_VOICES = [
 	'alloy',
 	'ash',
@@ -74,6 +74,74 @@ export const OPENROUTER_VOICES = [
 	'verse',
 ] as const;
 
+/**
+ * Tradução de vozes OpenAI → modelo específico.
+ *
+ * O tipo `TTSVoice` em `utils/ai.ts` é um enum fechado com nomes da OpenAI
+ * (alloy, ash, ballad, ...). Cada modelo TTS tem seu próprio conjunto de vozes,
+ * completamente diferente. Este mapa traduz os nomes OpenAI para a voz mais
+ * próxima disponível no modelo corrente, SEM alterar o contrato público de
+ * `TTSVoice` nem tocar em `utils/ai.ts`.
+ *
+ * Mapeamento para `hexgrad/kokoro-82m` (55 vozes, 8 idiomas):
+ *   Prefijos: af=AmericanFemale, am=AmericanMale, bf=BritishFemale, bm=BritishMale,
+ *   pf=PortugueseFemale(BR), pm=PortugueseMale(BR)
+ *
+ * Mapeamento para `microsoft/mai-voice-2-flash` (4 vozes):
+ *   en-US-Harper:MAI-Voice-2, es-MX-Valeria:MAI-Voice-2,
+ *   fr-FR-Soleil:MAI-Voice-2, de-DE-Klaus:MAI-Voice-2
+ *
+ * Mapeamento para `qwen/qwen-audio-3.0-tts-flash` (2 vozes):
+ *   loongjohn, longanhuan_v3.6
+ *
+ * Vozes OpenAI sem correspondência mapeiam para a primeira voz do modelo (default).
+ */
+const MODEL_VOICE_MAP: Record<string, Record<string, string>> = {
+	'hexgrad/kokoro-82m': {
+		alloy: 'af_bella',
+		echo: 'af_nicole',
+		fable: 'bf_emma',
+		onyx: 'am_adam',
+		nova: 'af_sarah',
+		shimmer: 'af_sky',
+		ash: 'am_michael',
+		sage: 'bf_isabella',
+		coral: 'bm_george',
+		verse: 'bm_lewis',
+		ballad: 'pf_dora',
+	},
+	'microsoft/mai-voice-2-flash': {
+		alloy: 'en-US-Harper:MAI-Voice-2',
+		echo: 'es-MX-Valeria:MAI-Voice-2',
+		fable: 'fr-FR-Soleil:MAI-Voice-2',
+		onyx: 'de-DE-Klaus:MAI-Voice-2',
+		nova: 'en-US-Harper:MAI-Voice-2',
+		shimmer: 'en-US-Harper:MAI-Voice-2',
+		ash: 'en-US-Harper:MAI-Voice-2',
+		sage: 'en-US-Harper:MAI-Voice-2',
+		coral: 'en-US-Harper:MAI-Voice-2',
+		verse: 'en-US-Harper:MAI-Voice-2',
+		ballad: 'en-US-Harper:MAI-Voice-2',
+	},
+	'qwen/qwen-audio-3.0-tts-flash': {
+		alloy: 'loongjohn',
+		echo: 'loongjohn',
+		fable: 'loongjohn',
+		nova: 'longanhuan_v3.6',
+		shimmer: 'longanhuan_v3.6',
+		ash: 'loongjohn',
+		sage: 'loongjohn',
+		coral: 'longanhuan_v3.6',
+		verse: 'loongjohn',
+		ballad: 'longanhuan_v3.6',
+		onyx: 'loongjohn',
+	},
+};
+
+/** Traduz uma voz OpenAI para a voz do modelo, ou devolve a voz original se o modelo for desconhecido. */
+const translateVoice = (model: string, voice: string): string => {
+	return MODEL_VOICE_MAP[model]?.[voice] ?? voice;
+};
 /**
  * O OpenRouter aceita a razão de aspecto como string `L:A`.
  *
@@ -495,8 +563,12 @@ export const createOpenRouterProvider = (
 		// fosse recusada com 400 dava para descobrir sozinho, mas ela some calada.
 		const dropped = unsupportedSpeechDirectives(request);
 		if (dropped.length > 0) {
-			console.warn(
-				`🔊 [OpenRouter] /audio/speech não aceita estes campos e eles NÃO foram aplicados: ${dropped.join(', ')}. ` +
+			// console.info em vez de warn: o código já documenta que /audio/speech
+			// não aceita `instructions` — repetir o aviso a cada chamada flooda o
+			// console sem benefício. O campo `unsupportedDirectives` na resposta
+			// permite que a UI exponha a limitação se quiser.
+			console.info(
+				`🔊 [OpenRouter] /audio/speech descartou estes campos (não foram aplicados): ${dropped.join(', ')}. ` +
 					'A rota só recebe model, input, voice e response_format.'
 			);
 		}
@@ -512,7 +584,7 @@ export const createOpenRouterProvider = (
 				body: JSON.stringify({
 					model: request.model,
 					input: request.text,
-					voice: request.voice,
+					voice: translateVoice(request.model, request.voice),
 					response_format: 'mp3',
 				}),
 			},

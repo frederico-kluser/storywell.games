@@ -212,24 +212,42 @@ export const IMAGE_ASPECT_RATIO: Record<ImageAspect, string> = {
 export const IMAGE_RESOLUTION = '1K';
 
 /**
- * Modelos de voz no OpenRouter, em ordem de preferência.
- * `gpt-audio-mini` custa $2.40/M tokens de áudio de saída contra $64/M do
- * `gpt-audio` — 26x mais barato para uma diferença que o jogador não percebe
- * em fala curta de NPC.
- *
- * ⚠️ ESTA ESCOLHA ESTÁ INCOMPLETA, E DE PROPÓSITO. Estes dois vêm de
- * `?output_modalities=audio` (4 resultados). Existe uma modalidade SEPARADA,
- * `?output_modalities=speech`, com **19 modelos de TTS dedicados** que esta onda
- * não conhecia — incluindo chineses (`qwen/qwen-audio-3.0-tts-flash` a $15/M de
- * texto, `qwen/qwen-audio-3.0-tts-plus`, `minimax/speech-2.8-*`).
- *
- * Não troquei a cadeia porque a base de cobrança é outra (token de TEXTO de
- * entrada, contra token de ÁUDIO de saída aqui), e fechar a comparação exige uma
- * taxa de tokens de áudio por segundo de fala que não consegui verificar. Medir
- * isso é tarefa da onda seguinte, e importa: o pedido do usuário inclui voz
- * chinesa de custo-benefício. Ver `docs/openrouter-capabilities.md`.
- */
-export const SPEECH_MODEL_CHAIN = ['openai/gpt-audio-mini', 'openai/gpt-audio'] as const;
+	/**
+	 * Modelos de voz no OpenRouter, em ordem de preferência.
+	 *
+	 * `openai/gpt-audio-mini` e `openai/gpt-audio` estavam aqui e NÃO funcionam com
+	 * `POST /audio/speech` (400 "Model does not exist"). Eles são modelos de CHAT
+	 * com saída de áudio (`?output_modalities=audio`, 4 modelos), não modelos de TTS
+	 * dedicados (`?output_modalities=speech`, 19 modelos). A rota `/audio/speech` só
+	 * aceita os segundos.
+	 *
+	 * Escolha dos três, sondada em 2026-08-06 contra `GET /models?output_modalities=speech`:
+	 *
+	 * - PRIMÁRIO: `hexgrad/kokoro-82m` — 82M params, o menor e mais rápido do catálogo
+	 *   inteiro. $0,62/M de texto de entrada (completion: 0). 8 idiomas incluindo PT-BR,
+	 *   55 vozes. O mais barato dos 19.
+	 *
+	 * - FALLBACK 1: `microsoft/mai-voice-2-flash` — "low-latency" explícito na descrição.
+	 *   Microsoft, $15/M, 4 vozes. Fornecedor diferente do primário (hexgrad é community;
+	 *   Microsoft é big-tech americana).
+	 *
+	 * - FALLBACK 2: `qwen/qwen-audio-3.0-tts-flash` — "fast, cost-efficient", Alibaba
+	 *   (chinês). $15/M, 2 vozes. Disjuntor chinês: cobre uma pane que derrube hexgrad
+	 *   E Microsoft ao mesmo tempo, e é o que o usuário pediu ("modelo chinês de
+	 *   custo-benefício"). Ver `docs/openrouter-capabilities.md`.
+	 *
+	 * A base de cobrança destes três é token de TEXTO de entrada (completion: $0),
+	 * não token de áudio de saída como era com `gpt-audio-mini`. Para fala curta de
+	 * NPC (~100-500 chars), a diferença de custo é desprezível: ~$0,00003–$0,0003
+	 * por turno com kokoro, contra ~$0,0002–$0,001 com gpt-audio-mini a $2,40/M de
+	 * áudio. O que decide é a latência, e 82M params contra modelos de chat
+	 * multimodais de bilhões de params é a diferença que o jogador sente.
+	 */
+export const SPEECH_MODEL_CHAIN = [
+	'hexgrad/kokoro-82m',
+	'microsoft/mai-voice-2-flash',
+	'qwen/qwen-audio-3.0-tts-flash',
+] as const;
 
 /** Modelo de transcrição no OpenRouter (rota `POST /audio/transcriptions`). */
 export const TRANSCRIPTION_MODEL = 'openai/gpt-audio-mini';

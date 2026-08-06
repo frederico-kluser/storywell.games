@@ -84,6 +84,7 @@ describe('services/providers/openRouter', () => {
 	beforeEach(() => {
 		global.fetch = jest.fn();
 		jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		jest.spyOn(console, 'info').mockImplementation(() => undefined);
 	});
 
 	afterEach(() => jest.restoreAllMocks());
@@ -214,7 +215,7 @@ describe('services/providers/openRouter', () => {
 			(global.fetch as jest.Mock).mockResolvedValue(binaryResponse(200, [73, 68, 51, 4]));
 
 			const result = await provider.synthesizeSpeech(
-				{ text: 'olá mundo', model: 'openai/gpt-audio-mini', voice: 'nova' },
+				{ text: 'olá mundo', model: 'hexgrad/kokoro-82m', voice: 'nova' },
 				creds
 			);
 
@@ -224,16 +225,16 @@ describe('services/providers/openRouter', () => {
 			const [url, init] = callArgs(0);
 			expect(url).toBe('https://openrouter.ai/api/v1/audio/speech');
 			expect(JSON.parse(init.body)).toEqual({
-				model: 'openai/gpt-audio-mini',
+				model: 'hexgrad/kokoro-82m',
 				input: 'olá mundo',
-				voice: 'nova',
+				voice: 'af_sarah',
 				response_format: 'mp3',
 			});
 		});
 
 		it('aceita também a variante JSON com base64', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { audio: 'SUQz' }));
-			const result = await provider.synthesizeSpeech({ text: 'x', model: 'openai/gpt-audio', voice: 'alloy' }, creds);
+			const result = await provider.synthesizeSpeech({ text: 'x', model: 'hexgrad/kokoro-82m', voice: 'alloy' }, creds);
 			expect(result.audioBase64).toBe('SUQz');
 		});
 
@@ -286,7 +287,7 @@ describe('services/providers/openRouter', () => {
 			expect(
 				unsupportedSpeechDirectives({
 					text: 'x',
-					model: 'openai/gpt-audio',
+					model: 'hexgrad/kokoro-82m',
 					voice: 'nova',
 					instructions: 'Fale com raiva contida.',
 					language: 'pt-BR',
@@ -302,18 +303,18 @@ describe('services/providers/openRouter', () => {
 			(global.fetch as jest.Mock).mockResolvedValue(binaryResponse(200, [73, 68, 51, 4]));
 
 			await provider.synthesizeSpeech(
-				{ text: 'olá', model: 'openai/gpt-audio', voice: 'nova', instructions: 'Sussurre.' },
+				{ text: 'olá', model: 'hexgrad/kokoro-82m', voice: 'nova', instructions: 'Sussurre.' },
 				creds
 			);
 
-			expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('instructions="Sussurre."'));
+			expect(console.info).toHaveBeenCalledWith(expect.stringContaining('instructions="Sussurre."'));
 		});
 
 		it('devolve as direções descartadas na resposta, para a UI poder contar', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(binaryResponse(200, [73, 68, 51, 4]));
 
 			const result = await provider.synthesizeSpeech(
-				{ text: 'olá', model: 'openai/gpt-audio', voice: 'nova', instructions: 'Sussurre.', language: 'pt-BR' },
+				{ text: 'olá', model: 'hexgrad/kokoro-82m', voice: 'nova', instructions: 'Sussurre.', language: 'pt-BR' },
 				creds
 			);
 
@@ -325,7 +326,7 @@ describe('services/providers/openRouter', () => {
 
 			const result = await provider.synthesizeSpeech({ text: 'olá', model: 'm', voice: 'nova' }, creds);
 
-			expect(console.warn).not.toHaveBeenCalled();
+			expect(console.info).not.toHaveBeenCalled();
 			expect(result.unsupportedDirectives).toBeUndefined();
 		});
 
