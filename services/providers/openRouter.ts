@@ -90,8 +90,7 @@ const requireKey = (credentials: ProviderCredentials): string => {
 	if (!key) {
 		throw new ProviderError({
 			kind: 'unsupported',
-			message:
-				'[openrouter] nenhuma chave OpenRouter configurada — imagem e voz por API ficam indisponíveis',
+			message: '[openrouter] nenhuma chave OpenRouter configurada — imagem e voz por API ficam indisponíveis',
 			provider: PROVIDER,
 			retryable: false,
 		});
@@ -221,7 +220,7 @@ const FULL_BODY: OpenRouterBodyFlags = { includeReasoning: true, includeJsonSche
 
 export const buildOpenRouterChatBody = (
 	request: TextRequest,
-	flags: OpenRouterBodyFlags = FULL_BODY,
+	flags: OpenRouterBodyFlags = FULL_BODY
 ): Record<string, unknown> => {
 	const body: Record<string, unknown> = {
 		model: request.model,
@@ -310,14 +309,11 @@ export interface OpenRouterOptions {
 }
 
 export const createOpenRouterProvider = (
-	options: OpenRouterOptions = {},
+	options: OpenRouterOptions = {}
 ): TextProvider & ImageProvider & SpeechProvider & TranscriptionProvider => {
 	const base = PROVIDER_BASE_URLS.openRouter;
 
-	const requestOptions = (request: {
-		signal?: AbortSignal;
-		label?: string;
-	}): RequestOptions => ({
+	const requestOptions = (request: { signal?: AbortSignal; label?: string }): RequestOptions => ({
 		provider: PROVIDER,
 		signal: request.signal,
 		label: request.label,
@@ -329,7 +325,7 @@ export const createOpenRouterProvider = (
 	const callChat = async (
 		request: TextRequest,
 		credentials: ProviderCredentials,
-		flags: OpenRouterBodyFlags,
+		flags: OpenRouterBodyFlags
 	): Promise<ChatCompletionResponse> => {
 		const key = requireKey(credentials);
 		return fetchJson<ChatCompletionResponse>(
@@ -339,7 +335,7 @@ export const createOpenRouterProvider = (
 				headers: jsonHeaders(key),
 				body: JSON.stringify(buildOpenRouterChatBody(request, flags)),
 			},
-			requestOptions(request),
+			requestOptions(request)
 		);
 	};
 
@@ -352,10 +348,7 @@ export const createOpenRouterProvider = (
 	 * `xhigh` para `medium` produziria outro 400, porque o DeepSeek V4 só declara
 	 * `xhigh` e `high` como efforts suportados.
 	 */
-	const generateText = async (
-		request: TextRequest,
-		credentials: ProviderCredentials,
-	): Promise<TextResponse> => {
+	const generateText = async (request: TextRequest, credentials: ProviderCredentials): Promise<TextResponse> => {
 		const flags: OpenRouterBodyFlags = { includeReasoning: true, includeJsonSchema: true };
 		let payload: ChatCompletionResponse | null = null;
 
@@ -401,7 +394,7 @@ export const createOpenRouterProvider = (
 			await fetchJson<{ data?: unknown }>(
 				`${base}/key`,
 				{ method: 'GET', headers: jsonHeaders(key) },
-				{ provider: PROVIDER, retries: 0, ...options.requestOverrides },
+				{ provider: PROVIDER, retries: 0, ...options.requestOverrides }
 			);
 			return true;
 		} catch (error) {
@@ -418,10 +411,7 @@ export const createOpenRouterProvider = (
 	 * 404/`unsupported`, o que hoje não acontece — mas custa pouco e protege o app
 	 * de uma mudança de rota do lado do OpenRouter.
 	 */
-	const generateImageViaChat = async (
-		request: ImageRequest,
-		key: string,
-	): Promise<ImageResponse> => {
+	const generateImageViaChat = async (request: ImageRequest, key: string): Promise<ImageResponse> => {
 		const payload = await fetchJson<ChatCompletionResponse>(
 			`${base}/chat/completions`,
 			{
@@ -433,7 +423,7 @@ export const createOpenRouterProvider = (
 					modalities: ['image', 'text'],
 				}),
 			},
-			requestOptions(request),
+			requestOptions(request)
 		);
 		const url = payload.choices?.[0]?.message?.images?.[0]?.image_url?.url;
 		if (!url) {
@@ -447,10 +437,7 @@ export const createOpenRouterProvider = (
 		return { dataUri: url, model: request.model, provider: PROVIDER };
 	};
 
-	const generateImage = async (
-		request: ImageRequest,
-		credentials: ProviderCredentials,
-	): Promise<ImageResponse> => {
+	const generateImage = async (request: ImageRequest, credentials: ProviderCredentials): Promise<ImageResponse> => {
 		const key = requireKey(credentials);
 
 		let payload: ImageGenerationResponse;
@@ -471,7 +458,7 @@ export const createOpenRouterProvider = (
 						resolution: IMAGE_RESOLUTION,
 					}),
 				},
-				requestOptions(request),
+				requestOptions(request)
 			);
 		} catch (error) {
 			if (error instanceof ProviderError && error.kind === 'unsupported') {
@@ -496,7 +483,7 @@ export const createOpenRouterProvider = (
 
 	const synthesizeSpeech = async (
 		request: SpeechRequest,
-		credentials: ProviderCredentials,
+		credentials: ProviderCredentials
 	): Promise<SpeechResponse> => {
 		const key = requireKey(credentials);
 
@@ -510,7 +497,7 @@ export const createOpenRouterProvider = (
 		if (dropped.length > 0) {
 			console.warn(
 				`🔊 [OpenRouter] /audio/speech não aceita estes campos e eles NÃO foram aplicados: ${dropped.join(', ')}. ` +
-					'A rota só recebe model, input, voice e response_format.',
+					'A rota só recebe model, input, voice e response_format.'
 			);
 		}
 
@@ -564,19 +551,18 @@ export const createOpenRouterProvider = (
 					model: request.model,
 					provider: PROVIDER,
 				});
-			},
+			}
 		);
 	};
 
 	const transcribe = async (
 		request: TranscriptionRequest,
-		credentials: ProviderCredentials,
+		credentials: ProviderCredentials
 	): Promise<TranscriptionResponse> => {
 		const key = requireKey(credentials);
 		const form = new FormData();
-		const fileName = request.audio.type.includes('mp3') || request.audio.type.includes('mpeg')
-			? 'audio.mp3'
-			: 'audio.webm';
+		const fileName =
+			request.audio.type.includes('mp3') || request.audio.type.includes('mpeg') ? 'audio.mp3' : 'audio.webm';
 		form.append('file', request.audio, fileName);
 		form.append('model', request.model);
 		if (request.language) {
@@ -586,7 +572,7 @@ export const createOpenRouterProvider = (
 		const payload = await fetchJson<{ text?: string }>(
 			`${base}/audio/transcriptions`,
 			{ method: 'POST', headers: multipartHeaders(key), body: form },
-			requestOptions(request),
+			requestOptions(request)
 		);
 
 		if (typeof payload.text !== 'string') {

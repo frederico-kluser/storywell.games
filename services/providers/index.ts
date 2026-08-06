@@ -107,7 +107,7 @@ export const resolveCredentials = (overrides: Partial<ProviderCredentials> = {})
 		firstFilled(
 			overrides.openrouter,
 			readStorage(CREDENTIAL_STORAGE_KEYS.openrouter),
-			readStorage(CREDENTIAL_STORAGE_KEYS.legacyOpenAi),
+			readStorage(CREDENTIAL_STORAGE_KEYS.legacyOpenAi)
 		) ?? '';
 	const opencode = firstFilled(overrides.opencode, readStorage(CREDENTIAL_STORAGE_KEYS.opencode));
 	return { openrouter, ...(opencode ? { opencode } : {}) };
@@ -122,8 +122,7 @@ export const resolveCredentials = (overrides: Partial<ProviderCredentials> = {})
 export const hasOpenCodeKey = (credentials: ProviderCredentials): boolean =>
 	OPENCODE_ZEN_ENABLED && Boolean(credentials.opencode?.trim());
 
-export const hasOpenRouterKey = (credentials: ProviderCredentials): boolean =>
-	Boolean(credentials.openrouter?.trim());
+export const hasOpenRouterKey = (credentials: ProviderCredentials): boolean => Boolean(credentials.openrouter?.trim());
 
 /**
  * OpenRouter primeiro, sempre. O Zen só entra quando o jogador configurou a chave
@@ -151,8 +150,7 @@ export const getImageProvider = (credentials: ProviderCredentials): ImageProvide
 	}
 	throw new ProviderError({
 		kind: 'unsupported',
-		message:
-			'Geração de imagem exige a chave do OpenRouter — o OpenCode Zen não oferece modelos de imagem',
+		message: 'Geração de imagem exige a chave do OpenRouter — o OpenCode Zen não oferece modelos de imagem',
 		provider: PRIMARY_PROVIDER,
 		retryable: false,
 	});
@@ -190,7 +188,7 @@ const assertQualifiedModel = (model: string): void => {
 
 export const generateText = async (
 	request: TextRequest,
-	credentials: ProviderCredentials = resolveCredentials(),
+	credentials: ProviderCredentials = resolveCredentials()
 ): Promise<TextResponse> => {
 	const provider = getTextProvider(credentials);
 	if (provider.id === 'openrouter') {
@@ -214,7 +212,7 @@ export const generateTextForTask = async (
 	task: AiTask,
 	messages: ChatMessageInput[],
 	credentials: ProviderCredentials = resolveCredentials(),
-	overrides: TaskTextOverrides = {},
+	overrides: TaskTextOverrides = {}
 ): Promise<TextResponse> => {
 	const config = TASK_MODELS[task];
 	return generateText(
@@ -225,13 +223,11 @@ export const generateTextForTask = async (
 			temperature: overrides.temperature ?? config.temperature,
 			responseFormat: config.responseFormat,
 			label: task,
-			...(overrides.maxTokens ?? config.maxTokens
-				? { maxTokens: overrides.maxTokens ?? config.maxTokens }
-				: {}),
+			...((overrides.maxTokens ?? config.maxTokens) ? { maxTokens: overrides.maxTokens ?? config.maxTokens } : {}),
 			...(overrides.jsonSchema && { jsonSchema: overrides.jsonSchema }),
 			...(overrides.signal && { signal: overrides.signal }),
 		},
-		credentials,
+		credentials
 	);
 };
 
@@ -254,7 +250,7 @@ export interface GenerateImageOptions {
 export const generateImage = async (
 	prompt: string,
 	credentials: ProviderCredentials = resolveCredentials(),
-	options: GenerateImageOptions = {},
+	options: GenerateImageOptions = {}
 ): Promise<ImageResponse> => {
 	const provider = getImageProvider(credentials);
 	const chain = options.models ?? IMAGE_MODEL_CHAIN;
@@ -270,7 +266,7 @@ export const generateImage = async (
 					...(options.signal && { signal: options.signal }),
 					...(options.label && { label: options.label }),
 				},
-				credentials,
+				credentials
 			);
 		} catch (error) {
 			if (isFatalForChain(error)) {
@@ -307,7 +303,7 @@ export interface SynthesizeSpeechOptions {
 export const synthesizeSpeech = async (
 	text: string,
 	credentials: ProviderCredentials = resolveCredentials(),
-	options: SynthesizeSpeechOptions = {},
+	options: SynthesizeSpeechOptions = {}
 ): Promise<SpeechResponse> => {
 	const provider = getSpeechProvider(credentials);
 	const chain = provider.id === 'openrouter' ? (options.models ?? SPEECH_MODEL_CHAIN) : ['web-speech'];
@@ -325,7 +321,7 @@ export const synthesizeSpeech = async (
 					...(options.signal && { signal: options.signal }),
 					...(options.label && { label: options.label }),
 				},
-				credentials,
+				credentials
 			);
 		} catch (error) {
 			if (isFatalForChain(error)) {
@@ -371,12 +367,10 @@ export interface TranscribeOptions {
 export const transcribe = async (
 	audio: Blob,
 	credentials: ProviderCredentials = resolveCredentials(),
-	options: TranscribeOptions = {},
+	options: TranscribeOptions = {}
 ): Promise<TranscriptionResponse> => {
 	const provider = getTranscriptionProvider(credentials);
-	const chain = options.model
-		? [options.model]
-		: [TRANSCRIPTION_MODEL, TRANSCRIPTION_FALLBACK_MODEL];
+	const chain = options.model ? [options.model] : [TRANSCRIPTION_MODEL, TRANSCRIPTION_FALLBACK_MODEL];
 	let lastError: unknown = null;
 
 	for (const model of chain) {
@@ -389,7 +383,7 @@ export const transcribe = async (
 					...(options.signal && { signal: options.signal }),
 					...(options.label && { label: options.label }),
 				},
-				credentials,
+				credentials
 			);
 		} catch (error) {
 			if (isFatalForChain(error)) {
@@ -416,7 +410,7 @@ export const transcribe = async (
  * mostre a causa certa em vez de acusar a chave.
  */
 export const validateCredentials = async (
-	credentials: ProviderCredentials = resolveCredentials(),
+	credentials: ProviderCredentials = resolveCredentials()
 ): Promise<boolean> => {
 	const provider = getTextProvider(credentials);
 	return provider.validateCredential(credentials);

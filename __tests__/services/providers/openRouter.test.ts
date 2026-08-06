@@ -49,7 +49,7 @@ describe('D6 — esforço de raciocínio recusado na fronteira do adapter', () =
 
 	it('o erro é um ProviderError de kind unsupported, não um Error solto', () => {
 		expect(() => assertSupportedEffort('low')).toThrow(
-			expect.objectContaining({ name: 'ProviderError', kind: 'unsupported' }),
+			expect.objectContaining({ name: 'ProviderError', kind: 'unsupported' })
 		);
 	});
 
@@ -70,8 +70,8 @@ describe('D6 — esforço de raciocínio recusado na fronteira do adapter', () =
 					model: 'deepseek/deepseek-v4-pro',
 					reasoningEffort: 'medium' as ReasoningEffort,
 				},
-				{ includeReasoning: true, includeJsonSchema: true },
-			),
+				{ includeReasoning: true, includeJsonSchema: true }
+			)
 		).toThrow(/não é aceito/);
 		expect(global.fetch).not.toHaveBeenCalled();
 	});
@@ -102,7 +102,7 @@ describe('services/providers/openRouter', () => {
 	describe('cabeçalhos de etiqueta', () => {
 		it('envia HTTP-Referer e X-Title em toda chamada JSON', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				jsonResponse(200, { data: [{ b64_json: 'AAA', media_type: 'image/png' }] }),
+				jsonResponse(200, { data: [{ b64_json: 'AAA', media_type: 'image/png' }] })
 			);
 			await provider.generateImage({ prompt: 'gato', model: 'google/gemini-3-pro-image', aspect: 'square' }, creds);
 
@@ -116,12 +116,12 @@ describe('services/providers/openRouter', () => {
 	describe('generateImage', () => {
 		it('usa a rota dedicada e monta o data URI a partir de b64_json', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				jsonResponse(200, { created: 1, data: [{ b64_json: 'QUJD', media_type: 'image/png' }] }),
+				jsonResponse(200, { created: 1, data: [{ b64_json: 'QUJD', media_type: 'image/png' }] })
 			);
 
 			const result = await provider.generateImage(
 				{ prompt: 'um dragão', model: 'google/gemini-3-pro-image', aspect: 'landscape' },
-				creds,
+				creds
 			);
 
 			expect(result.dataUri).toBe('data:image/png;base64,QUJD');
@@ -159,25 +159,19 @@ describe('services/providers/openRouter', () => {
 		 */
 		it('manda a resolução do registry no corpo', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				jsonResponse(200, { data: [{ b64_json: 'QUJD', media_type: 'image/png' }] }),
+				jsonResponse(200, { data: [{ b64_json: 'QUJD', media_type: 'image/png' }] })
 			);
 
-			await provider.generateImage(
-				{ prompt: 'um dragão', model: 'qwen/qwen-image-3', aspect: 'square' },
-				creds,
-			);
+			await provider.generateImage({ prompt: 'um dragão', model: 'qwen/qwen-image-3', aspect: 'square' }, creds);
 
 			expect(JSON.parse(callArgs(0)[1].body).resolution).toBe(IMAGE_RESOLUTION);
 		});
 
 		it('respeita o media_type devolvido', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				jsonResponse(200, { data: [{ b64_json: 'PHN2Zz4=', media_type: 'image/svg+xml' }] }),
+				jsonResponse(200, { data: [{ b64_json: 'PHN2Zz4=', media_type: 'image/svg+xml' }] })
 			);
-			const result = await provider.generateImage(
-				{ prompt: 'x', model: 'm', aspect: 'square' },
-				creds,
-			);
+			const result = await provider.generateImage({ prompt: 'x', model: 'm', aspect: 'square' }, creds);
 			expect(result.dataUri).toBe('data:image/svg+xml;base64,PHN2Zz4=');
 		});
 
@@ -186,15 +180,13 @@ describe('services/providers/openRouter', () => {
 				.mockResolvedValueOnce(jsonResponse(404, { error: { message: 'not found' } }))
 				.mockResolvedValueOnce(
 					jsonResponse(200, {
-						choices: [
-							{ message: { images: [{ image_url: { url: 'data:image/png;base64,ZZZ' } }] } },
-						],
-					}),
+						choices: [{ message: { images: [{ image_url: { url: 'data:image/png;base64,ZZZ' } }] } }],
+					})
 				);
 
 			const result = await provider.generateImage(
 				{ prompt: 'x', model: 'google/gemini-3-pro-image', aspect: 'square' },
-				creds,
+				creds
 			);
 
 			expect(result.dataUri).toBe('data:image/png;base64,ZZZ');
@@ -204,14 +196,14 @@ describe('services/providers/openRouter', () => {
 
 		it('falha com bad_response quando não vem b64_json', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { data: [{}] }));
-			await expect(
-				provider.generateImage({ prompt: 'x', model: 'm', aspect: 'square' }, creds),
-			).rejects.toMatchObject({ kind: 'bad_response' });
+			await expect(provider.generateImage({ prompt: 'x', model: 'm', aspect: 'square' }, creds)).rejects.toMatchObject({
+				kind: 'bad_response',
+			});
 		});
 
 		it('falha com unsupported quando falta a chave do OpenRouter', async () => {
 			await expect(
-				provider.generateImage({ prompt: 'x', model: 'm', aspect: 'square' }, { openrouter: '', opencode: 'sk-zen' }),
+				provider.generateImage({ prompt: 'x', model: 'm', aspect: 'square' }, { openrouter: '', opencode: 'sk-zen' })
 			).rejects.toMatchObject({ kind: 'unsupported' });
 			expect(global.fetch).not.toHaveBeenCalled();
 		});
@@ -223,7 +215,7 @@ describe('services/providers/openRouter', () => {
 
 			const result = await provider.synthesizeSpeech(
 				{ text: 'olá mundo', model: 'openai/gpt-audio-mini', voice: 'nova' },
-				creds,
+				creds
 			);
 
 			expect(result.audioBase64).toBe(arrayBufferToBase64(new Uint8Array([73, 68, 51, 4]).buffer));
@@ -241,18 +233,15 @@ describe('services/providers/openRouter', () => {
 
 		it('aceita também a variante JSON com base64', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { audio: 'SUQz' }));
-			const result = await provider.synthesizeSpeech(
-				{ text: 'x', model: 'openai/gpt-audio', voice: 'alloy' },
-				creds,
-			);
+			const result = await provider.synthesizeSpeech({ text: 'x', model: 'openai/gpt-audio', voice: 'alloy' }, creds);
 			expect(result.audioBase64).toBe('SUQz');
 		});
 
 		it('falha com bad_response em áudio vazio', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(binaryResponse(200, []));
-			await expect(
-				provider.synthesizeSpeech({ text: 'x', model: 'm', voice: 'alloy' }, creds),
-			).rejects.toMatchObject({ kind: 'bad_response' });
+			await expect(provider.synthesizeSpeech({ text: 'x', model: 'm', voice: 'alloy' }, creds)).rejects.toMatchObject({
+				kind: 'bad_response',
+			});
 		});
 
 		it('expõe o conjunto de vozes da OpenAI', () => {
@@ -267,10 +256,7 @@ describe('services/providers/openRouter', () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { text: 'olá mundo' }));
 
 			const blob = new Blob(['fake'], { type: 'audio/mpeg' });
-			const result = await provider.transcribe(
-				{ audio: blob, model: 'openai/gpt-audio-mini', language: 'pt' },
-				creds,
-			);
+			const result = await provider.transcribe({ audio: blob, model: 'openai/gpt-audio-mini', language: 'pt' }, creds);
 
 			expect(result.text).toBe('olá mundo');
 
@@ -285,9 +271,9 @@ describe('services/providers/openRouter', () => {
 
 		it('falha com bad_response quando não vem campo text', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, {}));
-			await expect(
-				provider.transcribe({ audio: new Blob(['x']), model: 'm' }, creds),
-			).rejects.toMatchObject({ kind: 'bad_response' });
+			await expect(provider.transcribe({ audio: new Blob(['x']), model: 'm' }, creds)).rejects.toMatchObject({
+				kind: 'bad_response',
+			});
 		});
 	});
 
@@ -304,7 +290,7 @@ describe('services/providers/openRouter', () => {
 					voice: 'nova',
 					instructions: 'Fale com raiva contida.',
 					language: 'pt-BR',
-				}),
+				})
 			).toEqual(['instructions="Fale com raiva contida."', 'language="pt-BR"']);
 		});
 
@@ -317,12 +303,10 @@ describe('services/providers/openRouter', () => {
 
 			await provider.synthesizeSpeech(
 				{ text: 'olá', model: 'openai/gpt-audio', voice: 'nova', instructions: 'Sussurre.' },
-				creds,
+				creds
 			);
 
-			expect(console.warn).toHaveBeenCalledWith(
-				expect.stringContaining('instructions="Sussurre."'),
-			);
+			expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('instructions="Sussurre."'));
 		});
 
 		it('devolve as direções descartadas na resposta, para a UI poder contar', async () => {
@@ -330,7 +314,7 @@ describe('services/providers/openRouter', () => {
 
 			const result = await provider.synthesizeSpeech(
 				{ text: 'olá', model: 'openai/gpt-audio', voice: 'nova', instructions: 'Sussurre.', language: 'pt-BR' },
-				creds,
+				creds
 			);
 
 			expect(result.unsupportedDirectives).toEqual(['instructions="Sussurre."', 'language="pt-BR"']);
@@ -357,7 +341,7 @@ describe('services/providers/openRouter', () => {
 
 			await provider.synthesizeSpeech(
 				{ text: 'olá', model: 'm', voice: 'nova', instructions: 'Sussurre.', language: 'pt-BR' },
-				creds,
+				creds
 			);
 
 			const body = JSON.parse(callArgs(0)[1].body);
@@ -394,7 +378,7 @@ describe('services/providers/openRouter', () => {
 					model: 'deepseek/deepseek-v4-pro',
 					reasoningEffort: 'xhigh',
 				},
-				creds,
+				creds
 			);
 
 			expect(result.text).toBe('ok');
@@ -409,7 +393,7 @@ describe('services/providers/openRouter', () => {
 
 			await provider.generateText(
 				{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek/deepseek-v4-pro', reasoningEffort: 'xhigh' },
-				creds,
+				creds
 			);
 
 			const second = JSON.parse(callArgs(1)[1].body);
@@ -428,7 +412,7 @@ describe('services/providers/openRouter', () => {
 					responseFormat: 'json',
 					jsonSchema: { name: 'x', schema: { type: 'object' } },
 				},
-				creds,
+				creds
 			);
 
 			expect(JSON.parse(callArgs(0)[1].body).response_format.type).toBe('json_schema');
@@ -441,8 +425,8 @@ describe('services/providers/openRouter', () => {
 			await expect(
 				provider.generateText(
 					{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek/deepseek-v4-pro', reasoningEffort: 'high' },
-					creds,
-				),
+					creds
+				)
 			).rejects.toMatchObject({ kind: 'bad_response' });
 
 			expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -460,8 +444,8 @@ describe('services/providers/openRouter', () => {
 						responseFormat: 'json',
 						jsonSchema: { name: 'x', schema: {} },
 					},
-					creds,
-				),
+					creds
+				)
 			).rejects.toMatchObject({ kind: 'bad_response' });
 
 			expect(global.fetch).toHaveBeenCalledTimes(3);
@@ -500,12 +484,12 @@ describe('services/providers/openRouter', () => {
 					model: 'deepseek/deepseek-v4-pro',
 					choices: [{ message: { content: 'oi', reasoning: 'pensei' } }],
 					usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
-				}),
+				})
 			);
 
 			const result = await provider.generateText(
 				{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek/deepseek-v4-pro' },
-				creds,
+				creds
 			);
 
 			expect(result.text).toBe('oi');
@@ -523,7 +507,7 @@ describe('services/providers/openRouter', () => {
 
 		it('devolve false em 401', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				jsonResponse(401, { error: { message: 'User not found.', code: 401 } }),
+				jsonResponse(401, { error: { message: 'User not found.', code: 401 } })
 			);
 			await expect(provider.validateCredential(creds)).resolves.toBe(false);
 		});

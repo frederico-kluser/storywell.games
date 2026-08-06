@@ -267,10 +267,7 @@ const fail = (message: string, options: JsonParseOptions, snippet?: string): nev
  * @throws {ProviderError} `kind: 'bad_response'` com uma mensagem que diz o que
  *         chegou de fato — nunca um `SyntaxError` nu vazando para a UI.
  */
-export const parseJsonResponse = <T = unknown>(
-	raw: string | null | undefined,
-	options: JsonParseOptions = {},
-): T => {
+export const parseJsonResponse = <T = unknown>(raw: string | null | undefined, options: JsonParseOptions = {}): T => {
 	if (raw === null || raw === undefined || raw.trim() === '') {
 		return fail('resposta vazia do modelo', options);
 	}
@@ -282,7 +279,7 @@ export const parseJsonResponse = <T = unknown>(
 		return fail(
 			'JSON truncado: o objeto abriu mas nunca fechou (provável corte por limite de tokens)',
 			options,
-			unfenced,
+			unfenced
 		);
 	}
 
@@ -326,7 +323,7 @@ export const parseJsonResponse = <T = unknown>(
 /** Variante que devolve `null` em vez de lançar. Útil para caminhos com fallback. */
 export const tryParseJsonResponse = <T = unknown>(
 	raw: string | null | undefined,
-	options: JsonParseOptions = {},
+	options: JsonParseOptions = {}
 ): T | null => {
 	try {
 		return parseJsonResponse<T>(raw, options);

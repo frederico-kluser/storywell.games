@@ -36,7 +36,11 @@ describe('Badge', () => {
 	});
 
 	it('renders as a circle for single characters', () => {
-		render(<Badge circular size="lg">?</Badge>);
+		render(
+			<Badge circular size="lg">
+				?
+			</Badge>
+		);
 		expect(screen.getByText('?')).toHaveClass('rounded-full', 'w-8', 'h-8');
 	});
 

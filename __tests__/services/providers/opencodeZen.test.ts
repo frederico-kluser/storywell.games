@@ -88,10 +88,13 @@ describe('services/providers/opencodeZen', () => {
 		});
 
 		it('omite reasoning_effort quando a flag está desligada', () => {
-			const body = buildChatBody({ ...baseRequest, reasoningEffort: 'xhigh' }, {
-				includeReasoning: false,
-				includeJsonSchema: true,
-			});
+			const body = buildChatBody(
+				{ ...baseRequest, reasoningEffort: 'xhigh' },
+				{
+					includeReasoning: false,
+					includeJsonSchema: true,
+				}
+			);
 			expect(body).not.toHaveProperty('reasoning_effort');
 		});
 
@@ -103,7 +106,7 @@ describe('services/providers/opencodeZen', () => {
 		it('usa json_schema estrito quando há schema', () => {
 			const body = buildChatBody(
 				{ ...baseRequest, responseFormat: 'json', jsonSchema: { name: 'Turn', schema: { type: 'object' } } },
-				flags,
+				flags
 			);
 			expect(body.response_format).toEqual({
 				type: 'json_schema',
@@ -114,15 +117,13 @@ describe('services/providers/opencodeZen', () => {
 		it('degrada para json_object quando a flag de schema está desligada', () => {
 			const body = buildChatBody(
 				{ ...baseRequest, responseFormat: 'json', jsonSchema: { name: 'Turn', schema: {} } },
-				{ includeReasoning: true, includeJsonSchema: false },
+				{ includeReasoning: true, includeJsonSchema: false }
 			);
 			expect(body.response_format).toEqual({ type: 'json_object' });
 		});
 
 		it('não envia response_format para texto livre', () => {
-			expect(buildChatBody({ ...baseRequest, responseFormat: 'text' }, flags)).not.toHaveProperty(
-				'response_format',
-			);
+			expect(buildChatBody({ ...baseRequest, responseFormat: 'text' }, flags)).not.toHaveProperty('response_format');
 		});
 	});
 
@@ -149,9 +150,7 @@ describe('services/providers/opencodeZen', () => {
 
 		it('degrada removendo reasoning_effort quando o 400 reclama do campo', async () => {
 			(global.fetch as jest.Mock)
-				.mockResolvedValueOnce(
-					mockResponse(400, '{"error":{"message":"Unknown parameter: reasoning_effort"}}'),
-				)
+				.mockResolvedValueOnce(mockResponse(400, '{"error":{"message":"Unknown parameter: reasoning_effort"}}'))
 				.mockResolvedValueOnce(mockResponse(200, OK_BODY));
 
 			const result = await provider.generateText({ ...baseRequest, reasoningEffort: 'xhigh' }, creds);
@@ -164,14 +163,12 @@ describe('services/providers/opencodeZen', () => {
 
 		it('degrada de json_schema para json_object quando o 400 reclama do formato', async () => {
 			(global.fetch as jest.Mock)
-				.mockResolvedValueOnce(
-					mockResponse(400, '{"error":{"message":"response_format json_schema not supported"}}'),
-				)
+				.mockResolvedValueOnce(mockResponse(400, '{"error":{"message":"response_format json_schema not supported"}}'))
 				.mockResolvedValueOnce(mockResponse(200, OK_BODY));
 
 			await provider.generateText(
 				{ ...baseRequest, responseFormat: 'json', jsonSchema: { name: 'T', schema: {} } },
-				creds,
+				creds
 			);
 
 			expect(global.fetch).toHaveBeenCalledTimes(2);
@@ -181,7 +178,7 @@ describe('services/providers/opencodeZen', () => {
 
 		it('não degrada em 400 que nada tem a ver com reasoning', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				mockResponse(400, '{"error":{"message":"messages must not be empty"}}'),
+				mockResponse(400, '{"error":{"message":"messages must not be empty"}}')
 			);
 
 			await expect(provider.generateText(baseRequest, creds)).rejects.toBeInstanceOf(ProviderError);
@@ -190,7 +187,7 @@ describe('services/providers/opencodeZen', () => {
 
 		it('propaga o AuthError do Zen como invalid_key', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				mockResponse(401, '{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}'),
+				mockResponse(401, '{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}')
 			);
 
 			await expect(provider.generateText(baseRequest, creds)).rejects.toMatchObject({
@@ -222,14 +219,14 @@ describe('services/providers/opencodeZen', () => {
 
 		it('devolve false SÓ quando a chave é recusada', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				mockResponse(401, '{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}'),
+				mockResponse(401, '{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}')
 			);
 			await expect(provider.validateCredential(creds)).resolves.toBe(false);
 		});
 
 		it('RELANÇA erro de quota em vez de fingir chave inválida', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				mockResponse(429, '{"error":{"message":"You exceeded your quota"}}'),
+				mockResponse(429, '{"error":{"message":"You exceeded your quota"}}')
 			);
 			await expect(provider.validateCredential(creds)).rejects.toMatchObject({
 				kind: 'insufficient_quota',

@@ -37,8 +37,7 @@ const PROVIDER: ProviderId = 'web-speech';
 export const WEB_SPEECH_MIME = 'audio/x-web-speech';
 
 /** `true` quando o resultado foi falado na hora e `audioBase64` está vazio de propósito. */
-export const isInlineSynthesis = (response: SpeechResponse): boolean =>
-	response.mimeType === WEB_SPEECH_MIME;
+export const isInlineSynthesis = (response: SpeechResponse): boolean => response.mimeType === WEB_SPEECH_MIME;
 
 const unsupported = (message: string): ProviderError =>
 	new ProviderError({ kind: 'unsupported', message: `[web-speech] ${message}`, provider: PROVIDER, retryable: false });
@@ -56,8 +55,7 @@ interface RecognitionLike {
 
 type RecognitionConstructor = new () => RecognitionLike;
 
-const getWindow = (): (Window & typeof globalThis) | null =>
-	typeof window === 'undefined' ? null : window;
+const getWindow = (): (Window & typeof globalThis) | null => (typeof window === 'undefined' ? null : window);
 
 export const isSpeechSynthesisSupported = (): boolean => {
 	const view = getWindow();
@@ -132,7 +130,7 @@ export const createWebSpeechProvider = (): SpeechProvider & TranscriptionProvide
 	/** A Web Speech API não transcreve arquivos. Falha explicitamente. */
 	const transcribe = async (_request: TranscriptionRequest): Promise<TranscriptionResponse> => {
 		throw unsupported(
-			'SpeechRecognition só transcreve o microfone ao vivo, não um Blob — configure a chave do OpenRouter para transcrever áudio gravado',
+			'SpeechRecognition só transcreve o microfone ao vivo, não um Blob — configure a chave do OpenRouter para transcrever áudio gravado'
 		);
 	};
 

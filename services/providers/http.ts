@@ -130,7 +130,7 @@ export const computeBackoffDelay = (
 	attempt: number,
 	baseDelayMs: number = DEFAULT_BASE_DELAY_MS,
 	maxDelayMs: number = DEFAULT_MAX_DELAY_MS,
-	random: () => number = Math.random,
+	random: () => number = Math.random
 ): number => {
 	const exponential = Math.min(maxDelayMs, baseDelayMs * 2 ** Math.max(0, attempt));
 	const half = exponential / 2;
@@ -296,7 +296,7 @@ const RETRYABLE_KINDS: ReadonlySet<ProviderErrorKind> = new Set<ProviderErrorKin
 /** Traduz status HTTP + corpo em uma falha classificada e estável. */
 export const classifyHttpFailure = (
 	status: number,
-	body: ParsedProviderErrorBody,
+	body: ParsedProviderErrorBody
 ): { kind: ProviderErrorKind; retryable: boolean } => {
 	const haystack = `${body.code ?? ''} ${body.message ?? ''}`.toLowerCase();
 
@@ -395,7 +395,7 @@ export const fetchAndRead = async <T>(
 	url: string,
 	init: RequestInit,
 	options: RequestOptions,
-	consume: (response: Response) => Promise<T>,
+	consume: (response: Response) => Promise<T>
 ): Promise<T> => {
 	const {
 		provider,
@@ -479,7 +479,7 @@ export const fetchAndRead = async <T>(
 				if (retryAfterMs > maxRetryAfterMs) {
 					console.warn(
 						`⏳ [${provider}] Retry-After pediu ${Math.round(retryAfterMs / 1000)}s, acima do teto de ` +
-							`${Math.round(maxRetryAfterMs / 1000)}s — desistindo em vez de repetir cedo demais.`,
+							`${Math.round(maxRetryAfterMs / 1000)}s — desistindo em vez de repetir cedo demais.`
 					);
 					throw lastError;
 				}
@@ -507,11 +507,8 @@ export const fetchAndRead = async <T>(
  * fica sem rede de segurança. Prefira `fetchAndRead`, que mantém o timeout armado
  * durante a leitura. Mantida porque faz parte da superfície pública do módulo.
  */
-export const fetchWithRetry = async (
-	url: string,
-	init: RequestInit,
-	options: RequestOptions,
-): Promise<Response> => fetchAndRead(url, init, options, async (response) => response);
+export const fetchWithRetry = async (url: string, init: RequestInit, options: RequestOptions): Promise<Response> =>
+	fetchAndRead(url, init, options, async (response) => response);
 
 /** Açúcar para as rotas JSON, que são a maioria. */
 export const fetchJson = async <T>(url: string, init: RequestInit, options: RequestOptions): Promise<T> =>

@@ -18,7 +18,14 @@
 
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useColorsSafe } from '../../../hooks/useThemeColors';
-import { ANIMATION_CLASS, RADIUS, RadiusToken, RetroShadowToken, Z_INDEX_CLASS, retroShadow } from '../../../constants/tokens';
+import {
+	ANIMATION_CLASS,
+	RADIUS,
+	RadiusToken,
+	RetroShadowToken,
+	Z_INDEX_CLASS,
+	retroShadow,
+} from '../../../constants/tokens';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -161,9 +168,7 @@ export const Modal: React.FC<ModalProps> = ({
 		const nodes = dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR) as NodeListOf<HTMLElement>;
 		// `offsetParent` is deliberately not used to detect visibility: it is always
 		// null under jsdom, which would silently disable the trap in tests.
-		return Array.from(nodes).filter(
-			(el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true'
-		);
+		return Array.from(nodes).filter((el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true');
 	}, []);
 
 	/**

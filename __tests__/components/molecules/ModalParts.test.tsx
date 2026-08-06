@@ -38,9 +38,7 @@ describe('ModalHeader', () => {
 	});
 
 	it('renders an icon and extra actions', () => {
-		const { container } = render(
-			<ModalHeader title="Settings" icon={Settings} actions={<span>extra</span>} />
-		);
+		const { container } = render(<ModalHeader title="Settings" icon={Settings} actions={<span>extra</span>} />);
 		expect(container.querySelector('svg')).toBeTruthy();
 		expect(screen.getByText('extra')).toBeInTheDocument();
 	});

@@ -53,22 +53,14 @@ describe('ToggleRow', () => {
 	});
 
 	it('renders an optional icon', () => {
-		const { container } = render(
-			<ToggleRow label="Voice tone" icon={Volume2} checked={false} onChange={jest.fn()} />
-		);
+		const { container } = render(<ToggleRow label="Voice tone" icon={Volume2} checked={false} onChange={jest.fn()} />);
 		expect(container.querySelector('svg')).toBeTruthy();
 	});
 
 	it('blocks interaction and explains why when disabled', () => {
 		const onChange = jest.fn();
 		render(
-			<ToggleRow
-				label="Voice tone"
-				checked={false}
-				onChange={onChange}
-				disabled
-				disabledReason="Requires an API key"
-			/>
+			<ToggleRow label="Voice tone" checked={false} onChange={onChange} disabled disabledReason="Requires an API key" />
 		);
 		const toggle = screen.getByRole('switch');
 		expect(toggle).toBeDisabled();

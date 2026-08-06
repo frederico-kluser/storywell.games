@@ -101,9 +101,7 @@ describe('tarefa → OpenRouter, com a chave que o app realmente tem', () => {
 	it('nenhuma tarefa escapa desta tabela', () => {
 		// Se alguém acrescentar uma tarefa ao registry sem decidir o modelo dela,
 		// este teste é quem avisa.
-		const { TASK_MODELS } = jest.requireActual<typeof import('../../../constants/models')>(
-			'../../../constants/models',
-		);
+		const { TASK_MODELS } = jest.requireActual<typeof import('../../../constants/models')>('../../../constants/models');
 		expect(EXPECTED.map(([task]) => task).sort()).toEqual(Object.keys(TASK_MODELS).sort());
 	});
 

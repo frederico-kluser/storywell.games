@@ -107,9 +107,7 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 
 	describe('Flash é a exceção, e a lista é fechada', () => {
 		it('exatamente estas tarefas rodam em Flash — nem uma a mais', () => {
-			const inFlash = (Object.keys(TASK_MODELS) as AiTask[])
-				.filter((task) => TASK_MODELS[task].model === FLASH)
-				.sort();
+			const inFlash = (Object.keys(TASK_MODELS) as AiTask[]).filter((task) => TASK_MODELS[task].model === FLASH).sort();
 
 			expect(inFlash).toEqual([...FLASH_ALLOWLIST].sort());
 		});
@@ -158,9 +156,7 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 		});
 
 		it('keyValidation é o único ping de 1 token', () => {
-			const oneToken = (Object.keys(TASK_MODELS) as AiTask[]).filter(
-				(task) => TASK_MODELS[task].maxTokens === 1,
-			);
+			const oneToken = (Object.keys(TASK_MODELS) as AiTask[]).filter((task) => TASK_MODELS[task].maxTokens === 1);
 			expect(oneToken).toEqual(['keyValidation']);
 		});
 

@@ -50,10 +50,7 @@ describe('Avatar', () => {
 
 	it('renders a remote portrait without mangling it', () => {
 		render(<Avatar src="https://cdn.example.com/kael.png" name="Kael" />);
-		expect(screen.getByRole('img', { name: 'Kael avatar' })).toHaveAttribute(
-			'src',
-			'https://cdn.example.com/kael.png'
-		);
+		expect(screen.getByRole('img', { name: 'Kael avatar' })).toHaveAttribute('src', 'https://cdn.example.com/kael.png');
 	});
 
 	it('accepts the legacy url field explicitly and prefers src over it', () => {

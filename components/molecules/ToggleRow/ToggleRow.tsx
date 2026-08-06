@@ -49,7 +49,9 @@ export const ToggleRow: React.FC<ToggleRowProps> = ({
 	return (
 		<div className={`flex items-center justify-between gap-4 ${className}`.trim()}>
 			<div className="min-w-0 flex items-start gap-3">
-				{Icon && <Icon className={`${ICON_SIZE_CLASS.lg} mt-0.5`} style={{ color: colors.textAccent }} aria-hidden="true" />}
+				{Icon && (
+					<Icon className={`${ICON_SIZE_CLASS.lg} mt-0.5`} style={{ color: colors.textAccent }} aria-hidden="true" />
+				)}
 				<div className="min-w-0">
 					<Text id={labelId} as="span" size="xs" weight="bold" uppercase tone="secondary" className="block">
 						{label}

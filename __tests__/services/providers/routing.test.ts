@@ -189,7 +189,7 @@ describe('services/providers — roteamento por capacidade', () => {
 
 			await opencodeZenProvider.generateText(
 				{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek-v4-pro' },
-				ONLY_ZEN,
+				ONLY_ZEN
 			);
 
 			expect(urlOf(0)).toBe('https://opencode.ai/zen/v1/chat/completions');
@@ -213,7 +213,7 @@ describe('services/providers — roteamento por capacidade', () => {
 
 		it('não inventa autor: id sem barra é recusado antes de qualquer requisição', async () => {
 			await expect(
-				generateText({ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek-v4-pro' }, ONLY_ROUTER),
+				generateText({ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek-v4-pro' }, ONLY_ROUTER)
 			).rejects.toMatchObject({ kind: 'unsupported' });
 
 			expect(global.fetch).not.toHaveBeenCalled();
@@ -221,7 +221,7 @@ describe('services/providers — roteamento por capacidade', () => {
 
 		it('a mensagem diz onde arrumar o id', async () => {
 			await expect(
-				generateText({ messages: [{ role: 'user', content: 'x' }], model: 'gpt-4.1' }, ONLY_ROUTER),
+				generateText({ messages: [{ role: 'user', content: 'x' }], model: 'gpt-4.1' }, ONLY_ROUTER)
 			).rejects.toThrow(/constants\/models\.ts/);
 		});
 
@@ -231,8 +231,8 @@ describe('services/providers — roteamento por capacidade', () => {
 			await expect(
 				opencodeZenProvider.generateText(
 					{ messages: [{ role: 'user', content: 'x' }], model: 'deepseek-v4-pro' },
-					ONLY_ZEN,
-				),
+					ONLY_ZEN
+				)
 			).resolves.toMatchObject({ provider: 'opencode-zen' });
 		});
 	});
@@ -284,7 +284,7 @@ describe('services/providers — roteamento por capacidade', () => {
 					reasoningEffort: TASK_MODELS.gameMaster.reasoningEffort,
 					responseFormat: TASK_MODELS.gameMaster.responseFormat,
 				},
-				BOTH,
+				BOTH
 			);
 
 			expect(bodyOf(0).reasoning).toEqual({ effort: 'xhigh' });
@@ -322,9 +322,7 @@ describe('services/providers — roteamento por capacidade', () => {
 		});
 
 		it('vai até o fim da cadeia quando todos falham, sem pular nenhum', async () => {
-			(global.fetch as jest.Mock).mockResolvedValue(
-				jsonResponse(400, { error: { message: 'model overloaded' } }),
-			);
+			(global.fetch as jest.Mock).mockResolvedValue(jsonResponse(400, { error: { message: 'model overloaded' } }));
 
 			await expect(generateImage('x', BOTH)).rejects.toBeDefined();
 
@@ -334,7 +332,7 @@ describe('services/providers — roteamento por capacidade', () => {
 
 		it('interrompe a cadeia de imediato em erro de chave', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				jsonResponse(401, { error: { message: 'User not found.', code: 401 } }),
+				jsonResponse(401, { error: { message: 'User not found.', code: 401 } })
 			);
 
 			await expect(generateImage('x', BOTH)).rejects.toMatchObject({ kind: 'invalid_key' });

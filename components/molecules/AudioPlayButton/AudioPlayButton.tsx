@@ -144,9 +144,7 @@ export const AudioPlayButton: React.FC<AudioPlayButtonProps> = ({
 	const isDisabled = disabled || isLoading;
 
 	const baseLabel = labels?.[state] ?? DEFAULT_AUDIO_PLAY_LABELS[state];
-	const accessibleName = [baseLabel, disabled && disabledReason ? `(${disabledReason})` : '']
-		.filter(Boolean)
-		.join(' ');
+	const accessibleName = [baseLabel, disabled && disabledReason ? `(${disabledReason})` : ''].filter(Boolean).join(' ');
 
 	const iconSize = ICON_SIZE_CLASS[ICON_FOR_SIZE[size]];
 	const accent = isError ? colors.danger : isPlaying ? colors.success : colors.textAccent;

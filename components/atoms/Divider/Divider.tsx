@@ -32,11 +32,17 @@ export const Divider: React.FC<DividerProps> = ({
 	if (label) {
 		return (
 			<div className={`flex items-center gap-3 ${className}`.trim()} role="separator" aria-label={label}>
-				<span className="flex-1" style={{ borderTopWidth: thickness, borderTopStyle: 'solid', borderColor: lineColor }} />
+				<span
+					className="flex-1"
+					style={{ borderTopWidth: thickness, borderTopStyle: 'solid', borderColor: lineColor }}
+				/>
 				<span className="text-xs uppercase tracking-widest" style={{ color: colors.textSecondary }}>
 					{label}
 				</span>
-				<span className="flex-1" style={{ borderTopWidth: thickness, borderTopStyle: 'solid', borderColor: lineColor }} />
+				<span
+					className="flex-1"
+					style={{ borderTopWidth: thickness, borderTopStyle: 'solid', borderColor: lineColor }}
+				/>
 			</div>
 		);
 	}

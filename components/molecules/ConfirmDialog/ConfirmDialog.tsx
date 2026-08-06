@@ -82,9 +82,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 				onClose={loading ? undefined : onCancel}
 				closeLabel={closeLabel}
 			/>
-			<ModalBody>
-				{typeof message === 'string' ? <Text tone="secondary">{message}</Text> : message}
-			</ModalBody>
+			<ModalBody>{typeof message === 'string' ? <Text tone="secondary">{message}</Text> : message}</ModalBody>
 			<ModalFooter>
 				<Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={loading}>
 					{cancelLabel}

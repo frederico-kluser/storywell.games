@@ -15,18 +15,13 @@ describe('AudioPlayButton', () => {
 	beforeEach(() => jest.clearAllMocks());
 
 	describe('accessible naming per state', () => {
-		it.each(['idle', 'loading', 'playing', 'paused', 'error'] as AudioPlayState[])(
-			'labels the %s state',
-			(state) => {
-				render(<AudioPlayButton state={state} onPlay={noop} onPause={noop} />);
-				expect(getControl()).toHaveAttribute('aria-label', DEFAULT_AUDIO_PLAY_LABELS[state]);
-			}
-		);
+		it.each(['idle', 'loading', 'playing', 'paused', 'error'] as AudioPlayState[])('labels the %s state', (state) => {
+			render(<AudioPlayButton state={state} onPlay={noop} onPause={noop} />);
+			expect(getControl()).toHaveAttribute('aria-label', DEFAULT_AUDIO_PLAY_LABELS[state]);
+		});
 
 		it('accepts translated labels', () => {
-			render(
-				<AudioPlayButton state="idle" onPlay={noop} labels={{ idle: 'Ouvir narração' }} />
-			);
+			render(<AudioPlayButton state="idle" onPlay={noop} labels={{ idle: 'Ouvir narração' }} />);
 			expect(screen.getByRole('button', { name: 'Ouvir narração' })).toBeInTheDocument();
 		});
 
@@ -82,9 +77,7 @@ describe('AudioPlayButton', () => {
 		});
 
 		it('surfaces the disabled reason in the title and the accessible name', () => {
-			render(
-				<AudioPlayButton state="idle" onPlay={noop} disabled disabledReason="No API key configured" />
-			);
+			render(<AudioPlayButton state="idle" onPlay={noop} disabled disabledReason="No API key configured" />);
 			const control = getControl();
 			expect(control).toBeDisabled();
 			expect(control).toHaveAttribute('title', 'No API key configured');
@@ -120,9 +113,7 @@ describe('AudioPlayButton', () => {
 
 	describe('error state', () => {
 		it('renders the error message visibly, as an alert', () => {
-			render(
-				<AudioPlayButton state="error" onPlay={noop} errorMessage="Voice synthesis failed" />
-			);
+			render(<AudioPlayButton state="error" onPlay={noop} errorMessage="Voice synthesis failed" />);
 			const alert = screen.getByRole('alert');
 			expect(alert).toHaveTextContent('Voice synthesis failed');
 			expect(alert).toBeVisible();

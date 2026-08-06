@@ -98,11 +98,7 @@ describe('services/providers/json', () => {
 		});
 
 		it('coleta todos os candidatos balanceados em ordem', () => {
-			expect(collectJsonCandidates('{"a":1} e {"b":2} e [3]').candidates).toEqual([
-				'{"a":1}',
-				'{"b":2}',
-				'[3]',
-			]);
+			expect(collectJsonCandidates('{"a":1} e {"b":2} e [3]').candidates).toEqual(['{"a":1}', '{"b":2}', '[3]']);
 		});
 
 		it('ainda prefere o primeiro candidato quando ele já é válido', () => {

@@ -68,11 +68,7 @@ const describeError = (error: unknown): string => {
 
 /** Assinaturas binárias, para provar que o arquivo é o que dizemos que é. */
 const isPng = (bytes: Uint8Array): boolean =>
-	bytes.length > 8 &&
-	bytes[0] === 0x89 &&
-	bytes[1] === 0x50 &&
-	bytes[2] === 0x4e &&
-	bytes[3] === 0x47;
+	bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
 
 const isMp3 = (bytes: Uint8Array): boolean => {
 	if (bytes.length < 3) {
@@ -135,7 +131,7 @@ const verifyText = async (
 	label: string,
 	model: string,
 	reasoningEffort: 'xhigh' | 'minimal',
-	via: 'openrouter' | 'opencode-zen' = 'openrouter',
+	via: 'openrouter' | 'opencode-zen' = 'openrouter'
 ): Promise<void> => {
 	heading(`${label} — ${model} via ${via} (reasoning: ${reasoningEffort})`);
 
@@ -151,7 +147,7 @@ const verifyText = async (
 		record(
 			label,
 			'FAIL',
-			`o id "${model}" não está qualificado — o OpenRouter exige "autor/modelo". Corrija constants/models.ts.`,
+			`o id "${model}" não está qualificado — o OpenRouter exige "autor/modelo". Corrija constants/models.ts.`
 		);
 		return;
 	}
@@ -174,7 +170,7 @@ const verifyText = async (
 				temperature: 0.3,
 				label,
 			},
-			credentials,
+			credentials
 		);
 
 		const elapsed = Date.now() - started;
@@ -205,7 +201,7 @@ const verifyText = async (
 		record(
 			label,
 			'PASS',
-			`JSON no formato pedido em ${elapsed}ms (cidade="${parsed.cidade}", populacao=${parsed.populacao})`,
+			`JSON no formato pedido em ${elapsed}ms (cidade="${parsed.cidade}", populacao=${parsed.populacao})`
 		);
 	} catch (error) {
 		record(label, 'FAIL', describeError(error));
@@ -236,7 +232,7 @@ const verifyImage = async (): Promise<string | null> => {
 					aspect: 'landscape',
 					label: 'verify',
 				},
-				credentials,
+				credentials
 			);
 
 			const base64 = response.dataUri.split(',')[1] ?? '';
@@ -312,7 +308,7 @@ const verifySpeech = async (): Promise<string | null> => {
 					language: 'pt-BR',
 					label: 'verify',
 				},
-				credentials,
+				credentials
 			);
 
 			const bytes = new Uint8Array(Buffer.from(response.audioBase64, 'base64'));
@@ -367,7 +363,7 @@ const verifyTranscription = async (mp3Path: string | null): Promise<void> => {
 
 		const response = await openRouterProvider.transcribe(
 			{ audio: blob, model: TRANSCRIPTION_MODEL, language: 'pt', label: 'verify' },
-			credentials,
+			credentials
 		);
 
 		log(`  texto: ${JSON.stringify(response.text)}`);
@@ -392,7 +388,7 @@ const verifyTranscription = async (mp3Path: string | null): Promise<void> => {
 				'transcrição',
 				'FAIL',
 				`o texto devolvido não corresponde à frase falada — ${hits.length} de ${expected.length} ` +
-					`palavras de conteúdo. Recebido: ${JSON.stringify(response.text.trim())}`,
+					`palavras de conteúdo. Recebido: ${JSON.stringify(response.text.trim())}`
 			);
 			return;
 		}
@@ -400,7 +396,7 @@ const verifyTranscription = async (mp3Path: string | null): Promise<void> => {
 		record(
 			'transcrição',
 			'PASS',
-			`transcreveu a frase falada (${hits.length}/${expected.length} palavras de conteúdo)`,
+			`transcreveu a frase falada (${hits.length}/${expected.length} palavras de conteúdo)`
 		);
 	} catch (error) {
 		record('transcrição', 'FAIL', describeError(error));

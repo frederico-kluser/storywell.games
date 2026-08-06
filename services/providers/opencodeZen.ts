@@ -172,7 +172,7 @@ export const createOpenCodeZenProvider = (options: OpenCodeZenOptions = {}): Tex
 	const call = async (
 		request: TextRequest,
 		credentials: ProviderCredentials,
-		flags: BodyFlags,
+		flags: BodyFlags
 	): Promise<ChatCompletionResponse> => {
 		const key = requireKey(credentials);
 		return fetchJson<ChatCompletionResponse>(
@@ -192,14 +192,11 @@ export const createOpenCodeZenProvider = (options: OpenCodeZenOptions = {}): Tex
 				...(options.timeoutMs !== undefined && { timeoutMs: options.timeoutMs }),
 				...(options.retries !== undefined && { retries: options.retries }),
 				...options.requestOverrides,
-			},
+			}
 		);
 	};
 
-	const generateText = async (
-		request: TextRequest,
-		credentials: ProviderCredentials,
-	): Promise<TextResponse> => {
+	const generateText = async (request: TextRequest, credentials: ProviderCredentials): Promise<TextResponse> => {
 		const flags: BodyFlags = { includeReasoning: true, includeJsonSchema: true };
 		let payload: ChatCompletionResponse | null = null;
 
@@ -257,7 +254,7 @@ export const createOpenCodeZenProvider = (options: OpenCodeZenOptions = {}): Tex
 					label: 'keyValidation',
 				},
 				credentials,
-				{ includeReasoning: false, includeJsonSchema: false },
+				{ includeReasoning: false, includeJsonSchema: false }
 			);
 			return true;
 		} catch (error) {

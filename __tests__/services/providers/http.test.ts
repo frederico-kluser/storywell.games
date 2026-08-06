@@ -13,11 +13,7 @@ import {
 } from '../../../services/providers/http';
 import { ProviderError } from '../../../services/providers/contracts';
 
-const mockResponse = (
-	status: number,
-	body: string,
-	headers: Record<string, string> = {},
-): Response =>
+const mockResponse = (status: number, body: string, headers: Record<string, string> = {}): Response =>
 	({
 		ok: status >= 200 && status < 300,
 		status,
@@ -79,8 +75,8 @@ describe('services/providers/http', () => {
 				[1, 2, 3].map((n) =>
 					limiter.run(async () => {
 						order.push(n);
-					}),
-				),
+					})
+				)
 			);
 			expect(order).toEqual([1, 2, 3]);
 		});
@@ -194,7 +190,11 @@ describe('services/providers/http', () => {
 
 	describe('mapHttpError / toProviderError', () => {
 		it('marca o provedor na mensagem', () => {
-			const error = mapHttpError(401, '{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}', 'opencode-zen');
+			const error = mapHttpError(
+				401,
+				'{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}',
+				'opencode-zen'
+			);
 			expect(error).toBeInstanceOf(ProviderError);
 			expect(error.kind).toBe('invalid_key');
 			expect(error.status).toBe(401);
@@ -255,7 +255,7 @@ describe('services/providers/http', () => {
 
 		it('NÃO repete em 401', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
-				mockResponse(401, '{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}'),
+				mockResponse(401, '{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}')
 			);
 
 			await expect(fetchWithRetry('https://x', {}, options)).rejects.toMatchObject({ kind: 'invalid_key' });
@@ -286,7 +286,7 @@ describe('services/providers/http', () => {
 			await fetchWithRetry(
 				'https://x',
 				{},
-				{ provider: 'opencode-zen', sleep: sleepSpy, random: () => 0, baseDelayMs: 1000 },
+				{ provider: 'opencode-zen', sleep: sleepSpy, random: () => 0, baseDelayMs: 1000 }
 			);
 
 			expect(sleepSpy).toHaveBeenCalledTimes(1);
@@ -297,9 +297,9 @@ describe('services/providers/http', () => {
 			const controller = new AbortController();
 			controller.abort();
 
-			await expect(
-				fetchWithRetry('https://x', {}, { ...options, signal: controller.signal }),
-			).rejects.toMatchObject({ kind: 'aborted' });
+			await expect(fetchWithRetry('https://x', {}, { ...options, signal: controller.signal })).rejects.toMatchObject({
+				kind: 'aborted',
+			});
 			expect(global.fetch).not.toHaveBeenCalled();
 		});
 
@@ -309,13 +309,13 @@ describe('services/providers/http', () => {
 				(_url: string, init: RequestInit) =>
 					new Promise((_resolve, reject) => {
 						init.signal?.addEventListener('abort', () => reject(abortError()));
-					}),
+					})
 			);
 
 			const promise = fetchWithRetry(
 				'https://x',
 				{},
-				{ provider: 'opencode-zen', timeoutMs: 1000, retries: 0, sleep: async () => undefined },
+				{ provider: 'opencode-zen', timeoutMs: 1000, retries: 0, sleep: async () => undefined }
 			);
 			const assertion = expect(promise).rejects.toMatchObject({ kind: 'timeout', retryable: true });
 
@@ -333,7 +333,7 @@ describe('services/providers/http', () => {
 			const promise = fetchWithRetry(
 				'https://x',
 				{},
-				{ provider: 'opencode-zen', retries: 1, baseDelayMs: 1000, random: () => 0 },
+				{ provider: 'opencode-zen', retries: 1, baseDelayMs: 1000, random: () => 0 }
 			);
 
 			await jest.advanceTimersByTimeAsync(500);
@@ -390,7 +390,7 @@ describe('services/providers/http', () => {
 			const promise = fetchJson(
 				'https://x',
 				{},
-				{ provider: 'openrouter', timeoutMs: 50, retries: 0, sleep: async () => undefined },
+				{ provider: 'openrouter', timeoutMs: 50, retries: 0, sleep: async () => undefined }
 			);
 			const assertion = expect(promise).rejects.toMatchObject({ kind: 'timeout', retryable: true });
 
@@ -407,7 +407,7 @@ describe('services/providers/http', () => {
 				'https://x',
 				{},
 				{ provider: 'openrouter', timeoutMs: 50, retries: 0, sleep: async () => undefined },
-				(response) => response.arrayBuffer(),
+				(response) => response.arrayBuffer()
 			);
 			const assertion = expect(promise).rejects.toMatchObject({ kind: 'timeout' });
 
@@ -419,14 +419,14 @@ describe('services/providers/http', () => {
 		it('devolve o valor consumido quando o corpo chega a tempo', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, 'texto'));
 			await expect(
-				fetchAndRead('https://x', {}, { provider: 'openrouter', retries: 0 }, (response) => response.text()),
+				fetchAndRead('https://x', {}, { provider: 'openrouter', retries: 0 }, (response) => response.text())
 			).resolves.toBe('texto');
 		});
 
 		it('não repete quando o consumidor falha com erro definitivo', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, 'não é json'));
 			await expect(
-				fetchJson('https://x', {}, { provider: 'openrouter', retries: 2, sleep: async () => undefined }),
+				fetchJson('https://x', {}, { provider: 'openrouter', retries: 2, sleep: async () => undefined })
 			).rejects.toMatchObject({ kind: 'bad_response' });
 			expect(global.fetch).toHaveBeenCalledTimes(1);
 		});
@@ -482,8 +482,8 @@ describe('services/providers/http', () => {
 						sleep: async (ms) => {
 							waits.push(ms);
 						},
-					},
-				),
+					}
+				)
 			).resolves.toEqual({ ok: true });
 
 			expect(waits).toEqual([5_000]);
@@ -492,7 +492,7 @@ describe('services/providers/http', () => {
 		it('desiste em vez de fingir espera quando o servidor pede mais que o teto', async () => {
 			const waits: number[] = [];
 			(global.fetch as jest.Mock).mockResolvedValue(
-				mockResponse(429, '{"error":{"message":"slow down"}}', { 'retry-after': '600' }),
+				mockResponse(429, '{"error":{"message":"slow down"}}', { 'retry-after': '600' })
 			);
 
 			await expect(
@@ -505,8 +505,8 @@ describe('services/providers/http', () => {
 						sleep: async (ms) => {
 							waits.push(ms);
 						},
-					},
-				),
+					}
+				)
 			).rejects.toMatchObject({ kind: 'rate_limit' });
 
 			expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -530,7 +530,7 @@ describe('services/providers/http', () => {
 					sleep: async (ms) => {
 						waits.push(ms);
 					},
-				},
+				}
 			);
 
 			expect(waits).toEqual([500]);
@@ -545,7 +545,7 @@ describe('services/providers/http', () => {
 		it('interrompe a cadeia em chave, quota e cancelamento', () => {
 			for (const kind of ['invalid_key', 'insufficient_quota', 'aborted'] as const) {
 				expect(
-					isFatalForChain(new ProviderError({ kind, message: 'x', provider: 'openrouter', retryable: false })),
+					isFatalForChain(new ProviderError({ kind, message: 'x', provider: 'openrouter', retryable: false }))
 				).toBe(true);
 			}
 		});
@@ -553,8 +553,8 @@ describe('services/providers/http', () => {
 		it('deixa a cadeia continuar em falha de modelo', () => {
 			expect(
 				isFatalForChain(
-					new ProviderError({ kind: 'bad_response', message: 'x', provider: 'openrouter', retryable: false }),
-				),
+					new ProviderError({ kind: 'bad_response', message: 'x', provider: 'openrouter', retryable: false })
+				)
 			).toBe(false);
 			expect(isFatalForChain(new Error('qualquer'))).toBe(false);
 		});

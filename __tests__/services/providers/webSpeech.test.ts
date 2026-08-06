@@ -94,7 +94,7 @@ describe('services/providers/webSpeech', () => {
 	describe('synthesizeSpeech', () => {
 		it('falha com unsupported quando não há API (ambiente node/jsdom cru)', async () => {
 			await expect(
-				provider.synthesizeSpeech({ text: 'oi', model: 'web-speech', voice: 'alloy' }, { openrouter: '' }),
+				provider.synthesizeSpeech({ text: 'oi', model: 'web-speech', voice: 'alloy' }, { openrouter: '' })
 			).rejects.toMatchObject({ kind: 'unsupported', provider: 'web-speech' });
 		});
 
@@ -103,7 +103,7 @@ describe('services/providers/webSpeech', () => {
 
 			const result = await provider.synthesizeSpeech(
 				{ text: 'era uma vez', model: 'web-speech', voice: 'Luciana', language: 'pt-BR' },
-				{ openrouter: '' },
+				{ openrouter: '' }
 			);
 
 			expect(spoken[0].text).toBe('era uma vez');
@@ -117,7 +117,7 @@ describe('services/providers/webSpeech', () => {
 		it('propaga falha da síntese como unsupported', async () => {
 			installSpeechSynthesis({ fail: true });
 			await expect(
-				provider.synthesizeSpeech({ text: 'x', model: 'web-speech', voice: 'alloy' }, { openrouter: '' }),
+				provider.synthesizeSpeech({ text: 'x', model: 'web-speech', voice: 'alloy' }, { openrouter: '' })
 			).rejects.toMatchObject({ kind: 'unsupported' });
 		});
 	});
@@ -136,15 +136,13 @@ describe('services/providers/webSpeech', () => {
 	describe('transcribe', () => {
 		it('falha com unsupported e explica o porquê', async () => {
 			await expect(
-				provider.transcribe({ audio: new Blob(['x']), model: 'web-speech' }, { openrouter: '' }),
+				provider.transcribe({ audio: new Blob(['x']), model: 'web-speech' }, { openrouter: '' })
 			).rejects.toMatchObject({ kind: 'unsupported' });
 
-			await provider
-				.transcribe({ audio: new Blob(['x']), model: 'web-speech' }, { openrouter: '' })
-				.catch((error) => {
-					expect(error.message).toContain('microfone ao vivo');
-					expect(error.message).toContain('OpenRouter');
-				});
+			await provider.transcribe({ audio: new Blob(['x']), model: 'web-speech' }, { openrouter: '' }).catch((error) => {
+				expect(error.message).toContain('microfone ao vivo');
+				expect(error.message).toContain('OpenRouter');
+			});
 		});
 	});
 
