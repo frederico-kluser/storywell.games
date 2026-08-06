@@ -1031,7 +1031,7 @@ const App: React.FC = () => {
 			)}
 
 			{/* Error Modal */}
-			<ErrorModal isOpen={showErrorModal} onClose={closeErrorModal} errorType={errorType} errorMessage={errorMessage} />
+			<ErrorModal isOpen={showErrorModal} onClose={closeErrorModal} errorType={errorType} errorMessage={errorMessage} language={language} />
 
 			{/* Tutorial Modal */}
 			<TutorialModal isOpen={showTutorialModal} onClose={() => setShowTutorialModal(false)} colors={colors} />
