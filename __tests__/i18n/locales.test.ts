@@ -170,8 +170,10 @@ describe('locales', () => {
     });
 
     it('should have non-empty strings for all translations', () => {
+      const EMPTY_BY_DESIGN = ['errorModal_creditTip'];
       supportedLanguages.forEach(lang => {
-        Object.values(translations[lang]).forEach(value => {
+        Object.entries(translations[lang]).forEach(([key, value]) => {
+          if (EMPTY_BY_DESIGN.includes(key)) return;
           expect(typeof value).toBe('string');
           expect(value.length).toBeGreaterThan(0);
         });

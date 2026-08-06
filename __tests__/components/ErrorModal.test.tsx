@@ -16,6 +16,7 @@ describe('ErrorModal', () => {
           isOpen={false}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
@@ -28,6 +29,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
@@ -42,11 +44,12 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="insufficient_quota"
+          language="en"
         />
       );
 
       expect(screen.getByText('INSUFFICIENT CREDITS')).toBeInTheDocument();
-      expect(screen.getByText(/OpenAI account has run out of credits/)).toBeInTheDocument();
+      expect(screen.getByText(/OpenRouter account has run out of credits/)).toBeInTheDocument();
       expect(screen.getByText('ADD CREDITS')).toBeInTheDocument();
     });
 
@@ -56,6 +59,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="invalid_key"
+          language="en"
         />
       );
 
@@ -70,6 +74,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="rate_limit"
+          language="en"
         />
       );
 
@@ -84,11 +89,12 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="network"
+          language="en"
         />
       );
 
       expect(screen.getByText('CONNECTION ERROR')).toBeInTheDocument();
-      expect(screen.getByText(/Unable to connect to OpenAI servers/)).toBeInTheDocument();
+      expect(screen.getByText(/Unable to connect to OpenRouter servers/)).toBeInTheDocument();
       expect(screen.getByText('RETRY')).toBeInTheDocument();
     });
 
@@ -98,6 +104,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
@@ -115,6 +122,7 @@ describe('ErrorModal', () => {
           onClose={mockOnClose}
           errorType="generic"
           errorMessage="Custom error details here"
+          language="en"
         />
       );
 
@@ -127,6 +135,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
@@ -142,6 +151,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
@@ -159,10 +169,11 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
-      fireEvent.click(screen.getByText('CLOSE'));
+      fireEvent.click(screen.getByText('Close'));
 
       expect(mockOnClose).toHaveBeenCalledTimes(1);
     });
@@ -173,6 +184,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="rate_limit"
+          language="en"
         />
       );
 
@@ -189,11 +201,12 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="insufficient_quota"
+          language="en"
         />
       );
 
       const link = screen.getByText('ADD CREDITS').closest('a');
-      expect(link).toHaveAttribute('href', 'https://platform.openai.com/settings/organization/billing/overview');
+      expect(link).toHaveAttribute('href', 'https://openrouter.ai/credits');
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     });
@@ -204,11 +217,12 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="invalid_key"
+          language="en"
         />
       );
 
       const link = screen.getByText('MANAGE KEYS').closest('a');
-      expect(link).toHaveAttribute('href', 'https://platform.openai.com/api-keys');
+      expect(link).toHaveAttribute('href', 'https://openrouter.ai/keys');
     });
   });
 
@@ -219,10 +233,11 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="insufficient_quota"
+          language="en"
         />
       );
 
-      expect(screen.getByText(/minimum of \$5 USD/)).toBeInTheDocument();
+      expect(screen.queryByText(/minimum of \$5 USD/)).not.toBeInTheDocument();
     });
 
     it('should not display tip for other error types', () => {
@@ -231,6 +246,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="network"
+          language="en"
         />
       );
 
@@ -245,6 +261,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
@@ -258,6 +275,7 @@ describe('ErrorModal', () => {
           isOpen={true}
           onClose={mockOnClose}
           errorType="generic"
+          language="en"
         />
       );
 
