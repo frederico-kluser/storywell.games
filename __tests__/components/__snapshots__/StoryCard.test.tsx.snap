@@ -41,18 +41,33 @@ exports[`StoryCard rendering should match snapshot for NPC dialogue 1`] = `
                   GANDALF
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -232,18 +247,33 @@ exports[`StoryCard rendering should match snapshot for narrator message 1`] = `
                   NARRATOR
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -425,18 +455,33 @@ exports[`StoryCard rendering should match snapshot for player message 1`] = `
                   YOU
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -616,18 +661,33 @@ exports[`StoryCard rendering should match snapshot for system message 1`] = `
                   SYSTEM
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -807,18 +867,33 @@ exports[`StoryCard rendering should match snapshot with avatar 1`] = `
                   GANDALF
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -988,18 +1063,33 @@ exports[`StoryCard rendering should match snapshot with location background 1`] 
                   GANDALF
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -1169,18 +1259,33 @@ exports[`StoryCard responsive design should render mobile-friendly layout 1`] = 
                   GANDALF
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -1350,18 +1455,33 @@ exports[`StoryCard scroll controls should match snapshot when content overflows 
                   GANDALF
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(28, 25, 23);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"
@@ -1531,18 +1651,33 @@ exports[`StoryCard theming should apply custom theme colors 1`] = `
                   GANDALF
                 </div>
               </div>
-              <button
-                class="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-                disabled=""
-                style="background-color: rgb(255, 255, 255); border: 1px solid #d6d3d1; color: rgb(238, 238, 238);"
-                title="Read Aloud"
+              <span
+                class="inline-flex items-center gap-2"
               >
-                <span
-                  data-testid="play-icon"
+                <button
+                  aria-disabled="true"
+                  aria-label="Read this page aloud (Audio needs an API key. Add one in Settings.)"
+                  class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+                  data-state="idle"
+                  data-testid="story-card-audio"
+                  disabled=""
+                  style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+                  title="Audio needs an API key. Add one in Settings."
+                  type="button"
                 >
-                  Play
+                  <span
+                    data-testid="play-icon"
+                  >
+                    Play
+                  </span>
+                </button>
+                <span
+                  aria-live="polite"
+                  style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+                >
+                  Read this page aloud
                 </span>
-              </button>
+              </span>
             </div>
             <div
               class="flex-1 relative overflow-hidden min-h-0"

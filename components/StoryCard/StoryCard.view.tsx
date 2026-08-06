@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { MessageType, ChatMessage, ThemeColors, Language, GridSnapshot } from '../../types';
-import { Terminal, Info, Play, StopCircle, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Map, Backpack, Swords } from 'lucide-react';
-import { generateSpeech } from '../../services/ai/openaiClient';
-import { playMP3Audio, TTSVoice } from '../../utils/ai';
+import { Terminal, Info, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Map, Backpack, Swords } from 'lucide-react';
+import type { TTSVoice } from '../../utils/ai';
 import { GridMap } from '../GridMap';
-import { ICON_SIZE_CLASS } from '../../constants/tokens';
-import { Spinner, resolveAvatarSrc } from '../atoms';
+import { resolveAvatarSrc } from '../atoms';
+import { AudioPlayButton } from '../molecules';
+import { useAudioPlayback } from '../../hooks/useAudioPlayback';
 
 export interface StoryCardProps {
 	message: ChatMessage;
@@ -95,10 +95,6 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 	// State for Text Reveal Effect (curtain-style reveal from top to bottom)
 	const [revealProgress, setRevealProgress] = useState(0); // 0 to 100
 	const [isRevealing, setIsRevealing] = useState(true);
-
-	// State for Audio Playback
-	const [isPlaying, setIsPlaying] = useState(false);
-	const [isLoadingAudio, setIsLoadingAudio] = useState(false);
 
 	// State for Grid Map flip
 	const [isMapFlipped, setIsMapFlipped] = useState(false);
@@ -279,39 +275,40 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 	// complete URLs untouched and only prefixes bare base64 payloads.
 	const avatarSrc = resolveAvatarSrc(avatarBase64) ?? resolveAvatarSrc(avatarUrl);
 
-	// Audio Playback Handler
-	const handlePlayAudio = async () => {
-		if (!apiKey || isPlaying || isLoadingAudio) return;
+	// ---------------------------------------------------------------------------
+	// Áudio sob demanda
+	// ---------------------------------------------------------------------------
+	// NUNCA autoplay: nada aqui dispara som sozinho. `useAudioPlayback` só toca a
+	// partir do clique, é dono do `<audio>` e do cache, e garante que duas cartas
+	// nunca falem ao mesmo tempo.
+	const audioVoiceType: 'narrator' | 'player' | 'npc' = isNarrator ? 'narrator' : isPlayer ? 'player' : 'npc';
+	// O motivo do bloqueio é dito com precisão: falta de chave e "o texto ainda está
+	// aparecendo" são coisas diferentes, e o `title`/`aria-label` mostra qual é.
+	const audioDisabledReason = !apiKey ? t.audioNoKey : isRevealing ? t.audioWaitText : undefined;
 
-		setIsLoadingAudio(true);
-		try {
-			let voiceType: 'narrator' | 'player' | 'npc' = 'npc';
-			if (isNarrator) voiceType = 'narrator';
-			if (isPlayer) voiceType = 'player';
+	const audio = useAudioPlayback({
+		text: message.text,
+		apiKey,
+		voiceType: audioVoiceType,
+		voiceTone: message.voiceTone,
+		voice: selectedVoice,
+		useTone,
+		language,
+		scopeId: message.gameId,
+		messages: {
+			missingKey: t.audioNoKey,
+			emptyText: t.audioNoText,
+			synthesisFailed: t.audioSynthesisFailed,
+			playbackFailed: t.audioPlaybackFailed,
+		},
+	});
 
-			const base64Audio = await generateSpeech(
-				apiKey,
-				message.text,
-				voiceType,
-				message.voiceTone,
-				selectedVoice,
-				useTone,
-				language,
-			);
-
-			if (base64Audio) {
-				setIsLoadingAudio(false);
-				setIsPlaying(true);
-				await playMP3Audio(base64Audio);
-				setIsPlaying(false);
-			} else {
-				setIsLoadingAudio(false);
-			}
-		} catch (e) {
-			console.error('Audio Playback Error', e);
-			setIsLoadingAudio(false);
-			setIsPlaying(false);
-		}
+	const audioLabels = {
+		idle: t.audioPlay,
+		loading: t.audioLoading,
+		playing: t.audioPause,
+		paused: t.audioResume,
+		error: t.audioRetry,
 	};
 
 	// Determine card styling based on message type
@@ -384,31 +381,6 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 		if (isPlayer) return 'YOU';
 		return senderName.toUpperCase();
 	};
-
-	// Play Button Component
-	const PlayButton = () => (
-		<button
-			onClick={handlePlayAudio}
-			disabled={isLoadingAudio || isPlaying || isRevealing || !apiKey}
-			className="p-2 rounded-full transition-all hover:scale-110 disabled:opacity-30 disabled:hover:scale-100"
-			style={{
-				backgroundColor: colors.backgroundSecondary,
-				border: `1px solid ${colors.border}`,
-				color: colors.text,
-			}}
-			title="Read Aloud"
-		>
-			{isLoadingAudio ? (
-				<Spinner size="lg" color={colors.text} decorative />
-			) : isPlaying ? (
-				// `text-green-500` era a unica cor fixa que restava neste arquivo; o
-				// "tocando agora" agora usa `colors.success` do tema em runtime.
-				<StopCircle className={`${ICON_SIZE_CLASS.lg} animate-pulse`} style={{ color: colors.success }} />
-			) : (
-				<Play className={ICON_SIZE_CLASS.lg} />
-			)}
-		</button>
-	);
 
 	return (
 		<div className="w-full h-full flex flex-col max-w-full overflow-hidden">
@@ -504,8 +476,22 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 									</div>
 								</div>
 
-								{/* Audio Control */}
-								<PlayButton />
+								{/* Audio Control — apresentação na molécula, `<audio>` no hook. */}
+								<AudioPlayButton
+									state={audio.state}
+									onPlay={audio.play}
+									onPause={audio.pause}
+									onStop={audio.stop}
+									showStop={audio.state === 'playing' || audio.state === 'paused'}
+									size="md"
+									variant="outline"
+									disabled={!apiKey || isRevealing}
+									disabledReason={audioDisabledReason}
+									errorMessage={audio.errorMessage}
+									labels={audioLabels}
+									stopLabel={t.audioStop}
+									data-testid="story-card-audio"
+								/>
 							</div>
 
 							{/* Message Text - Book Typography with Reveal Effect */}

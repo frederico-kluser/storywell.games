@@ -1,17 +1,16 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { StoryCardView, StoryCardProps } from '../../components/StoryCard/StoryCard.view';
 import { MessageType, ChatMessage, ThemeColors, DEFAULT_THEME_COLORS } from '../../types';
+import { clearAudioPlaybackCache, stopAllAudioPlayback } from '../../hooks/useAudioPlayback';
+import { FakeAudio, installFakeAudio, type FakeAudioHarness } from '../helpers/fakeAudio';
 
 // Mock the AI services
 jest.mock('../../services/ai/openaiClient', () => ({
-  generateSpeech: jest.fn().mockResolvedValue(null),
+  generateSpeech: jest.fn(),
 }));
 
-// Mock the audio utility
-jest.mock('../../utils/ai', () => ({
-  playMP3Audio: jest.fn().mockResolvedValue(undefined),
-}));
+const { generateSpeech } = require('../../services/ai/openaiClient') as { generateSpeech: jest.Mock };
 
 // Mock GridMap component
 jest.mock('../../components/GridMap', () => ({
@@ -27,13 +26,17 @@ jest.mock('lucide-react', () => ({
   Terminal: () => <span data-testid="terminal-icon">Terminal</span>,
   Info: () => <span data-testid="info-icon">Info</span>,
   Play: () => <span data-testid="play-icon">Play</span>,
+  Pause: () => <span data-testid="pause-icon">Pause</span>,
+  Square: () => <span data-testid="square-icon">Square</span>,
+  AlertCircle: () => <span data-testid="alert-icon">Alert</span>,
   Loader2: () => <span data-testid="loader-icon">Loading</span>,
-  StopCircle: () => <span data-testid="stop-icon">Stop</span>,
   ChevronLeft: () => <span data-testid="chevron-left">←</span>,
   ChevronRight: () => <span data-testid="chevron-right">→</span>,
   ChevronUp: () => <span data-testid="chevron-up">↑</span>,
   ChevronDown: () => <span data-testid="chevron-down">↓</span>,
   Map: () => <span data-testid="map-icon">Map</span>,
+  Backpack: () => <span data-testid="backpack-icon">Backpack</span>,
+  Swords: () => <span data-testid="swords-icon">Swords</span>,
 }));
 
 const createMockMessage = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -52,6 +55,17 @@ const mockTranslations = {
   map: 'Map',
   viewMap: 'View Map',
   noMapData: 'No map data available',
+  audioPlay: 'Read this page aloud',
+  audioLoading: 'Generating the audio...',
+  audioPause: 'Pause the narration',
+  audioResume: 'Resume the narration',
+  audioRetry: 'Try the audio again',
+  audioStop: 'Stop the narration',
+  audioNoKey: 'Audio needs an API key. Add one in Settings.',
+  audioNoText: 'There is no text to read on this page.',
+  audioSynthesisFailed: 'Voice synthesis failed. Check the API key and the connection, then try again.',
+  audioPlaybackFailed: 'The browser refused to play this audio.',
+  audioWaitText: 'Wait for the text to finish appearing.',
 };
 
 const createDefaultProps = (overrides: Partial<StoryCardProps> = {}): StoryCardProps => ({
@@ -71,13 +85,23 @@ const createDefaultProps = (overrides: Partial<StoryCardProps> = {}): StoryCardP
   ...overrides,
 });
 
+let audioHarness: FakeAudioHarness;
+
 describe('StoryCard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
+    clearAudioPlaybackCache();
+    stopAllAudioPlayback();
+    generateSpeech.mockResolvedValue(btoa('story-card-audio'));
+    audioHarness = installFakeAudio();
   });
 
   afterEach(() => {
+    // Desmonta ANTES de restaurar os globais: a limpeza do card revoga o object
+    // URL, e revogar depois de `restore()` chamaria uma função que o jsdom não tem.
+    cleanup();
+    audioHarness.restore();
     jest.useRealTimers();
   });
 
@@ -378,35 +402,136 @@ describe('StoryCard', () => {
   });
 
   describe('play button', () => {
-    it('should render play button', () => {
+    const audioButton = () => screen.getByTestId('story-card-audio');
+
+    it('should render the play button with the translated accessible name', () => {
       const props = createDefaultProps({
         apiKey: 'test-key',
         skipAnimation: true,
       });
       render(<StoryCardView {...props} />);
 
-      expect(screen.getByTitle('Read Aloud')).toBeInTheDocument();
+      expect(audioButton()).toHaveAttribute('aria-label', 'Read this page aloud');
+      expect(audioButton()).toHaveAttribute('data-state', 'idle');
     });
 
-    it('should disable play button when no API key', () => {
+    it('should disable the play button and say why when there is no API key', () => {
       const props = createDefaultProps({
         skipAnimation: true,
       });
       render(<StoryCardView {...props} />);
 
-      const playButton = screen.getByTitle('Read Aloud');
-      expect(playButton).toBeDisabled();
+      expect(audioButton()).toBeDisabled();
+      expect(audioButton()).toHaveAttribute('title', 'Audio needs an API key. Add one in Settings.');
     });
 
-    it('should keep play button disabled while text is typing', () => {
+    it('should keep play button disabled while text is typing, and say so', () => {
       const props = createDefaultProps({
         apiKey: 'test-key',
         skipAnimation: false,
       });
       render(<StoryCardView {...props} />);
 
-      const playButton = screen.getByTitle('Read Aloud');
-      expect(playButton).toBeDisabled();
+      expect(audioButton()).toBeDisabled();
+      expect(audioButton()).toHaveAttribute('title', 'Wait for the text to finish appearing.');
+    });
+
+    it('should never play on its own (no autoplay)', () => {
+      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
+      render(<StoryCardView {...props} />);
+
+      expect(generateSpeech).not.toHaveBeenCalled();
+      expect(FakeAudio.instances).toHaveLength(0);
+    });
+
+    it('should synthesise once and replay from cache on the second click', async () => {
+      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
+      render(<StoryCardView {...props} />);
+
+      await act(async () => {
+        fireEvent.click(audioButton());
+      });
+      expect(generateSpeech).toHaveBeenCalledTimes(1);
+      expect(audioButton()).toHaveAttribute('data-state', 'playing');
+
+      act(() => {
+        audioHarness.last().end();
+      });
+      expect(audioButton()).toHaveAttribute('data-state', 'idle');
+
+      await act(async () => {
+        fireEvent.click(audioButton());
+      });
+
+      expect(generateSpeech).toHaveBeenCalledTimes(1);
+      expect(audioButton()).toHaveAttribute('data-state', 'playing');
+    });
+
+    it('should pause the real audio element when clicked while playing', async () => {
+      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
+      render(<StoryCardView {...props} />);
+
+      await act(async () => {
+        fireEvent.click(audioButton());
+      });
+      const audio = audioHarness.last();
+
+      await act(async () => {
+        fireEvent.click(audioButton());
+      });
+
+      expect(audio.paused).toBe(true);
+      expect(audioButton()).toHaveAttribute('data-state', 'paused');
+      expect(audioButton()).toHaveAttribute('aria-label', 'Resume the narration');
+    });
+
+    it('should stop for real through the stop control and release the object URL', async () => {
+      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
+      render(<StoryCardView {...props} />);
+
+      await act(async () => {
+        fireEvent.click(audioButton());
+      });
+      const audio = audioHarness.last();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Stop the narration' }));
+      });
+
+      expect(audio.paused).toBe(true);
+      expect(audio.src).toBe('');
+      expect(audioHarness.leaked()).toEqual([]);
+      expect(audioButton()).toHaveAttribute('data-state', 'idle');
+    });
+
+    it('should show the synthesis failure on screen instead of failing silently', async () => {
+      generateSpeech.mockResolvedValue(undefined);
+      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
+      render(<StoryCardView {...props} />);
+
+      await act(async () => {
+        fireEvent.click(audioButton());
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Voice synthesis failed. Check the API key and the connection, then try again.'
+      );
+      expect(audioButton()).toHaveAttribute('data-state', 'error');
+    });
+
+    it('should stop and release the audio when the card unmounts', async () => {
+      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
+      const { unmount } = render(<StoryCardView {...props} />);
+
+      await act(async () => {
+        fireEvent.click(audioButton());
+      });
+      const audio = audioHarness.last();
+
+      unmount();
+
+      expect(audio.paused).toBe(true);
+      expect(audioHarness.leaked()).toEqual([]);
     });
   });
 
