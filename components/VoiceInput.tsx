@@ -1,7 +1,7 @@
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { Mic, Square, Loader2 } from 'lucide-react';
-import { transcribeAudio } from '../services/geminiService';
+import { transcribeAudio } from '../services/ai/openaiClient';
 import { Language } from '../types';
 import { useWakeLock } from '../hooks/useWakeLock';
 
@@ -22,9 +22,12 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const errorId = useId();
   const { requestWakeLock, releaseWakeLock } = useWakeLock();
 
   // Cleanup on unmount: stop any active recording and release the microphone
@@ -41,6 +44,30 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     };
   }, []);
 
+  // Auto-dismiss the visible error banner; the timer id lives in a ref so it is
+  // always cleared before a new one is scheduled and on unmount.
+  useEffect(() => {
+    if (!error) {
+      return;
+    }
+
+    if (errorTimerRef.current) {
+      clearTimeout(errorTimerRef.current);
+    }
+
+    errorTimerRef.current = setTimeout(() => {
+      errorTimerRef.current = null;
+      setError(null);
+    }, 4000);
+
+    return () => {
+      if (errorTimerRef.current) {
+        clearTimeout(errorTimerRef.current);
+        errorTimerRef.current = null;
+      }
+    };
+  }, [error]);
+
   // Manage wake lock based on recording state
   useEffect(() => {
     if (isRecording) {
@@ -52,9 +79,12 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
   const startRecording = async () => {
     if (!apiKey) {
-      alert("KEY_MISSING");
+      console.error("VoiceInput: KEY_MISSING");
+      setError("KEY_MISSING");
       return;
     }
+
+    setError(null);
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -85,7 +115,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       setIsRecording(true);
     } catch (err) {
       console.error("AUDIO_IO_ERROR:", err);
-      alert("AUDIO HARDWARE NOT DETECTED");
+      setError("AUDIO HARDWARE NOT DETECTED");
     }
   };
 
@@ -126,10 +156,25 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       className={`p-2 transition-all flex-shrink-0 relative border ${className} ${
         isRecording
           ? 'bg-red-900/50 text-red-500 border-red-500 animate-pulse'
-          : 'border-transparent hover:border-green-500 text-green-700 hover:text-green-400'
+          : error
+            ? 'bg-red-950/40 text-red-400 border-red-500'
+            : 'border-transparent hover:border-green-500 text-green-700 hover:text-green-400'
       }`}
       title="VOICE_INPUT_MODULE"
+      aria-label="VOICE_INPUT_MODULE"
+      data-error={error ?? undefined}
+      aria-invalid={error ? true : undefined}
+      aria-errormessage={error ? errorId : undefined}
     >
+      {error && (
+        <span
+          id={errorId}
+          role="alert"
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 px-2 py-0.5 pointer-events-none whitespace-nowrap border border-red-500 bg-black text-red-400 font-mono text-[10px] leading-tight tracking-wider"
+        >
+          {error}
+        </span>
+      )}
       {isProcessing ? (
         <Loader2 className="w-5 h-5 animate-spin text-green-400" />
       ) : isRecording ? (

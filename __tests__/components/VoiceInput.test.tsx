@@ -9,8 +9,8 @@ jest.mock('lucide-react', () => ({
   Loader2: () => <span data-testid="loader-icon">Loading</span>,
 }));
 
-// Mock the gemini service
-jest.mock('../../services/geminiService', () => ({
+// Mock the OpenAI client
+jest.mock('../../services/ai/openaiClient', () => ({
   transcribeAudio: jest.fn().mockResolvedValue('Transcribed text from audio'),
 }));
 
@@ -168,8 +168,8 @@ describe('VoiceInput', () => {
   });
 
   describe('API key validation', () => {
-    it('should alert when API key is missing', async () => {
-      const alertMock = jest.spyOn(window, 'alert').mockImplementation(() => {});
+    it('should report an error when API key is missing', async () => {
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
       const props = { ...createDefaultProps(), apiKey: '' };
       render(<VoiceInput {...props} />);
 
@@ -178,14 +178,34 @@ describe('VoiceInput', () => {
         fireEvent.click(button);
       });
 
-      expect(alertMock).toHaveBeenCalledWith('KEY_MISSING');
-      alertMock.mockRestore();
+      expect(consoleSpy).toHaveBeenCalledWith('VoiceInput: KEY_MISSING');
+      expect(button).toHaveAttribute('data-error', 'KEY_MISSING');
+      expect(mockGetUserMedia).not.toHaveBeenCalled();
+      consoleSpy.mockRestore();
+    });
+
+    it('should render a visible alert message when API key is missing', async () => {
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const props = { ...createDefaultProps(), apiKey: '' };
+      render(<VoiceInput {...props} />);
+
+      const button = screen.getByTitle('VOICE_INPUT_MODULE');
+      await act(async () => {
+        fireEvent.click(button);
+      });
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toBeInTheDocument();
+      expect(alert).toHaveTextContent('KEY_MISSING');
+      expect(button).toHaveAttribute('aria-errormessage', alert.id);
+
+      consoleSpy.mockRestore();
     });
   });
 
   describe('transcription', () => {
     it('should call onTranscription after processing audio', async () => {
-      const { transcribeAudio } = require('../../services/geminiService');
+      const { transcribeAudio } = require('../../services/ai/openaiClient');
       const props = createDefaultProps();
       render(<VoiceInput {...props} />);
 
@@ -224,7 +244,6 @@ describe('VoiceInput', () => {
   describe('error handling', () => {
     it('should handle getUserMedia error gracefully', async () => {
       mockGetUserMedia.mockRejectedValueOnce(new Error('Permission denied'));
-      const alertMock = jest.spyOn(window, 'alert').mockImplementation(() => {});
       const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
       const props = createDefaultProps();
@@ -235,9 +254,97 @@ describe('VoiceInput', () => {
         fireEvent.click(button);
       });
 
-      expect(alertMock).toHaveBeenCalledWith('AUDIO HARDWARE NOT DETECTED');
+      expect(button).toHaveAttribute('data-error', 'AUDIO HARDWARE NOT DETECTED');
+      expect(button).toHaveAttribute('aria-invalid', 'true');
 
-      alertMock.mockRestore();
+      consoleSpy.mockRestore();
+    });
+
+    it('should render a visible alert message when microphone access fails', async () => {
+      mockGetUserMedia.mockRejectedValueOnce(new Error('Permission denied'));
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const props = createDefaultProps();
+      render(<VoiceInput {...props} />);
+
+      const button = screen.getByTitle('VOICE_INPUT_MODULE');
+      await act(async () => {
+        fireEvent.click(button);
+      });
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toBeInTheDocument();
+      expect(alert).toHaveTextContent('AUDIO HARDWARE NOT DETECTED');
+      expect(button).toHaveClass('border-red-500');
+      expect(button).not.toHaveClass('border-transparent');
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should keep the button label stable while an error is visible', async () => {
+      mockGetUserMedia.mockRejectedValueOnce(new Error('Permission denied'));
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const props = createDefaultProps();
+      render(<VoiceInput {...props} />);
+
+      const button = screen.getByTitle('VOICE_INPUT_MODULE');
+      await act(async () => {
+        fireEvent.click(button);
+      });
+
+      expect(screen.getByRole('button', { name: 'VOICE_INPUT_MODULE' })).toBe(button);
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should dismiss the error message automatically after a few seconds', () => {
+      jest.useFakeTimers();
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const props = { ...createDefaultProps(), apiKey: '' };
+      render(<VoiceInput {...props} />);
+
+      const button = screen.getByTitle('VOICE_INPUT_MODULE');
+      act(() => {
+        fireEvent.click(button);
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('KEY_MISSING');
+
+      act(() => {
+        jest.advanceTimersByTime(4000);
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(button).not.toHaveAttribute('data-error');
+      expect(button).not.toHaveAttribute('aria-invalid');
+
+      consoleSpy.mockRestore();
+      jest.useRealTimers();
+    });
+
+    it('should clear the error message when a later recording starts successfully', async () => {
+      mockGetUserMedia.mockRejectedValueOnce(new Error('Permission denied'));
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const props = createDefaultProps();
+      render(<VoiceInput {...props} />);
+
+      const button = screen.getByTitle('VOICE_INPUT_MODULE');
+      await act(async () => {
+        fireEvent.click(button);
+      });
+
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(button);
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(button).not.toHaveAttribute('data-error');
+
       consoleSpy.mockRestore();
     });
   });
