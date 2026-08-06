@@ -1,0 +1,686 @@
+/**
+ * @fileoverview S1 — orçamento de conversa POR PERSONAGEM. MOTOR PURO.
+ *
+ * A paciência é do personagem, não da cena: ela persiste entre cenas, e o
+ * `StoryClock` de 4 segmentos é apenas a **projeção** dela na cena corrente.
+ *
+ * Os invariantes que este arquivo existe para proteger (cada um fechou uma porta
+ * do diálogo eterno; nenhum pode ser "simplificado" de volta):
+ *
+ * 1. **Paciência NUNCA é restaurada.** Nem ao reabrir a cena, nem ao reengajar,
+ *    nem quando a faixa de afinidade sobe. Mudança de faixa aplica a **diferença**
+ *    (`patience += ΔpatienceMax`, com clamp). Restaurar seria um segundo caminho
+ *    de reset: bastaria dar um presente para zerar o custo de tudo que veio antes.
+ * 2. **O piso do aviso.** `repeat_refused` custa 3, mas o custo efetivo é
+ *    `patience >= 3 ? min(custo, patience − 1) : custo`. Sem isso um `gatekeeper`
+ *    (`patienceMax` 3) pularia `impatient` inteiro e sumiria sem o sinal físico.
+ * 3. **`silent` não é `withdrawn`.** Quem tem posto — `gatekeeper`, `merchant`, o
+ *    ocupante do local — encerra a conversa e **fica**: segue em `participantIds`
+ *    e no grid, e `whereNext` não é exigido. Calar-se não é sair do lugar.
+ * 4. **A fórmula de `filled` tem pontas fixas.** Interpolação linear falha nas
+ *    duas: com `patienceMax` 5 o primeiro gasto não revelaria o relógio, e com 10
+ *    o relógio encheria antes de a paciência zerar.
+ */
+
+import type {
+	AffectionBand,
+	NpcSocialState,
+	SocialMove,
+	SocialRole,
+	SocialStanceStatus,
+	SocialUpdate,
+	StoryClock,
+	TrustBand,
+} from '../../types';
+import { affectionBand, trustBand } from './bonds';
+import { clamp } from './math';
+
+// ============================================================================
+// Tabelas e constantes
+// ============================================================================
+
+/** Paciência base pelo PAPEL NA CENA (não pela profissão). Spec S1.2. */
+export const BASE_PATIENCE_BY_ROLE: Readonly<Record<SocialRole, number>> = {
+	confidant: 8,
+	patron: 6,
+	merchant: 5,
+	bystander: 4,
+	gatekeeper: 3,
+	rival: 3,
+	hostile: 2,
+};
+
+/** Custo de cada movimento social. O modelo rotula; o motor cobra. */
+export const SOCIAL_MOVE_COST: Readonly<Record<SocialMove, number>> = {
+	repeat_refused: 3,
+	repeat_topic: 2,
+	hostile_move: 2,
+	new_question: 1,
+	stall: 1,
+	address_other: 0,
+	concede: 0,
+};
+
+/** Movimento assumido quando o modelo não classifica. Falha segura: sempre desce. */
+export const DEFAULT_SOCIAL_MOVE: SocialMove = 'new_question';
+
+export const PATIENCE_MIN = 2;
+export const PATIENCE_CEILING = 10;
+
+/** `patience <= 2` ⇒ `impatient`; `patience <= 0` ⇒ `leaving`. */
+export const IMPATIENT_AT = 2;
+
+/** Um ponto de paciência a cada 3 turnos fora de cena. */
+export const REGEN_TURNS_PER_POINT = 3;
+
+/** Recuperações. Todas limitadas por `patienceMax`. */
+export const CONCEDE_RECOVERY = 1;
+export const INTEREST_RECOVERY = 1;
+export const GIFT_RECOVERY = 2;
+
+/** Para sair de `silent`/`withdrawn`: regen de pelo menos 2 pontos. */
+export const REENGAGE_MIN_REGEN = 2;
+
+/** Abaixo disto o NPC nem abre conversa (faixa `nemesis`). */
+export const REFUSING_AFFECTION = -60;
+
+/** DESISTIU quando o afeto está neste patamar ou pior. */
+export const GAVE_UP_AFFECTION = -15;
+
+/** O relógio de paciência tem 4 segmentos. [GUIDELINES §4.1/§4.2] */
+export const PATIENCE_CLOCK_SEGMENTS = 4;
+
+/** Teto de `socialUpdates` por turno — garantia do motor, não do schema. */
+export const MAX_SOCIAL_UPDATES = 3;
+
+/** Papéis que têm POSTO: encerram a conversa sem sair do lugar. */
+export const POSTED_ROLES: readonly SocialRole[] = ['gatekeeper', 'merchant'];
+
+// ============================================================================
+// Paciência máxima
+// ============================================================================
+
+/** Bônus de `patienceMax` pela faixa de afeto. `nemesis` não recebe bônus. */
+export function affectionPatienceBonus(band: AffectionBand): number {
+	switch (band) {
+		case 'devoted':
+			return 3;
+		case 'loyal':
+			return 2;
+		case 'warm':
+			return 1;
+		case 'wary':
+			return -1;
+		case 'hostile':
+			return -2;
+		default:
+			return 0;
+	}
+}
+
+/** Bônus de `patienceMax` pela faixa de confiança. */
+export function trustPatienceBonus(band: TrustBand): number {
+	switch (band) {
+		case 'unconditional':
+		case 'confiding':
+			return 1;
+		case 'suspicious':
+		case 'betrayed':
+			return -1;
+		default:
+			return 0;
+	}
+}
+
+/** `clamp(base[role] + bônus de afeto + bônus de confiança, 2, 10)`. */
+export function computePatienceMax(role: SocialRole, bond?: { affection?: number; trust?: number }): number {
+	const base = BASE_PATIENCE_BY_ROLE[role];
+	const affection = affectionPatienceBonus(affectionBand(bond?.affection ?? 0));
+	const trust = trustPatienceBonus(trustBand(bond?.trust ?? 0));
+	return clamp(base + affection + trust, PATIENCE_MIN, PATIENCE_CEILING);
+}
+
+// ============================================================================
+// Estado inicial
+// ============================================================================
+
+export interface CreateNpcSocialParams {
+	characterId: string;
+	role: SocialRole;
+	want: string;
+	turnCount: number;
+	interests?: string[];
+	bond?: { affection?: number; trust?: number };
+}
+
+/**
+ * A bateria nasce cheia — e **só nasce cheia uma vez na campanha**. Quem já
+ * gastou volta com o que a regeneração por ausência devolver, e nada mais.
+ */
+export function createNpcSocialState(params: CreateNpcSocialParams): NpcSocialState {
+	const patienceMax = computePatienceMax(params.role, params.bond);
+	const affection = params.bond?.affection ?? 0;
+	return {
+		characterId: params.characterId,
+		role: params.role,
+		patience: patienceMax,
+		patienceMax,
+		status: affection <= REFUSING_AFFECTION ? 'refusing' : deriveStanceStatus(patienceMax),
+		want: params.want,
+		wantProgress: 0,
+		interests: (params.interests ?? []).slice(0, 3),
+		topicsCovered: [],
+		refusedDemands: [],
+		lastInteractionTurn: params.turnCount,
+	};
+}
+
+/** Os três status derivados do saldo. Os outros três têm causa, não limiar. */
+export function deriveStanceStatus(patience: number): Extract<SocialStanceStatus, 'engaged' | 'impatient' | 'leaving'> {
+	if (patience <= 0) return 'leaving';
+	if (patience <= IMPATIENT_AT) return 'impatient';
+	return 'engaged';
+}
+
+/** `silent`, `withdrawn` e `refusing` não voltam a `engaged` por saldo. */
+const TERMINAL_STATUSES: readonly SocialStanceStatus[] = ['silent', 'withdrawn', 'refusing'];
+
+export function isTerminalStatus(status: SocialStanceStatus): boolean {
+	return TERMINAL_STATUSES.includes(status);
+}
+
+// ============================================================================
+// O relógio de paciência — projeção da bateria na cena
+// ============================================================================
+
+/**
+ * `filled` do relógio de 4 segmentos.
+ *
+ * ```
+ * spent = patienceMax - patience
+ * filled = spent <= 0 ? 0 : patience <= 0 ? 4 : clamp(ceil(3 * spent / patienceMax), 1, 3)
+ * ```
+ *
+ * As duas pontas são fixas de propósito: o **primeiro** ponto gasto revela o
+ * relógio para todo `patienceMax` de 2 a 10 (a regra dos 25% de [GUIDELINES §4.5])
+ * e `filled === 4` ⟺ `patience === 0` ⟺ `status === 'leaving'`. Interpolação
+ * linear quebra as duas ao mesmo tempo. Ver a tabela de conferência de S1.2.
+ */
+export function patienceClockFilled(patience: number, patienceMax: number): number {
+	const spent = patienceMax - patience;
+	if (spent <= 0) return 0;
+	if (patience <= 0) return PATIENCE_CLOCK_SEGMENTS;
+	return clamp(Math.ceil((3 * spent) / patienceMax), 1, 3);
+}
+
+/** Regra unificada de visibilidade: `filled >= ceil(4 × 0.25)` = 1. */
+export function isPatienceClockHidden(filled: number): boolean {
+	return filled < Math.ceil(PATIENCE_CLOCK_SEGMENTS * 0.25);
+}
+
+export interface PatienceClockLabels {
+	name: (npcName: string) => string;
+	payoff: (npcName: string) => string;
+}
+
+const DEFAULT_PATIENCE_CLOCK_LABELS: PatienceClockLabels = {
+	name: (npcName) => `${npcName} se cansa`,
+	payoff: (npcName) => `${npcName} encerra a conversa e vai embora`,
+};
+
+/**
+ * Cria o relógio da cena para um NPC. O `id` vem de fora — o motor não sorteia.
+ * Ao fechar a cena o relógio é DESCARTADO e a bateria persiste: é por isso que
+ * reabrir a conversa não devolve paciência.
+ */
+export function createPatienceClock(params: {
+	id: string;
+	npcName: string;
+	turnCount: number;
+	patience: number;
+	patienceMax: number;
+	labels?: Partial<PatienceClockLabels>;
+}): StoryClock {
+	const labels = { ...DEFAULT_PATIENCE_CLOCK_LABELS, ...params.labels };
+	const filled = patienceClockFilled(params.patience, params.patienceMax);
+	return {
+		id: params.id,
+		name: labels.name(params.npcName),
+		filled,
+		segments: PATIENCE_CLOCK_SEGMENTS,
+		hidden: isPatienceClockHidden(filled),
+		createdTurn: params.turnCount,
+		payoff: labels.payoff(params.npcName),
+	};
+}
+
+/** Reprojeta a bateria no relógio. Chamado sempre que a paciência muda. */
+export function syncPatienceClock(clock: StoryClock, patience: number, patienceMax: number): StoryClock {
+	const filled = patienceClockFilled(patience, patienceMax);
+	return { ...clock, filled, hidden: isPatienceClockHidden(filled) };
+}
+
+// ============================================================================
+// O custo de um turno
+// ============================================================================
+
+/**
+ * O **piso do aviso**: nenhum movimento pula o turno de `impatient`.
+ *
+ * ```
+ * custoEfetivo = patience >= 3 ? min(custo, patience - 1) : custo
+ * ```
+ *
+ * O excedente aparado é DESCARTADO, não acumulado — o objetivo é garantir o turno
+ * de aviso, não punir duas vezes pelo mesmo movimento. No turno seguinte o mesmo
+ * movimento já encontra `patience < 3` e cobra o preço cheio.
+ */
+export function effectivePatienceCost(patience: number, cost: number): number {
+	if (cost <= 0) return 0;
+	if (patience >= 3) return Math.min(cost, patience - 1);
+	return cost;
+}
+
+function normalizeTopicKey(topicKey: string): string {
+	return topicKey.trim().toLowerCase();
+}
+
+/**
+ * O motor confere o rótulo antes de cobrar: um `new_question` sobre assunto que
+ * já está em `topicsCovered` é, por definição da tabela, um `repeat_topic`.
+ * O modelo classifica, mas quem conta é o motor — e a falha é sempre segura
+ * (para cima, nunca para baixo).
+ */
+export function resolveSocialMove(state: NpcSocialState, update: SocialUpdate): SocialMove {
+	const declared = update.socialMove;
+	const move: SocialMove = declared && SOCIAL_MOVE_COST[declared] !== undefined ? declared : DEFAULT_SOCIAL_MOVE;
+	if (move !== 'new_question' || !update.topicKey) return move;
+	const topic = normalizeTopicKey(update.topicKey);
+	const covered = state.topicsCovered.some((entry) => normalizeTopicKey(entry) === topic);
+	return covered ? 'repeat_topic' : move;
+}
+
+export interface SocialTurnInput {
+	states: Record<string, NpcSocialState>;
+	/** O que o modelo devolveu. Truncado em 3 pelo motor. */
+	updates?: SocialUpdate[];
+	turnCount: number;
+	/** NPCs no palco: têm `lastInteractionTurn` tocado (não acumulam regen). */
+	onStageIds?: string[];
+	/** Quem recebeu presente ou pagamento aceito neste turno: +2. */
+	giftIds?: string[];
+	/** `affection` de cada NPC com o jogador — decide `refusing` e a saída. */
+	affection?: Record<string, number>;
+}
+
+export interface SocialTurnCharge {
+	characterId: string;
+	move: SocialMove;
+	/** Custo de tabela, antes do piso do aviso. */
+	rawCost: number;
+	/** Custo de fato cobrado. */
+	cost: number;
+	recovered: number;
+	patienceBefore: number;
+	patienceAfter: number;
+	statusBefore: SocialStanceStatus;
+	statusAfter: SocialStanceStatus;
+}
+
+export interface SocialTurnResult {
+	states: Record<string, NpcSocialState>;
+	charges: SocialTurnCharge[];
+	/** NPCs que zeraram neste turno: falam a última linha AGORA. */
+	leavingIds: string[];
+	/** NPCs que entraram em `impatient`: o Mestre DEVE mostrar o sinal físico. */
+	impatientIds: string[];
+	/** NPCs contra quem o jogador repetiu um pedido já recusado (decide DESISTIU). */
+	repeatRefusedIds: string[];
+	/** Atualizações ignoradas: NPC desconhecido ou além do teto de 3. */
+	ignoredUpdates: SocialUpdate[];
+}
+
+/**
+ * Aplica a tabela de custo, as recuperações e os limiares de status para o turno.
+ * NÃO decide `silent`/`withdrawn`: isso é o turno SEGUINTE, em `resolveDeparture`.
+ */
+export function applySocialTurn(input: SocialTurnInput): SocialTurnResult {
+	const { turnCount, onStageIds = [], giftIds = [], affection = {} } = input;
+	const states: Record<string, NpcSocialState> = { ...input.states };
+	const updates = input.updates ?? [];
+	const accepted = updates.slice(0, MAX_SOCIAL_UPDATES);
+	const ignoredUpdates: SocialUpdate[] = updates.slice(MAX_SOCIAL_UPDATES);
+
+	const charges: SocialTurnCharge[] = [];
+	const leavingIds: string[] = [];
+	const impatientIds: string[] = [];
+	const repeatRefusedIds: string[] = [];
+
+	for (const id of onStageIds) {
+		const state = states[id];
+		if (!state) continue;
+		states[id] = { ...state, lastInteractionTurn: turnCount };
+	}
+
+	for (const update of accepted) {
+		const current = states[update.characterId];
+		if (!current) {
+			ignoredUpdates.push(update);
+			continue;
+		}
+
+		const state: NpcSocialState = {
+			...current,
+			interests: [...current.interests],
+			topicsCovered: [...current.topicsCovered],
+			refusedDemands: [...current.refusedDemands],
+		};
+		const move = resolveSocialMove(state, update);
+		const rawCost = SOCIAL_MOVE_COST[move];
+		const patienceBefore = state.patience;
+		const statusBefore = state.status;
+		const cost = effectivePatienceCost(state.patience, rawCost);
+
+		state.patience = clamp(state.patience - cost, 0, state.patienceMax);
+
+		let recovered = 0;
+		const topic = update.topicKey ? normalizeTopicKey(update.topicKey) : undefined;
+		const matchesInterest =
+			topic !== undefined && state.interests.some((interest) => normalizeTopicKey(interest) === topic);
+		const alreadyCovered =
+			topic !== undefined && state.topicsCovered.some((entry) => normalizeTopicKey(entry) === topic);
+		if (matchesInterest && !alreadyCovered) recovered += INTEREST_RECOVERY;
+		if (move === 'concede') recovered += CONCEDE_RECOVERY;
+		if (giftIds.includes(state.characterId)) recovered += GIFT_RECOVERY;
+		if (recovered > 0) state.patience = clamp(state.patience + recovered, 0, state.patienceMax);
+
+		if (topic !== undefined && !alreadyCovered) state.topicsCovered.push(topic);
+		if (move === 'repeat_refused') {
+			repeatRefusedIds.push(state.characterId);
+			if (topic !== undefined && !state.refusedDemands.includes(topic)) state.refusedDemands.push(topic);
+		}
+		if (update.wantProgress !== undefined) {
+			state.wantProgress = update.wantProgress;
+		} else if (move === 'concede' && state.wantProgress < 1) {
+			state.wantProgress = 1;
+		}
+		if (update.whereNext) state.whereNext = update.whereNext;
+		state.lastInteractionTurn = turnCount;
+
+		if (!isTerminalStatus(state.status)) state.status = deriveStanceStatus(state.patience);
+		const npcAffection = affection[state.characterId];
+		if (npcAffection !== undefined && npcAffection <= REFUSING_AFFECTION) state.status = 'refusing';
+
+		states[state.characterId] = state;
+		charges.push({
+			characterId: state.characterId,
+			move,
+			rawCost,
+			cost,
+			recovered,
+			patienceBefore,
+			patienceAfter: state.patience,
+			statusBefore,
+			statusAfter: state.status,
+		});
+		if (state.status === 'leaving' && statusBefore !== 'leaving') leavingIds.push(state.characterId);
+		if (state.status === 'impatient' && statusBefore !== 'impatient') impatientIds.push(state.characterId);
+	}
+
+	return { states, charges, leavingIds, impatientIds, repeatRefusedIds, ignoredUpdates };
+}
+
+// ============================================================================
+// Zerar a paciência — duas saídas, não uma
+// ============================================================================
+
+export interface DepartureInput {
+	state: NpcSocialState;
+	/** Este NPC é o ocupante declarado do local? (dono da loja, guarda da porta) */
+	isLocationOccupant?: boolean;
+	/** Afeto com o jogador — decide entre CONSEGUIU / DESISTIU / FOI CHAMADO. */
+	affection?: number;
+	/** Houve `repeat_refused` nesta cena contra ele? */
+	hadRepeatRefused?: boolean;
+}
+
+export interface DepartureResult {
+	state: NpcSocialState;
+	/** `'silent'` (ficou no posto) ou `'withdrawn'` (saiu do local). */
+	status: Extract<SocialStanceStatus, 'silent' | 'withdrawn'>;
+	/** `true` em `silent`: segue em `participantIds` e no grid. */
+	staysOnStage: boolean;
+	/** `true` em `withdrawn`: sem isto o motor rejeita a saída (S1.2). */
+	requiresWhereNext: boolean;
+	/** Falta o `whereNext` obrigatório: reemitir com `SCENE PRESSURE: forced_exit`. */
+	missingWhereNext: boolean;
+	/** Qual das três saídas de [GUIDELINES §5.2] o MOTOR escolheu. */
+	exitReason: 'objective_met' | 'objective_failed' | 'escalated';
+	/** `Character.state` resultante: sempre `'idle'`. */
+	characterState: 'idle';
+}
+
+/** Papéis com POSTO ficam; o resto vai embora. Calar-se não é sair do lugar. */
+export function keepsPost(role: SocialRole, isLocationOccupant = false): boolean {
+	return POSTED_ROLES.includes(role) || isLocationOccupant;
+}
+
+/**
+ * O turno seguinte ao `leaving`: o motor escolhe entre `silent` (ficou no posto)
+ * e `withdrawn` (saiu do local), e escolhe QUAL das três saídas de
+ * [GUIDELINES §5.2] foi — o modelo só narra.
+ */
+export function resolveDeparture(input: DepartureInput): DepartureResult {
+	const { state, isLocationOccupant = false, affection = 0, hadRepeatRefused = false } = input;
+	const stays = keepsPost(state.role, isLocationOccupant);
+	const status: 'silent' | 'withdrawn' = stays ? 'silent' : 'withdrawn';
+
+	const exitReason: DepartureResult['exitReason'] =
+		state.wantProgress >= 1
+			? 'objective_met'
+			: affection <= GAVE_UP_AFFECTION || hadRepeatRefused
+				? 'objective_failed'
+				: 'escalated';
+
+	const next: NpcSocialState = { ...state, status, lastInteractionTurn: state.lastInteractionTurn };
+	if (stays) {
+		// `whereNext` é DISPENSADO: ele não foi a lugar nenhum. Exigi-lo era o defeito.
+		delete next.whereNext;
+	}
+	// O relógio da cena morre com a cena; a bateria persiste.
+	delete next.patienceClockId;
+
+	return {
+		state: next,
+		status,
+		staysOnStage: stays,
+		requiresWhereNext: !stays,
+		missingWhereNext: !stays && !state.whereNext,
+		exitReason,
+		characterState: 'idle',
+	};
+}
+
+// ============================================================================
+// Regeneração por ausência e reengajamento
+// ============================================================================
+
+export interface RegenResult {
+	state: NpcSocialState;
+	/** Quantos pontos a ausência devolveu. Reabrir a cena no mesmo turno devolve 0. */
+	regen: number;
+}
+
+/**
+ * `patience = min(patienceMax, patience + floor((turnCount − lastInteractionTurn) / 3))`.
+ *
+ * Preguiçosa: só roda quando o NPC volta ao palco. **Não** restaura — devolve
+ * exatamente o que a ausência valeu, e `lastInteractionTurn` passa a ser agora.
+ */
+export function regeneratePatience(state: NpcSocialState, turnCount: number): RegenResult {
+	const elapsed = Math.max(0, turnCount - state.lastInteractionTurn);
+	const regen = Math.floor(elapsed / REGEN_TURNS_PER_POINT);
+	if (regen <= 0) return { state: { ...state, lastInteractionTurn: turnCount }, regen: 0 };
+	const patience = Math.min(state.patienceMax, state.patience + regen);
+	return {
+		state: { ...state, patience, lastInteractionTurn: turnCount },
+		regen: patience - state.patience,
+	};
+}
+
+/** Quanto a ausência devolveria AGORA, sem aplicar nada. */
+export function pendingRegen(state: NpcSocialState, turnCount: number): number {
+	const elapsed = Math.max(0, turnCount - state.lastInteractionTurn);
+	return Math.floor(elapsed / REGEN_TURNS_PER_POINT);
+}
+
+/**
+ * Sair de `silent` ou de `withdrawn` usa a MESMA regra: regen ≥ 2 e
+ * `affection > −60`. Insistir não reabre; voltar depois, sim.
+ */
+export function canReengage(state: NpcSocialState, turnCount: number, affection = 0): boolean {
+	if (!isTerminalStatus(state.status)) return true;
+	if (state.status === 'refusing') return false;
+	if (affection <= REFUSING_AFFECTION) return false;
+	return pendingRegen(state, turnCount) >= REENGAGE_MIN_REGEN;
+}
+
+export interface OpenSceneInput {
+	states: Record<string, NpcSocialState>;
+	/** Quem entrou no palco DEPOIS da deriva de cenário (S7). Ordem obrigatória. */
+	participantIds: string[];
+	turnCount: number;
+	affection?: Record<string, number>;
+}
+
+export interface OpenSceneResult {
+	states: Record<string, NpcSocialState>;
+	/** Quem voltou de `silent`/`withdrawn` para `engaged`. */
+	reengagedIds: string[];
+	/** Quem continua fora da conversa (segue `silent`/`withdrawn`/`refusing`). */
+	stillOutIds: string[];
+	regen: Record<string, number>;
+}
+
+/**
+ * Abre a cena: zera `topicsCovered` e `refusedDemands` e aplica a regeneração por
+ * ausência.
+ *
+ * **Roda DEPOIS da deriva de cenário de S7** (§8, passos 4c → 4e). Invertido, a
+ * regen levaria um `withdrawn` a `engaged` e a deriva não teria mais ninguém para
+ * remover — é exatamente o que T7.4 falsifica.
+ *
+ * E, principalmente: **abrir a cena não restaura paciência.** O que entra aqui é
+ * só o que a ausência devolveu.
+ */
+export function openSceneSocial(input: OpenSceneInput): OpenSceneResult {
+	const { turnCount, affection = {} } = input;
+	const states: Record<string, NpcSocialState> = { ...input.states };
+	const reengagedIds: string[] = [];
+	const stillOutIds: string[] = [];
+	const regen: Record<string, number> = {};
+
+	for (const id of input.participantIds) {
+		const current = states[id];
+		if (!current) continue;
+		const npcAffection = affection[id] ?? 0;
+		const wasTerminal = isTerminalStatus(current.status);
+		const reengages = canReengage(current, turnCount, npcAffection);
+
+		if (wasTerminal && !reengages) {
+			stillOutIds.push(id);
+			regen[id] = 0;
+			continue;
+		}
+
+		const regenerated = regeneratePatience(current, turnCount);
+		const state: NpcSocialState = {
+			...regenerated.state,
+			topicsCovered: [],
+			refusedDemands: [],
+		};
+		regen[id] = regenerated.regen;
+
+		if (npcAffection <= REFUSING_AFFECTION) {
+			state.status = 'refusing';
+			stillOutIds.push(id);
+		} else {
+			state.status = deriveStanceStatus(state.patience);
+			if (wasTerminal) reengagedIds.push(id);
+		}
+
+		states[id] = state;
+	}
+
+	return { states, reengagedIds, stillOutIds, regen };
+}
+
+// ============================================================================
+// Mudança de faixa (S6 → S1)
+// ============================================================================
+
+export interface PatienceMaxChange {
+	state: NpcSocialState;
+	previousMax: number;
+	nextMax: number;
+	/** `patience += ΔpatienceMax`, com clamp. NUNCA restaura. */
+	delta: number;
+}
+
+/**
+ * A faixa de afeto mudou (S6) ⇒ `patienceMax` é recalculado e a **diferença** é
+ * aplicada à paciência corrente:
+ *
+ * ```
+ * patience = clamp(patience + (patienceMaxNovo − patienceMaxAntigo), 0, patienceMaxNovo)
+ * ```
+ *
+ * Vale nos dois sentidos. Restaurar ao novo máximo abriria o mesmo buraco que
+ * T1.5 falsifica: bastaria um presente para zerar o custo de todas as perguntas
+ * anteriores.
+ */
+export function applyBandChangeToPatience(
+	state: NpcSocialState,
+	bond?: { affection?: number; trust?: number }
+): PatienceMaxChange {
+	const previousMax = state.patienceMax;
+	const nextMax = computePatienceMax(state.role, bond);
+	const delta = nextMax - previousMax;
+	const patience = clamp(state.patience + delta, 0, nextMax);
+	const next: NpcSocialState = { ...state, patience, patienceMax: nextMax };
+	if (!isTerminalStatus(next.status)) next.status = deriveStanceStatus(patience);
+	return { state: next, previousMax, nextMax, delta };
+}
+
+/** `nemesis` não abre cena de diálogo. Portão de S6.2 projetado em S1. */
+export function applyAffectionGate(state: NpcSocialState, affection: number): NpcSocialState {
+	if (affection <= REFUSING_AFFECTION) {
+		if (state.status === 'refusing') return state;
+		return { ...state, status: 'refusing' };
+	}
+	if (state.status !== 'refusing') return state;
+	return { ...state, status: deriveStanceStatus(state.patience) };
+}
+
+/** Uma cena de diálogo só abre com quem não está em `refusing`. */
+export function canOpenDialogue(state: NpcSocialState): boolean {
+	return state.status !== 'refusing';
+}
+
+// ============================================================================
+// Paciência × orçamento de cena (S1.8)
+// ============================================================================
+
+export type SceneWinner = 'patience' | 'budget' | 'none';
+
+/**
+ * Quem vence quando a paciência zera e o orçamento estoura no mesmo turno:
+ * **a paciência**. O NPC fala a última linha; só então a cena fecha. Uma saída de
+ * NPC é mais concreta e mais informativa que um corte do mundo.
+ *
+ * `'none'` quando nenhum dos dois disparou — a cena simplesmente continua.
+ */
+export function resolveSceneConflict(params: { anyLeaving: boolean; spent: number; hardLimit: number }): SceneWinner {
+	if (params.anyLeaving) return 'patience';
+	return params.spent >= params.hardLimit ? 'budget' : 'none';
+}
