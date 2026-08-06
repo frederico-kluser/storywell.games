@@ -107,6 +107,8 @@ export interface ImageRequest {
 	prompt: string;
 	model: string;
 	aspect: ImageAspect;
+	/** Resolucao ('512' | '1K' | '2K' | '4K'). Ausente = quem chama decide o default. */
+	resolution?: string;
 	signal?: AbortSignal;
 	label?: string;
 }

@@ -8,6 +8,7 @@
  * @module services/ai/imageGeneration
  */
 
+import { IMAGE_RESOLUTION, IMAGE_RESOLUTION_AVATAR } from '../../constants/models';
 import { buildCharacterAvatarPrompt, buildLocationBackgroundPrompt } from './prompts';
 import {
 	applyImagePresetToBase64,
@@ -37,6 +38,7 @@ interface GuidedImageGenerationConfig {
 	size: GptImageSize;
 	quality: GptImageQuality;
 	contextLabel: string;
+	resolution?: string;
 }
 
 const synthesizeCompliantImagePrompt = async (apiKey: string, basePrompt: string, attempt: number): Promise<string> => {
@@ -76,7 +78,13 @@ const generateImageWithPromptGuardrails = async (config: GuidedImageGenerationCo
 				: await synthesizeCompliantImagePrompt(config.apiKey, config.basePrompt, attempt);
 			const promptLabel = useOriginalPrompt ? 'original prompt' : 'compliant prompt rewrite';
 			console.info(`🛡️ [${config.contextLabel}] Attempt ${attempt}/${MAX_IMAGE_PROMPT_ATTEMPTS} using ${promptLabel}.`);
-			const imageBase64 = await generateImage(config.apiKey, promptToUse, config.size, config.quality);
+			const imageBase64 = await generateImage(
+				config.apiKey,
+				promptToUse,
+				config.size,
+				config.quality,
+				config.resolution
+			);
 			if (imageBase64) {
 				return imageBase64;
 			}
@@ -118,13 +126,16 @@ export const generateCharacterAvatar = async (
 	const avatarPreset = getImageGenerationPreset('characterAvatar');
 
 	try {
-		console.info(`🧑‍🎨 [Avatar] Generating "${charName}" with preset ${avatarPreset.imageSize}...`);
+		console.info(
+			`🧑‍🎨 [Avatar] Generating "${charName}" with preset ${avatarPreset.imageSize} at ${IMAGE_RESOLUTION_AVATAR}...`
+		);
 		const rawAvatarBase64 = await generateImageWithPromptGuardrails({
 			apiKey,
 			basePrompt: prompt,
 			size: avatarPreset.imageSize,
 			quality: avatarPreset.quality,
 			contextLabel: 'Avatar',
+			resolution: IMAGE_RESOLUTION_AVATAR,
 		});
 
 		if (!rawAvatarBase64) {
@@ -172,13 +183,16 @@ export const generateLocationBackground = async (
 	const backgroundPreset = getImageGenerationPreset('locationBackground');
 
 	try {
-		console.info(`🌆 [Location Background] Generating "${locationName}" with preset ${backgroundPreset.imageSize}...`);
+		console.info(
+			`🌆 [Location Background] Generating "${locationName}" with preset ${backgroundPreset.imageSize} at ${IMAGE_RESOLUTION}...`
+		);
 		const backgroundBase64 = await generateImageWithPromptGuardrails({
 			apiKey,
 			basePrompt: prompt,
 			size: backgroundPreset.imageSize,
 			quality: backgroundPreset.quality,
 			contextLabel: 'Location Background',
+			resolution: IMAGE_RESOLUTION,
 		});
 
 		if (!backgroundBase64) {

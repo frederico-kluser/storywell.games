@@ -241,6 +241,8 @@ export interface GenerateImageOptions {
 	label?: string;
 	/** Sobrescreve a cadeia padrão; útil em teste. */
 	models?: readonly string[];
+	/** Resolucao ('512' | '1K' | '2K' | '4K'). Ausente = IMAGE_RESOLUTION ('1K'). */
+	resolution?: string;
 }
 
 /**
@@ -265,6 +267,7 @@ export const generateImage = async (
 					aspect: options.aspect ?? 'square',
 					...(options.signal && { signal: options.signal }),
 					...(options.label && { label: options.label }),
+					...(options.resolution && { resolution: options.resolution }),
 				},
 				credentials
 			);

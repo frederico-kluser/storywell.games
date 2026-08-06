@@ -32,6 +32,7 @@ import {
 	IMAGE_ASPECT_RATIO,
 	IMAGE_MODEL_CHAIN,
 	IMAGE_RESOLUTION,
+	IMAGE_RESOLUTION_AVATAR,
 	OPENCODE_ZEN_ENABLED,
 	PRIMARY_PROVIDER,
 	SPEECH_MODEL_CHAIN,
@@ -249,10 +250,10 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 
 		it('a cadeia de imagem está na ordem declarada', () => {
 			expect([...IMAGE_MODEL_CHAIN]).toEqual([
+				'google/gemini-3.1-flash-image',
 				'qwen/qwen-image-3',
 				'bytedance-seed/seedream-4.5',
 				'qwen/qwen-image-3-pro',
-				'google/gemini-3.1-flash-image',
 			]);
 		});
 
@@ -277,6 +278,11 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 		it('a resolução de imagem é um valor do enum sondado da rota', () => {
 			expect(['512', '1K', '2K', '4K']).toContain(IMAGE_RESOLUTION);
 			expect(IMAGE_RESOLUTION).toBe('1K');
+		});
+
+		it('a resolução de avatar é 512 — a menor do enum e 8x o tamanho de renderização', () => {
+			expect(['512', '1K', '2K', '4K']).toContain(IMAGE_RESOLUTION_AVATAR);
+			expect(IMAGE_RESOLUTION_AVATAR).toBe('512');
 		});
 
 		it('o mapa de aspecto é o que a rota aceita', () => {

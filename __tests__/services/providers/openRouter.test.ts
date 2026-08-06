@@ -168,6 +168,23 @@ describe('services/providers/openRouter', () => {
 			expect(JSON.parse(callArgs(0)[1].body).resolution).toBe(IMAGE_RESOLUTION);
 		});
 
+		/**
+		 * D7.1 — o request pode sobrescrever a resolucao para avatar em 512
+		 * (IMAGE_RESOLUTION_AVATAR). Sem override, o default e IMAGE_RESOLUTION.
+		 */
+		it('permite sobrescrever a resolucao via request.resolution', async () => {
+			(global.fetch as jest.Mock).mockResolvedValue(
+				jsonResponse(200, { data: [{ b64_json: 'QUJD', media_type: 'image/png' }] })
+			);
+
+			await provider.generateImage(
+				{ prompt: 'avatar', model: 'google/gemini-3.1-flash-image', aspect: 'square', resolution: '512' },
+				creds
+			);
+
+			expect(JSON.parse(callArgs(0)[1].body).resolution).toBe('512');
+		});
+
 		it('respeita o media_type devolvido', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
 				jsonResponse(200, { data: [{ b64_json: 'PHN2Zz4=', media_type: 'image/svg+xml' }] })

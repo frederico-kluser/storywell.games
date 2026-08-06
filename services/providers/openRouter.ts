@@ -537,10 +537,10 @@ export const createOpenRouterProvider = (
 						prompt: request.prompt,
 						n: 1,
 						aspect_ratio: ASPECT_RATIOS[request.aspect],
-						// `1K` é a interseção da cadeia e o que cabe no IndexedDB — ver a
-						// justificativa completa em `IMAGE_RESOLUTION`. Sem este campo o
-						// modelo escolhia o default dele, que pode ser 2K (4x os pixels).
-						resolution: IMAGE_RESOLUTION,
+						// `1K` é o default da cadeia e o que cabe no IndexedDB — ver a
+						// justificativa completa em `IMAGE_RESOLUTION`. Permite override por
+						// request para avatares em 512 (IMAGE_RESOLUTION_AVATAR).
+						resolution: request.resolution ?? IMAGE_RESOLUTION,
 					}),
 				},
 				requestOptions(request)

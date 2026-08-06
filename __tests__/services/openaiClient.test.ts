@@ -41,9 +41,9 @@ jest.mock('../../utils/ai', () => ({
 	getImageGenerationPreset: jest.fn().mockImplementation((preset: string) => {
 		if (preset === 'locationBackground') {
 			return {
-				imageSize: '1536x1024',
+				imageSize: '1024x1024',
 				quality: 'medium',
-				targetDimensions: { width: 768, height: 512 },
+				targetDimensions: { width: 768, height: 768 },
 				description: 'test-background',
 			};
 		}

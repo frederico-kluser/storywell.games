@@ -163,20 +163,21 @@ export const GEMINI_DEFAULT_EFFORT = 'medium';
  * Modelos de imagem no OpenRouter, em ordem de preferência.
  * O provedor tenta o primeiro e desce a lista quando há falha recuperável.
  *
- * Todos os três primeiros são CHINESES, escolhidos por custo-benefício medido
- * (preço por imagem real do catálogo `GET /api/v1/images/models/.../endpoints`).
- * O quarto é o disjuntor não-chinês: existe para sobreviver a uma queda que
- * atinja Alibaba e ByteDance ao mesmo tempo. Ver `docs/image-model-selection.md`.
+ * ORDEM: O primeiro é o MAIS RÁPIDO — o pedido do usuário é "modelo mais
+ * rápido". O Gemini Flash Image tem "flash" no nome, ~10s medidos
+ * (PicFlex, 03/06/2026) e foi desenhado pelo Google para baixa latência.
+ * Os três seguintes são os chineses de custo-benefício, na mesma ordem de
+ * antes (ver `docs/image-model-selection.md`).
  */
 export const IMAGE_MODEL_CHAIN = [
+	/** Google · ~$0.067/imagem em 1K. Flash = baixa latencia, ~10s. Aceita 512. */
+	'google/gemini-3.1-flash-image',
 	/** Alibaba · $0.030/imagem em 1K **e** em 2K (mesmo preço). 13 aspectos. */
 	'qwen/qwen-image-3',
 	/** ByteDance · $0.040/imagem flat em 1K/2K/4K. 18 aspectos, 14 refs, n até 10. */
 	'bytedance-seed/seedream-4.5',
 	/** Alibaba · $0.040/imagem em 1K. Mesma lista de aspectos do qwen-image-3. */
 	'qwen/qwen-image-3-pro',
-	/** Google · ~$0.067/imagem em 1K. Disjuntor não-chinês, outra jurisdição. */
-	'google/gemini-3.1-flash-image',
 ] as const;
 
 /**
@@ -231,6 +232,20 @@ export const IMAGE_ASPECT_RATIO: Record<ImageAspect, string> = {
  * fatura. Ver `docs/image-model-selection.md` para a conta completa.
  */
 export const IMAGE_RESOLUTION = '1K';
+
+/**
+ * Resolucao dedicada para avatares de personagem.
+ *
+ * O avatar renderiza a 64 CSS px no desktop (`ChatBubble.view.tsx`,
+ * `md:h-16 md:h-16`) — 512 px ja e 8x superamostrado por lado, o
+ * suficiente para o olho humano. Cada pixel a menos na geracao e
+ * latencia economizada, e o Gemini Flash aceita 512 nativamente
+ * (`google/gemini-3.1-flash-image` → `['512','1K','2K','4K']`).
+ *
+ * 512 e a MENOR resolucao do enum sondado da rota
+ * `POST /images/generations` — o mesmo enum de `IMAGE_RESOLUTION`.
+ */
+export const IMAGE_RESOLUTION_AVATAR = '512';
 
 /**
 	/**

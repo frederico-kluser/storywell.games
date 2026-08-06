@@ -97,10 +97,10 @@ export const IMAGE_SIZE_PRESETS = {
 		description: 'Character avatars scaled down to 124px squares.',
 	},
 	locationBackground: {
-		imageSize: '1536x1024',
+		imageSize: '1024x1024',
 		quality: 'medium',
-		targetDimensions: { width: 768, height: 512 },
-		description: 'Cinematic widescreen backgrounds for locations.',
+		targetDimensions: { width: 768, height: 768 },
+		description: 'Square backgrounds for locations (under 85% opacity overlay).',
 	},
 } as const satisfies Record<string, ImageSizePresetConfig>;
 
@@ -338,6 +338,7 @@ const SIZE_TO_ASPECT: Record<GptImageSize, ImageAspect> = {
  * @param prompt - Descrição da imagem.
  * @param size - Proporção desejada.
  * @param quality - Mantido por compatibilidade de assinatura.
+ * @param resolution - Resolução ('512' | '1K' | '2K' | '4K'). Ausente = IMAGE_RESOLUTION ('1K').
  * @returns Data URI da imagem, ou `undefined` se nenhum modelo entregou.
  */
 export const generateImage = async (
@@ -345,12 +346,14 @@ export const generateImage = async (
 	prompt: string,
 	size: GptImageSize = '1024x1024',
 	quality: GptImageQuality = 'medium',
+	resolution?: string,
 ): Promise<string | undefined> => {
 	void quality;
 	try {
 		const result = await providerGenerateImage(prompt, credentialsFor(apiKey), {
 			aspect: SIZE_TO_ASPECT[size] ?? 'square',
 			label: 'image',
+			...(resolution && { resolution }),
 		});
 		return result.dataUri;
 	} catch (error) {
