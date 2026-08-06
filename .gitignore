@@ -12,6 +12,21 @@ dist
 dist-ssr
 *.local
 
+# Segredos. NAO confie so no `*.local` acima: o nome canonico de um arquivo de
+# ambiente e `.env`, que NAO casa com `*.local` e portanto era commitavel.
+# Isso deixou de ser hipotetico com o pivo para OpenRouter — um `.env` de
+# desenvolvimento com OPENROUTER_API_KEY dentro e o caso normal, e o repositorio
+# e publico (GitHub Pages). O padrao abaixo pega `.env` e toda variante de
+# ambiente, e libera de volta apenas os arquivos de EXEMPLO, que existem para ser
+# versionados e nunca contem valor real.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key.json
+.secrets/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -22,3 +37,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Relatorios de cobertura (gerados por `npm run test:coverage`)
+coverage
+*.lcov
+
+# Caches de ferramentas
+.eslintcache
+.cache
+.vite

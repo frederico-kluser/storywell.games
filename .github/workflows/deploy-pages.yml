@@ -1,0 +1,98 @@
+# Publica o site (Vite + React) no GitHub Pages.
+#
+# O arquivo se chamava `jekyll-gh-pages.yml` e nao havia uma linha de Jekyll dentro —
+# era o template do GitHub renomeado por dentro mas nao por fora.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Nao cancela deploy em andamento: producao termina o que comecou.
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          HUSKY: 0
+
+      # --- Gates de qualidade ------------------------------------------------
+      # Bloqueantes: saem 0 hoje e precisam continuar saindo.
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck (build + scripts)
+        run: npm run typecheck:node
+
+      - name: Tests
+        run: npm test
+
+      # NAO bloqueantes: MEDEM a divida herdada de tipagem, nao reprovam. Fazer
+      # qualquer um dos dois travar hoje impediria todo deploy de producao. REMOVA o
+      # `continue-on-error` de cada um assim que o numero dele zerar — ver a secao
+      # "Divida tecnica medida" em docs/tooling.md.
+      #
+      # 32 erros na aplicacao (`tsc -p tsconfig.json`), 121 na suite de testes
+      # (`tsc -p tsconfig.test.json`), contados com `grep -c "error TS"` em 2026-08-06.
+      - name: Typecheck (aplicacao)
+        run: npm run typecheck
+        continue-on-error: true
+
+      - name: Typecheck (testes)
+        run: npm run typecheck:test
+        continue-on-error: true
+
+      - name: Validate translations
+        run: npm run validate:translations
+
+      # --- Build -------------------------------------------------------------
+      # SEM `env: OPENAI_API_KEY`. Antes o segredo da organizacao era injetado aqui e
+      # `vite.config.ts` o embutia via `define:` — bastava alguem escrever
+      # `process.env.OPENAI_API_KEY` em qualquer componente para a chave sair
+      # literalmente escrita no bundle publico do Pages. As credenciais agora vem do
+      # `localStorage` do usuario (ver constants/models.ts, CREDENTIAL_STORAGE_KEYS).
+      - name: Build
+        run: npm run build
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

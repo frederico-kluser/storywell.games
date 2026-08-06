@@ -1,0 +1,26 @@
+{
+	// Arquivos que rodam no NODE, nunca no browser: config de build, config de test
+	// runner e scripts. Sao os unicos que podem enxergar as globais do Node.
+	// Ficam em `strict` porque sao poucos, sao nossos, e estao limpos hoje.
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"moduleDetection": "force",
+		"isolatedModules": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"allowJs": true,
+		"checkJs": false,
+		"esModuleInterop": true,
+		"allowSyntheticDefaultImports": true,
+		"forceConsistentCasingInFileNames": true,
+		"skipLibCheck": true,
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"types": ["node"]
+	},
+	"include": ["vite.config.ts", "jest.config.js", "eslint.config.js", "scripts/**/*.ts"]
+}

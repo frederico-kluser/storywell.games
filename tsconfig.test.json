@@ -1,0 +1,33 @@
+{
+	// Suite de testes. Herda o config da aplicacao e RE-ADICIONA os tipos de teste,
+	// que foram removidos de `tsconfig.json` para nao vazarem para producao.
+	// E tambem o tsconfig que o ts-jest consome (ver `jest.config.js`), de modo que
+	// exista UMA unica verdade de tipagem para os testes.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": ["node", "jest"]
+	},
+	// `tests/` entra aqui junto com `__tests__/`. Nao e detalhe: com `tests/` no
+	// `exclude` (como estava), `tests/core.test.ts` e `tests/unit.test.ts` ficavam
+	// ORFAOS — nenhum dos tres tsconfig do repositorio os enxergava, entao nem
+	// `typecheck`, nem `typecheck:test`, nem `typecheck:node` liam aquelas linhas.
+	// Conferido enumerando `git ls-files` contra `tsc --listFilesOnly` dos tres
+	// configs: eram os UNICOS dois arquivos rastreados fora de qualquer programa.
+	//
+	// Pior: o `testMatch` do Jest e `**/__tests__/**/*.test.ts(x)`, que tambem nao
+	// casa com `tests/` — ou seja, esses dois arquivos nao eram executados por
+	// ninguem NEM verificados por ninguem. Codigo morto que se parecia com teste.
+	// (A branch `onda1-dead-code-purge` apaga os dois. Quando ela entrar, este
+	// glob simplesmente para de casar, e isso nao quebra nada: `tsc` so reclama de
+	// "No inputs were found" quando NENHUM padrao de `include` casa, e
+	// `__tests__/**` continua casando.)
+	"include": [
+		"jest.setup.ts",
+		"__tests__/**/*.ts",
+		"__tests__/**/*.tsx",
+		"tests/**/*.ts",
+		"tests/**/*.tsx",
+		"types/**/*.d.ts"
+	],
+	"exclude": ["node_modules", "dist", "coverage"]
+}

@@ -1,0 +1,12 @@
+{
+	// NAO usado pelo build nem pelo CI bloqueante. Existe para MEDIR a divida de
+	// tipagem: `npm run typecheck:strict`. A migracao para strict e trabalho de onda
+	// futura — ver a secao "Divida tecnica medida" em `docs/tooling.md`.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noFallthroughCasesInSwitch": true
+	}
+}

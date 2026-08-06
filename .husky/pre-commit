@@ -1,25 +1,26 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
+# Sintaxe husky v9: sem shebang e sem `. "$(dirname -- "$0")/_/husky.sh"`.
+# Aquelas duas linhas eram sintaxe v8, emitiam deprecation no v9.1 e param de
+# funcionar no v10 — o proprio husky ja injeta o runner.
+#
+# O QUE SAIU DAQUI, DE PROPOSITO:
+#   `npm version patch` a cada commit. Reescrevia package.json, package-lock.json e
+#   README.md em TODO commit, o que (a) fez a versao chegar a 2.0.73 sem significado
+#   nenhum, (b) garantia conflito de merge em qualquer par de branches paralelas, e
+#   (c) sujava todo diff com ruido. Versao agora se sobe conscientemente, no release.
+#
+# Custo total deste hook: ~7s. Se precisar pular num commit pontual, `HUSKY=0 git commit`.
 
-if [ -z "$SKIP_VERSION_BUMP" ]; then
-	printf '🔢 Auto incrementing patch version...\n'
-	npm version patch --no-git-tag-version >/dev/null 2>&1 || {
-		printf '❌ Failed to bump patch version. Aborting commit.\n'
-		exit 1
-	}
-	NEW_VERSION=$(node -pe "require('./package.json').version")
-	printf '✅ Version bumped to %s\n' "$NEW_VERSION"
+printf '🎨 Formatacao...\n'
+npm run format:check
 
-	# Update version in README.md
-	node -e "
-const fs = require('fs');
-const content = fs.readFileSync('README.md', 'utf-8');
-const newContent = content.replace(/(\*\*Versão narrativa:\*\* )[\d.]+/, '\$1$NEW_VERSION');
-fs.writeFileSync('README.md', newContent);
-"
+printf '🔍 Lint...\n'
+npm run lint
 
-	git add package.json package-lock.json README.md
-fi
-
-printf '🧪 Running tests...\n'
+printf '🧪 Testes...\n'
 npm test
+
+# `npm run typecheck` NAO entra aqui: a aplicacao tem 32 erros de tipo
+# pre-existentes e o hook travaria 100% dos commits. Acrescente a linha assim que
+# `npm run typecheck` sair 0 (ver "Divida tecnica medida" em docs/tooling.md).
+# O CI ja roda `typecheck` e `typecheck:test` em modo nao-bloqueante, entao o
+# numero fica visivel mesmo sem travar ninguem.

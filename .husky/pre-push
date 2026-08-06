@@ -1,6 +1,11 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
+# Sintaxe husky v9 (ver comentario em .husky/pre-commit).
+#
+# O QUE SAIU DAQUI, DE PROPOSITO:
+#   `npm test -- --updateSnapshot`. Regravar snapshots imediatamente antes do push
+#   anula o proposito dos 56 snapshots: uma regressao visual real era regravada como
+#   "novo esperado" e passava em silencio. O push agora VALIDA os snapshots.
+#   Quando a mudanca de UI for intencional, rode `npm run test:update-snapshots`
+#   a mao e revise o diff antes de commitar.
 
-printf '🧪 Running tests with snapshot updates before push...\n'
-
-npm test -- --updateSnapshot
+printf '🧪 Validando testes e snapshots antes do push...\n'
+npm test

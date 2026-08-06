@@ -1,36 +1,57 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "experimentalDecorators": true,
-    "useDefineForClassFields": false,
-    "module": "ESNext",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "skipLibCheck": true,
-    "types": [
-      "node",
-      "jest"
-    ],
-    "typeRoots": [
-      "./node_modules/@types",
-      "./types"
-    ],
-    "moduleResolution": "bundler",
-    "isolatedModules": true,
-    "moduleDetection": "force",
-    "allowJs": true,
-    "jsx": "react-jsx",
-    "paths": {
-      "@/*": [
-        "./*"
-      ]
-    },
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true
-  }
+	// Configuracao do CODIGO DE APLICACAO (o que vai para o bundle).
+	// Deliberadamente NAO inclui `__tests__`, `tests`, `scripts` nem os arquivos de
+	// configuracao — cada um tem seu proprio tsconfig. Ver `docs/tooling.md`.
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"moduleDetection": "force",
+		"isolatedModules": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+
+		"jsx": "react-jsx",
+		"useDefineForClassFields": false,
+		"experimentalDecorators": true,
+
+		"esModuleInterop": true,
+		"allowSyntheticDefaultImports": true,
+		"forceConsistentCasingInFileNames": true,
+
+		// `skipLibCheck` mascara incompatibilidades entre @types. Mantido em true
+		// porque desliga-lo hoje quebra em dependencias de terceiros; ver docs/tooling.md.
+		"skipLibCheck": true,
+
+		// VAZIO DE PROPOSITO: sem isto, `describe`/`it`/`jest` e as globais do Node
+		// vazavam para dentro de componentes de producao e autocompletavam ali.
+		// Os tipos de teste vivem em `tsconfig.test.json`; os de Node em `tsconfig.node.json`.
+		"types": [],
+
+		"paths": {
+			"@/*": ["./*"]
+		}
+
+		// `strict` fica desligado por ora: mesmo SEM strict a aplicacao tem 32 erros de
+		// tipo pre-existentes; com strict sao 77. Use `npm run typecheck:strict` para
+		// medir. Numeros de 2026-08-06, contados com `grep -c "error TS"`.
+	},
+	"include": [
+		"App.tsx",
+		"index.tsx",
+		"types.ts",
+		"components/**/*.ts",
+		"components/**/*.tsx",
+		"constants/**/*.ts",
+		"contexts/**/*.ts",
+		"contexts/**/*.tsx",
+		"hooks/**/*.ts",
+		"hooks/**/*.tsx",
+		"i18n/**/*.ts",
+		"services/**/*.ts",
+		"utils/**/*.ts",
+		"types/**/*.d.ts"
+	],
+	"exclude": ["node_modules", "dist", "coverage", "__tests__", "tests", "scripts", "**/*.test.ts", "**/*.test.tsx"]
 }

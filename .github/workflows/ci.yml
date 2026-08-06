@@ -1,0 +1,113 @@
+# Valida pull requests ANTES do merge.
+#
+# Antes deste arquivo, o unico workflow rodava em `push: main` — ou seja, o codigo so
+# era verificado depois de ja estar em producao. Um PR quebrado era indistinguivel de
+# um PR saudavel ate o deploy falhar.
+name: CI
+
+# Os DOIS gatilhos abaixo sao necessarios, e juntos cobrem cada commit UMA vez:
+#
+#   push (branches-ignore main) .. branch deste repositorio. E o gatilho que
+#                                  realmente pega o trabalho aqui, porque o fluxo
+#                                  normal do projeto e branch + merge local, sem PR.
+#   pull_request .................. PR vindo de um FORK. Um fork nao dispara `push`
+#                                  neste repositorio, entao sem este gatilho o
+#                                  codigo de terceiro entraria sem nenhuma checagem.
+#
+# O guarda `if:` no job e o que impede a execucao DUPLA: num PR aberto de um branch
+# deste mesmo repositorio, o GitHub dispara os dois eventos para o mesmo commit
+# (`push` no branch e `pull_request` no merge). Antes disso, cada PR gastava dois
+# runners completos — e como os dois eventos produzem `github.ref` diferente
+# (`refs/heads/x` vs `refs/pull/N/merge`), a `concurrency` nao os agrupava e nenhum
+# cancelava o outro. O `if:` desliga o run de `pull_request` exatamente no caso em
+# que o run de `push` ja cobre o mesmo codigo.
+on:
+  push:
+    branches-ignore: ['main']
+  pull_request:
+    branches: ['main']
+  workflow_dispatch:
+
+# Um branch que recebe varios pushes seguidos cancela as execucoes antigas: so o
+# ultimo commit interessa. (Ao contrario do deploy, aqui cancelar e o certo.)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # Roda sempre, MENOS quando e um `pull_request` cujo branch de origem mora
+    # neste mesmo repositorio — esse caso ja foi verificado pelo evento `push`.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      # HUSKY: 0 — sem isso o `prepare` instala os hooks dentro do runner sem motivo.
+      - name: Install dependencies
+        run: npm ci
+        env:
+          HUSKY: 0
+
+      # --- Bloqueantes -------------------------------------------------------
+      # Tudo abaixo sai 0 hoje. Se algum passar a falhar, e regressao introduzida
+      # pelo PR — nunca divida herdada. Nao adicione `continue-on-error` aqui.
+
+      # 24 suites / 639 testes / 56 snapshots, todos verdes.
+      - name: Tests + coverage
+        run: npm run test:coverage
+
+      - name: Validate translations
+        run: npm run validate:translations
+
+      # Os arquivos de build/config sao poucos, sao nossos e estao em `strict`.
+      - name: Typecheck (build + scripts)
+        run: npm run typecheck:node
+
+      # 0 erros / 107 avisos. As regras que o codigo legado viola em massa entraram
+      # como `warn` de proposito (ver o bloco de severidade em eslint.config.js), de
+      # modo que este passo trave APENAS erro novo.
+      - name: Lint
+        run: npm run lint
+
+      # 28 dos 196 arquivos rastreados sao verificados hoje; os demais estao na
+      # quarentena NOMINAL de `.prettierignore` (arquivo a arquivo, nunca por pasta).
+      # O que este passo protege e a fronteira: arquivo NOVO nasce verificado, mesmo
+      # dentro de uma pasta cheia de legado.
+      - name: Format check
+        run: npm run format:check
+
+      - name: Build
+        run: npm run build
+
+      # --- Ainda nao bloqueante ----------------------------------------------
+      # Os dois passos abaixo MEDEM divida herdada; nao reprovam. Sem eles o numero
+      # some do radar e a divida cresce sem ninguem ver — que era o estado anterior.
+      # Ver "Divida tecnica medida" em docs/tooling.md antes de mexer.
+
+      # 32 erros (`tsc -p tsconfig.json`), contados com `grep -c "error TS"`.
+      # Concentrados em utils/inventory.ts (15), GridMap, TutorialModal e
+      # useThemeColors. Remova o `continue-on-error` quando zerar.
+      - name: Typecheck (aplicacao)
+        run: npm run typecheck
+        continue-on-error: true
+
+      # 121 erros (`tsc -p tsconfig.test.json`). Este passo NAO existia, e a ausencia
+      # dele era um buraco real: o ts-jest roda em modo transpile-only (o
+      # `isolatedModules: true` do tsconfig), entao `npm test` compila os testes SEM
+      # verificar tipo nenhum. Prova: `__tests__/components/NarrativeStyleModal.test.tsx`
+      # tem 32 erros de tipo e seus 27 testes passam verdes. Sem este passo, tipo de
+      # teste nao era verificado por absolutamente ninguem.
+      - name: Typecheck (testes)
+        run: npm run typecheck:test
+        continue-on-error: true

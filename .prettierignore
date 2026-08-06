@@ -1,0 +1,230 @@
+# =============================================================================
+# COMO ESTE ARQUIVO FUNCIONA (leia antes de acrescentar qualquer linha)
+# =============================================================================
+# A lista abaixo e uma QUARENTENA NOMINAL, nao um filtro por pasta.
+#
+# A versao anterior ignorava pastas inteiras (`components/`, `services/`,
+# `__tests__/`, `utils/`, ...). O efeito medido disso: de 128 arquivos de codigo
+# rastreados, o `npm run format:check` verificava 12 — e os 12 eram exatamente os
+# arquivos de configuracao escritos junto com o proprio gate. O gate se examinava.
+# Pior que inutil: um arquivo NOVO criado dentro de `components/` nascia isento,
+# entao a formatacao nunca convergia — a quarentena crescia sozinha.
+#
+# Agora e o contrario: a fronteira e por ARQUIVO EXISTENTE. Todo caminho listado
+# aqui e um arquivo que ja existia e ja falhava quando o Prettier entrou no
+# projeto. Consequencia pratica, que e o ponto:
+#
+#     ARQUIVO NOVO NASCE VERIFICADO. Nao ha pasta onde se esconder.
+#
+# COMO SAIR DA QUARENTENA (o fluxo esperado, um arquivo ou uma pasta por vez):
+#   1. `npx prettier --write <arquivo>`
+#   2. Remova a linha correspondente DESTE arquivo.
+#   3. Commit isolado, mensagem `style:`, SEM nenhuma mudanca de logica junto.
+#   4. Registre o hash em `.git-blame-ignore-revs` para o `git blame` continuar util.
+# Faca isso quando nao houver branch longa em voo tocando aquele arquivo — o motivo
+# de nao rodar `prettier --write .` de uma vez continua valendo: seriam 91 arquivos
+# num diff unico, conflitando com toda branch aberta e apagando o blame do projeto.
+#
+# NUNCA acrescente uma pasta aqui. Se um arquivo novo falha, formate o arquivo.
+# =============================================================================
+
+# --- Gerado, binario ou nao editado a mao ------------------------------------
+node_modules
+dist
+dist-ssr
+coverage
+package-lock.json
+__tests__/**/__snapshots__
+*.snap
+public
+assets
+*.wav
+*.mp3
+*.png
+*.jpg
+*.svg
+*.ico
+
+# JSON de dados volumosos (trilhas em base64) — reformatar nao agrega e infla diffs.
+i18n/**/*.json
+
+# --- QUARENTENA: Markdown ----------------------------------------------------
+# Medido, nao suposto: 11 dos 12 markdowns rastreados falham `prettier --check`, e
+# 7 de 7 markdowns novos das branches irmas da Onda 1 tambem falham. O Prettier
+# reescreve tabela, lista e escape de Markdown de um jeito que produz diff enorme
+# sem relacao com o que mudou — e `README.md` esta entre os afetados, num projeto
+# que acabou de tirar a reescrita automatica de README do hook de pre-commit.
+#
+# Prosa fica de fora ate uma onda dedicada. Se quiser reavaliar, o experimento e
+# `npx prettier --check --ignore-path /dev/null 'docs/**/*.md' '*.md'`.
+*.md
+docs/
+
+# --- QUARENTENA: codigo legado (91 arquivos) ---------------------------------
+# Gerado por `prettier --check` sobre `git ls-files` em 2026-08-05. Toda linha
+# abaixo e um arquivo que JA existia e JA falhava. Nenhuma e uma pasta.
+
+# raiz do repositorio
+App.tsx
+index.html
+index.tsx
+metadata.json
+types.ts
+
+# __tests__/
+__tests__/components/ActionInput.test.tsx
+__tests__/components/CharacterZoomModal.test.tsx
+__tests__/components/ChatBubble.test.tsx
+__tests__/components/ErrorModal.test.tsx
+__tests__/components/FateToast.test.tsx
+__tests__/components/GridMap.test.tsx
+__tests__/components/NarrativeStyleModal.test.tsx
+__tests__/components/ProcessingIndicator.test.tsx
+__tests__/components/ProgressLoader.test.tsx
+__tests__/components/SettingsModal.test.tsx
+__tests__/components/StoryCard.test.tsx
+__tests__/components/StoryCreationLoader.test.tsx
+__tests__/components/ThemeColorsModal.test.tsx
+__tests__/components/VoiceInput.test.tsx
+__tests__/components/VoiceSettings.test.tsx
+__tests__/hooks/useGameEngine.test.ts
+__tests__/hooks/useMessageQueue.test.ts
+__tests__/i18n/locales.test.ts
+__tests__/services/db.test.ts
+__tests__/services/openaiClient.test.ts
+__tests__/services/systemPrompts.test.ts
+__tests__/types.test.ts
+__tests__/utils/errorHandler.test.ts
+__tests__/utils/helpers.test.ts
+
+# components/
+components/ActionInput/ActionInput.tsx
+components/CharacterZoomModal.tsx
+components/ChatBubble/ChatBubble.view.tsx
+components/ChatBubble/index.ts
+components/ErrorModal.tsx
+components/FateToast/FateToast.tsx
+components/GridMap/GridMap.tsx
+components/NarrativeStyleModal/NarrativeStyleModal.tsx
+components/ProcessingIndicator/ProcessingIndicator.tsx
+components/ProgressLoader/ProgressLoader.tsx
+components/Roulette/useRouletteLogic.ts
+components/SettingsModal/SettingsModal.tsx
+components/StoryCard/StoryCard.view.tsx
+components/StoryCreationLoader/StoryCreationLoader.tsx
+components/StoryCreator.tsx
+components/ThemeColorsModal.tsx
+components/TutorialModal.tsx
+components/VoiceInput.tsx
+components/VoiceSettings/VoiceSettings.tsx
+
+# constants/
+constants/economy.ts
+constants/fonts.ts
+
+# contexts/
+contexts/LoadingContext.tsx
+
+# hooks/
+hooks/useCardNavigation.ts
+hooks/useGameEngine.ts
+hooks/useMessageQueue.ts
+hooks/useThemeColors.tsx
+hooks/useWakeLock.ts
+
+# i18n/
+i18n/locales.ts
+
+# scripts/
+scripts/validate-translations.ts
+
+# services/
+services/ai/openaiClient.ts
+services/ai/prompts/actionOptions.prompt.ts
+services/ai/prompts/characterAvatar.prompt.ts
+services/ai/prompts/customActionAnalysis.prompt.ts
+services/ai/prompts/gameMaster.prompt.ts
+services/ai/prompts/gridUpdate.prompt.ts
+services/ai/prompts/heavyContext.prompt.ts
+services/ai/prompts/helpers.ts
+services/ai/prompts/index.ts
+services/ai/prompts/initialization/index.ts
+services/ai/prompts/locationBackground.prompt.ts
+services/ai/prompts/narrativeQualityAnalysis.prompt.ts
+services/ai/prompts/narrativeStyleRefinement.prompt.ts
+services/ai/prompts/narrativeStyles.ts
+services/ai/prompts/onboarding.prompt.ts
+services/ai/prompts/playerMessageProcessing.prompt.ts
+services/ai/prompts/storyInitialization.prompt.ts
+services/ai/prompts/textClassification.prompt.ts
+services/ai/prompts/themeColors.prompt.ts
+services/ai/prompts/universeContext.prompt.ts
+services/ai/storyInitialization.ts
+services/ai/systemPrompts.ts
+services/db.ts
+services/sound.ts
+
+# tests/
+tests/core.test.ts
+tests/unit.test.ts
+
+# types/
+types/wake-lock.d.ts
+
+# utils/
+utils/ai.ts
+utils/errorHandler.ts
+utils/helpers.ts
+utils/inventory.ts
+utils/messages.ts
+utils/migration.ts
+
+# --- PENDENTE DA ONDA 1 — expira no fim desta onda ---------------------------
+# Estes arquivos NAO existem neste branch. Eles chegam com as branches irmas da
+# Onda 1, que foram escritas antes deste `.prettierrc` existir, e foram medidos
+# falhando `prettier --check` com a config deste branch (comando exato no handoff
+# e em `docs/tooling.md`).
+#
+# Estao aqui por ORDEM DE MERGE, nao por merito: este branch e o ULTIMO a entrar,
+# entao as irmas ja estarao em `main` quando o `format:check` invertido comecar a
+# valer. Sem estas linhas, o gate nasceria VERMELHO em `main` — reprovando
+# `.husky/pre-commit`, o `Lint`/`Format` do `ci.yml` e o deploy de producao — por
+# causa de codigo que este branch nao pode tocar.
+#
+# A correcao e mecanica e nao muda comportamento nenhum. Para cada branch:
+#     npx prettier --write <os arquivos dela listados abaixo>
+# Depois disso, APAGUE o bloco correspondente daqui. O bloco inteiro deve sumir
+# antes da Onda 2 comecar; nada aqui e divida legitima, so ordem de chegada.
+
+# onda1-atomic-foundation (10 arquivos)
+__tests__/components/atoms/Avatar.test.tsx
+__tests__/components/atoms/Badge.test.tsx
+__tests__/components/molecules/AudioPlayButton.test.tsx
+__tests__/components/molecules/ModalParts.test.tsx
+__tests__/components/molecules/ToggleRow.test.tsx
+components/atoms/Divider/Divider.tsx
+components/molecules/AudioPlayButton/AudioPlayButton.tsx
+components/molecules/ConfirmDialog/ConfirmDialog.tsx
+components/molecules/Modal/Modal.tsx
+components/molecules/ToggleRow/ToggleRow.tsx
+
+# onda1-provider-core (13 arquivos; `utils/ai.ts` e
+# `__tests__/utils/errorHandler.test.ts` ja estao na quarentena legada acima)
+__tests__/services/providers/http.test.ts
+__tests__/services/providers/json.test.ts
+__tests__/services/providers/openRouter.test.ts
+__tests__/services/providers/opencodeZen.test.ts
+__tests__/services/providers/routing.test.ts
+__tests__/services/providers/webSpeech.test.ts
+scripts/verify-providers.ts
+services/providers/http.ts
+services/providers/index.ts
+services/providers/json.ts
+services/providers/openRouter.ts
+services/providers/opencodeZen.ts
+services/providers/webSpeech.ts
+
+# onda1-openrouter-pivot ... 0 arquivos, ja passa.
+# onda1-dead-code-purge .... 0 novos (os 2 que falham, `components/VoiceInput.tsx`
+#                            e `__tests__/components/VoiceInput.test.tsx`, ja estao
+#                            na quarentena legada acima).
