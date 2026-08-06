@@ -106,6 +106,11 @@ export interface StoryInitializationPipelineParams {
 	language: Language;
 	enableGridSeed?: boolean;
 	generateAvatar?: StoryAvatarGenerator;
+	/**
+	 * Called at phase start (elapsedMs === 0) and phase end (elapsedMs > 0)
+	 * so the consumer can drive a progress UI and record per-phase timings.
+	 */
+	onPhaseChange?: (phase: StoryInitializationPhase, timing: { elapsedMs: number; model: string }) => void;
 }
 
 export interface StoryInitializationPipelineResult {
@@ -292,7 +297,7 @@ const toGMMessage = (msg: OpeningNarrationResponse['messages'][number], fallback
 export const runStoryInitializationPipeline = async (
 	params: StoryInitializationPipelineParams
 ): Promise<StoryInitializationPipelineResult> => {
-	const { apiKey, config, language, generateAvatar } = params;
+	const { apiKey, config, language, generateAvatar, onPhaseChange } = params;
 	const enableGridSeed = params.enableGridSeed ?? config.combatStyle === 'tactical';
 	const telemetry: StoryInitializationTelemetryEntry[] = [];
 
@@ -306,20 +311,28 @@ export const runStoryInitializationPipeline = async (
 		// A telemetria reporta o modelo que o registry escolheu, não um literal fixo.
 		const model = TASK_MODELS[task].model;
 		const start = Date.now();
+
+		// Signal phase start to the consumer (elapsedMs 0 → "starting")
+		onPhaseChange?.(phase, { elapsedMs: 0, model });
+
 		try {
 			const response = await queryLLM(apiKey, buildMessages(), { task, responseFormat: 'json' });
 			if (!response.text) throw new Error('Empty response');
 			const parsed = JSON.parse(cleanJsonString(response.text));
-			telemetry.push({ phase, model, durationMs: Date.now() - start, success: true });
+			const elapsed = Date.now() - start;
+			telemetry.push({ phase, model, durationMs: elapsed, success: true });
+			onPhaseChange?.(phase, { elapsedMs: elapsed, model });
 			return parsed as T;
 		} catch (error) {
+			const elapsed = Date.now() - start;
 			telemetry.push({
 				phase,
 				model,
-				durationMs: Date.now() - start,
+				durationMs: elapsed,
 				success: false,
 				error: error instanceof Error ? error.message : 'Unknown error',
 			});
+			onPhaseChange?.(phase, { elapsedMs: elapsed, model });
 			return fallback();
 		}
 	};
@@ -482,24 +495,30 @@ ${schemaInstruction}`,
 		: Promise.resolve<GridSeedResponse | undefined>(undefined);
 
 	const avatarPromise = generateAvatar
-			? (async () => {
+		? (async () => {
+		const model = IMAGE_MODEL_CHAIN[0];
 		const start = Date.now();
+		onPhaseChange?.('avatar', { elapsedMs: 0, model });
 		try {
 			const avatar = await generateAvatar({
 				name: config.playerName,
 				description: config.playerDesc,
 				prompt: config.playerDesc,
 			});
-			telemetry.push({ phase: 'avatar', model: IMAGE_MODEL_CHAIN[0], durationMs: Date.now() - start, success: true });
+			const elapsed = Date.now() - start;
+			telemetry.push({ phase: 'avatar', model, durationMs: elapsed, success: true });
+			onPhaseChange?.('avatar', { elapsedMs: elapsed, model });
 			return avatar;
 		} catch (error) {
+			const elapsed = Date.now() - start;
 			telemetry.push({
 				phase: 'avatar',
-				model: IMAGE_MODEL_CHAIN[0],
-				durationMs: Date.now() - start,
+				model,
+				durationMs: elapsed,
 				success: false,
 				error: error instanceof Error ? error.message : 'Unknown error',
 			});
+			onPhaseChange?.('avatar', { elapsedMs: elapsed, model });
 			return undefined;
 		}
 		})()

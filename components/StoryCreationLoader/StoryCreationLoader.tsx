@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Sparkles, BookOpen, Palette, Users, MapPin, Image, Wand2 } from 'lucide-react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { Sparkles, BookOpen, Palette, Users, MapPin, Image, Wand2, Clock } from 'lucide-react';
 import { Language } from '../../types';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { computeUIEstimates, type UIPhaseEstimates } from '../../utils/etaTracking';
 
 export type CreationPhase =
   | 'initializing'
@@ -126,6 +127,14 @@ const getStepConfigs = (language: Language): Record<CreationPhase, StepConfig> =
 
 const phaseOrder: CreationPhase[] = ['initializing', 'colors', 'world', 'characters', 'avatar', 'finalizing'];
 
+/** Format milliseconds as mm:ss */
+const formatTime = (ms: number): string => {
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${min}:${sec.toString().padStart(2, '0')}`;
+};
+
 export const StoryCreationLoader: React.FC<StoryCreationLoaderProps> = ({
   phase,
   language
@@ -135,7 +144,48 @@ export const StoryCreationLoader: React.FC<StoryCreationLoaderProps> = ({
   const currentIndex = phaseOrder.indexOf(phase);
   const progress = ((currentIndex + 1) / phaseOrder.length) * 100;
 
-  // Animated dots
+  // ---- Elapsed time tracking ----------------------------------------------
+  const [mountTime] = useState(Date.now());
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setElapsedMs(Date.now() - mountTime);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [mountTime]);
+
+  // ---- ETA computation ----------------------------------------------------
+  const [etaMs, setEtaMs] = useState(0);
+
+  const computeETA = useCallback(() => {
+    const estimates: UIPhaseEstimates = computeUIEstimates();
+
+    // Remaining time in current phase
+    const currentPhaseEstimate = estimates[phase] || 5000;
+    const phaseStartTime = mountTime; // conservative — start counting from mount
+
+    // Time remaining for current + future phases
+    let remainingMs = 0;
+
+    // Current phase: proportional to the fraction still not elapsed
+    const phaseElapsed = elapsedMs;
+    remainingMs += Math.max(0, currentPhaseEstimate - (phaseElapsed % currentPhaseEstimate));
+
+    // Future phases
+    const idx = phaseOrder.indexOf(phase);
+    for (let i = idx + 1; i < phaseOrder.length; i++) {
+      remainingMs += estimates[phaseOrder[i]] || 5000;
+    }
+
+    setEtaMs(Math.max(0, remainingMs));
+  }, [phase, elapsedMs, mountTime]);
+
+  useEffect(() => {
+    computeETA();
+  }, [computeETA]);
+
+  // ---- Animated dots ------------------------------------------------------
   const [dots, setDots] = useState('');
   useEffect(() => {
     const interval = setInterval(() => {
@@ -144,7 +194,7 @@ export const StoryCreationLoader: React.FC<StoryCreationLoaderProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  // Random tips based on language
+  // ---- Random tips --------------------------------------------------------
   const tips = {
     en: [
       'Tip: Every choice shapes your destiny',
@@ -242,6 +292,19 @@ export const StoryCreationLoader: React.FC<StoryCreationLoaderProps> = ({
             </span>
             <span className="text-sm font-bold" style={{ color: colors.text }}>
               {Math.round(progress)}%
+            </span>
+          </div>
+
+          {/* ETA row */}
+          <div className="flex justify-between items-center mt-1">
+            <div className="flex items-center gap-1">
+              <Clock className="w-3 h-3" style={{ color: colors.textSecondary }} />
+              <span className="text-xs font-medium tabular-nums" style={{ color: colors.textSecondary }}>
+                {formatTime(elapsedMs)}
+              </span>
+            </div>
+            <span className="text-xs font-medium" style={{ color: colors.textAccent }}>
+              {etaMs > 0 ? `~${formatTime(etaMs)} left` : 'almost ready'}
             </span>
           </div>
         </div>

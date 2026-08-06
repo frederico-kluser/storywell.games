@@ -12,6 +12,7 @@ jest.mock('lucide-react', () => ({
   MapPin: () => <span data-testid="mappin-icon">MapPin</span>,
   Image: () => <span data-testid="image-icon">Image</span>,
   Wand2: () => <span data-testid="wand-icon">Wand</span>,
+  Clock: () => <span data-testid="clock-icon">Clock</span>,
 }));
 
 // Helper to render with ThemeColorsProvider

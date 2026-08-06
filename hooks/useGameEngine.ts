@@ -47,6 +47,8 @@ import { ErrorType } from '../components/ErrorModal';
 import { migrateGameState, needsMigration } from '../utils/migration';
 import { DEFAULT_PLAYER_STATS, getStartingGold } from '../constants/economy';
 import { useThemeColors } from './useThemeColors';
+import type { StoryInitializationPhase } from '../services/ai/storyInitialization';
+import { savePipelineTiming, UI_PHASE_PIPELINE_PHASES } from '../utils/etaTracking';
 
 // Creation phase type for progress tracking
 export type CreationPhase = 'initializing' | 'colors' | 'world' | 'characters' | 'avatar' | 'finalizing' | null;
@@ -683,8 +685,30 @@ export const useGameEngine = (): UseGameEngineReturn => {
 			// Phase 1: Colors - Start colors generation
 			setCreationPhase('colors');
 
+			// Track pipeline phase completions so we can advance UI phases naturally.
+			const completedPipelinePhases = new Set<StoryInitializationPhase>();
+
+			const onPhaseChange = (pipelinePhase: StoryInitializationPhase, timing: { elapsedMs: number; model: string }) => {
+				// END event — record the measured duration for future ETA estimates.
+				if (timing.elapsedMs > 0) {
+					completedPipelinePhases.add(pipelinePhase);
+					savePipelineTiming(pipelinePhase, timing.elapsedMs);
+				}
+
+				// Advance to the first UI phase whose pipeline phases are not yet ALL done.
+				const orderedUIPhases: CreationPhase[] = ['world', 'characters', 'avatar', 'finalizing'];
+				for (const uiPhase of orderedUIPhases) {
+					const pipelinePhases = UI_PHASE_PIPELINE_PHASES[uiPhase];
+					if (pipelinePhases.length === 0) continue;
+					const allDone = pipelinePhases.every((pp) => completedPipelinePhases.has(pp));
+					if (!allDone) {
+						setCreationPhase(uiPhase);
+						return;
+					}
+				}
+			};
+
 			// Run story initialization and theme colors generation in parallel
-			// But show progress phases sequentially for better UX
 			const colorsPromise = generateThemeColors(apiKey, {
 				universeName: storyConfig.universeName,
 				universeType: storyConfig.universeType as 'original' | 'existing',
@@ -693,28 +717,17 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				language,
 			});
 
-			// Phase 2: World - Start story initialization (runs parallel with colors)
+			// Start story initialization with phase-change callback
 			setCreationPhase('world');
-			const initPromise = initializeStory(apiKey, storyConfig, language);
+			const initPromise = initializeStory(apiKey, storyConfig, language, onPhaseChange);
 
 			// Wait for colors first
 			const themeColors = await colorsPromise;
 			setIsGeneratingColors(false);
 			setColors(themeColors);
 
-			// Phase 3: Characters
-			setCreationPhase('characters');
-
 			// Wait for story initialization
 			const initResult = await initPromise;
-
-			// Phase 4: Avatar generation happens inside initializeStory
-			setCreationPhase('avatar');
-			// Small delay to show avatar phase
-			await new Promise((resolve) => setTimeout(resolve, 500));
-
-			// Phase 5: Finalizing
-			setCreationPhase('finalizing');
 
 			// Extract GM response and universe context from result
 			const initResponse = initResult.gmResponse;

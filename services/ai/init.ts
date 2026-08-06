@@ -15,6 +15,7 @@ import { generateUniverseContext } from './context';
 import {
 	runStoryInitializationPipeline,
 	type InitializationGridSeed,
+	type StoryInitializationPhase,
 	type StoryInitializationTelemetryEntry,
 } from './storyInitialization';
 
@@ -55,7 +56,8 @@ export interface StoryInitializationResult {
 export const initializeStory = async (
 	apiKey: string,
 	config: any,
-	language: Language
+	language: Language,
+	onPhaseChange?: (phase: StoryInitializationPhase, timing: { elapsedMs: number; model: string }) => void
 ): Promise<StoryInitializationResult> => {
 	const storyStyleMode: NarrativeStyleMode = config.narrativeStyleMode ?? 'auto';
 	const customNarrativeStyle = storyStyleMode === 'custom' ? config.customNarrativeStyle?.trim() : undefined;
@@ -66,6 +68,7 @@ export const initializeStory = async (
 		config,
 		language,
 		enableGridSeed: config.combatStyle === 'tactical',
+		onPhaseChange,
 		generateAvatar: async ({ name, description }) => {
 			try {
 				return await generateCharacterAvatar(

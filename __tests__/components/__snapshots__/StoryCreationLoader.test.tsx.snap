@@ -80,6 +80,31 @@ exports[`StoryCreationLoader snapshots should match snapshot for avatar phase 1`
             %
           </span>
         </div>
+        <div
+          class="flex justify-between items-center mt-1"
+        >
+          <div
+            class="flex items-center gap-1"
+          >
+            <span
+              data-testid="clock-icon"
+            >
+              Clock
+            </span>
+            <span
+              class="text-xs font-medium tabular-nums"
+              style="color: rgb(120, 113, 108);"
+            >
+              0:00
+            </span>
+          </div>
+          <span
+            class="text-xs font-medium"
+            style="color: rgb(68, 64, 60);"
+          >
+            ~0:20 left
+          </span>
+        </div>
       </div>
       <div
         class="grid grid-cols-6 gap-2 mb-6"
@@ -308,6 +333,31 @@ exports[`StoryCreationLoader snapshots should match snapshot for characters phas
           >
             67
             %
+          </span>
+        </div>
+        <div
+          class="flex justify-between items-center mt-1"
+        >
+          <div
+            class="flex items-center gap-1"
+          >
+            <span
+              data-testid="clock-icon"
+            >
+              Clock
+            </span>
+            <span
+              class="text-xs font-medium tabular-nums"
+              style="color: rgb(120, 113, 108);"
+            >
+              0:00
+            </span>
+          </div>
+          <span
+            class="text-xs font-medium"
+            style="color: rgb(68, 64, 60);"
+          >
+            ~0:25 left
           </span>
         </div>
       </div>
@@ -540,6 +590,31 @@ exports[`StoryCreationLoader snapshots should match snapshot for colors phase 1`
             %
           </span>
         </div>
+        <div
+          class="flex justify-between items-center mt-1"
+        >
+          <div
+            class="flex items-center gap-1"
+          >
+            <span
+              data-testid="clock-icon"
+            >
+              Clock
+            </span>
+            <span
+              class="text-xs font-medium tabular-nums"
+              style="color: rgb(120, 113, 108);"
+            >
+              0:00
+            </span>
+          </div>
+          <span
+            class="text-xs font-medium"
+            style="color: rgb(68, 64, 60);"
+          >
+            ~0:35 left
+          </span>
+        </div>
       </div>
       <div
         class="grid grid-cols-6 gap-2 mb-6"
@@ -768,6 +843,31 @@ exports[`StoryCreationLoader snapshots should match snapshot for finalizing phas
           >
             100
             %
+          </span>
+        </div>
+        <div
+          class="flex justify-between items-center mt-1"
+        >
+          <div
+            class="flex items-center gap-1"
+          >
+            <span
+              data-testid="clock-icon"
+            >
+              Clock
+            </span>
+            <span
+              class="text-xs font-medium tabular-nums"
+              style="color: rgb(120, 113, 108);"
+            >
+              0:00
+            </span>
+          </div>
+          <span
+            class="text-xs font-medium"
+            style="color: rgb(68, 64, 60);"
+          >
+            ~0:05 left
           </span>
         </div>
       </div>
@@ -1000,6 +1100,31 @@ exports[`StoryCreationLoader snapshots should match snapshot for initializing ph
             %
           </span>
         </div>
+        <div
+          class="flex justify-between items-center mt-1"
+        >
+          <div
+            class="flex items-center gap-1"
+          >
+            <span
+              data-testid="clock-icon"
+            >
+              Clock
+            </span>
+            <span
+              class="text-xs font-medium tabular-nums"
+              style="color: rgb(120, 113, 108);"
+            >
+              0:00
+            </span>
+          </div>
+          <span
+            class="text-xs font-medium"
+            style="color: rgb(68, 64, 60);"
+          >
+            ~0:36 left
+          </span>
+        </div>
       </div>
       <div
         class="grid grid-cols-6 gap-2 mb-6"
@@ -1228,6 +1353,31 @@ exports[`StoryCreationLoader snapshots should match snapshot for world phase 1`]
           >
             50
             %
+          </span>
+        </div>
+        <div
+          class="flex justify-between items-center mt-1"
+        >
+          <div
+            class="flex items-center gap-1"
+          >
+            <span
+              data-testid="clock-icon"
+            >
+              Clock
+            </span>
+            <span
+              class="text-xs font-medium tabular-nums"
+              style="color: rgb(120, 113, 108);"
+            >
+              0:00
+            </span>
+          </div>
+          <span
+            class="text-xs font-medium"
+            style="color: rgb(68, 64, 60);"
+          >
+            ~0:30 left
           </span>
         </div>
       </div>
