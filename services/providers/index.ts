@@ -277,6 +277,12 @@ export const generateImage = async (
 			}
 			console.warn(`🖼️ [Providers] modelo de imagem "${model}" falhou; tentando o próximo.`, error);
 			lastError = error;
+			// Só o Gemini Flash aceita 512. Modelos chineses (qwen-image-3,
+			// seedream-4.5, qwen-image-3-pro) só aceitam 1K/2K. Se o primário
+			// falhar com 512, faz fallback para 1K nos modelos seguintes.
+			if (options.resolution === '512') {
+				options.resolution = '1K';
+			}
 		}
 	}
 
