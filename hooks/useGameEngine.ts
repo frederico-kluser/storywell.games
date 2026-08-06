@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
 	GameState,
 	ChatMessage,
 	MessageType,
 	Language,
 	Character,
-	FateResult,
 	HeavyContext,
 	GMResponseMessage,
 	ThemeColors,
@@ -14,6 +13,14 @@ import {
 	NarrativeStyleMode,
 	NarrativeConfig,
 } from '../types';
+import {
+	applyTurnSystems,
+	captureHpSnapshot,
+	createScene,
+	evaluateTurnGate,
+	type PlayerActionSubmission,
+	type TurnSubmissionResult,
+} from './turnPipeline';
 import { TTSVoice } from '../utils/ai';
 import { sanitizeMessages } from '../utils/messages';
 import {
@@ -77,7 +84,13 @@ interface UseGameEngineReturn {
 	closeErrorModal: () => void;
 
 	// Actions
-	handleSendMessage: (directMessage?: string, fateResult?: FateResult) => Promise<void>;
+	/**
+	 * O turno inteiro. O segundo argumento deixou de ser um `FateResult` solto e
+	 * passou a ser a jogada inteira (`outcome` incluído) — ver
+	 * `PlayerActionSubmission`. Devolve o que aconteceu, para que a UI possa
+	 * mostrar uma recusa que **não gastou o turno**.
+	 */
+	handleSendMessage: (directMessage?: string, submission?: PlayerActionSubmission) => Promise<TurnSubmissionResult>;
 	handleCreateStory: (config: any) => Promise<void>;
 	handleDeleteStory: (e: React.MouseEvent, id: string) => Promise<void>;
 	handleSaveApiKey: (key: string) => Promise<void>;
@@ -240,11 +253,49 @@ export const useGameEngine = (): UseGameEngineReturn => {
 	const loadingStoryRef = useRef<string | null>(null);
 	const loadedStoriesRef = useRef<Set<string>>(new Set());
 	const storiesRef = useRef<GameState[]>([]); // Ref to access stories without re-triggering effects
-	const previousStoryIdRef = useRef<string | null>(null); // Track previous story for unloading heavy data
+	/** Evita a closure velha de `currentStoryId` dentro de tarefas assíncronas. */
+	const currentStoryIdRef = useRef<string | null>(null);
+	/**
+	 * A3 — o portão de reentrada. `isProcessing` é ESTADO: dois cliques no mesmo
+	 * tique de evento leem o mesmo `false` e abrem dois turnos concorrentes. O ref
+	 * fecha na hora.
+	 */
+	const isProcessingRef = useRef(false);
+	/**
+	 * A3 — o número de sequência do turno, por história. Toda tarefa de fundo
+	 * carrega o seu; quando ela volta com um número velho, o resultado é
+	 * DESCARTADO em vez de escrever por cima do turno seguinte (lost update).
+	 */
+	const turnSeqRef = useRef<Map<string, number>>(new Map());
+	/**
+	 * A3 — as tarefas de fundo de uma mesma história rodam EM FILA. Dois
+	 * `gridUpdatePromise` concorrentes produziam snapshots fora de ordem.
+	 */
+	const backgroundChainRef = useRef<Map<string, Promise<void>>>(new Map());
+	/**
+	 * A2 — avatar que chegou enquanto a história estava descarregada. Em vez de
+	 * ser descartado em silêncio, espera aqui e é aplicado quando ela volta.
+	 */
+	const pendingAvatarResultsRef = useRef<Map<string, Map<string, string>>>(new Map());
 	const t = translations[language];
 
 	// Keep storiesRef in sync with stories state
 	storiesRef.current = stories;
+	currentStoryIdRef.current = currentStoryId;
+
+	/**
+	 * A1 — o único ponto que escreve `stories`.
+	 *
+	 * O efeito colateral (`dbService`) ficava DENTRO do updater de `setStories`.
+	 * Com `<React.StrictMode>` (`index.tsx`) o updater roda duas vezes em dev, e
+	 * cada interação gravava DUAS vezes no IndexedDB. Aqui o estado novo é
+	 * calculado antes, o efeito acontece uma vez, e `setStories` recebe um valor
+	 * pronto — não um updater.
+	 */
+	const commitStories = useCallback((next: GameState[]) => {
+		storiesRef.current = next;
+		setStories(next);
+	}, []);
 
 	/**
 	 * Shows the error modal with the appropriate error type.
@@ -280,20 +331,29 @@ export const useGameEngine = (): UseGameEngineReturn => {
 			if (savedUseTone !== null) setUseToneState(savedUseTone === 'true');
 
 			const loadedStories = await dbService.loadGames();
-			setStories(loadedStories);
+			commitStories(loadedStories);
 		};
 		init();
 	}, []);
 
 	// Load full story data when selecting a story
 	useEffect(() => {
-		// Unload heavy data from the previous story to keep memory proportional to active story
-		const prevId = previousStoryIdRef.current;
-		if (prevId && prevId !== currentStoryId) {
-			loadedStoriesRef.current.delete(prevId);
-			setStories((prev) =>
-				prev.map((s) => {
-					if (s.id !== prevId) return s;
+		/*
+		 * A11 — `previousStoryIdRef` era atualizado ANTES do carregamento
+		 * assíncrono: trocar de história duas vezes depressa deixava a do meio
+		 * carregada para sempre, porque o "anterior" já tinha avançado.
+		 *
+		 * O ref sumiu. A verdade agora é `loadedStoriesRef`: descarregue TUDO que
+		 * está carregado e não é a história corrente. É idempotente e não depende
+		 * de ordem de chegada.
+		 */
+		const idsToUnload = [...loadedStoriesRef.current].filter((id) => id !== currentStoryId);
+		if (idsToUnload.length > 0) {
+			idsToUnload.forEach((id) => loadedStoriesRef.current.delete(id));
+			const unloadSet = new Set(idsToUnload);
+			commitStories(
+				storiesRef.current.map((s) => {
+					if (!unloadSet.has(s.id)) return s;
 					// Strip all heavy collections; keep only lightweight metadata
 					return {
 						...s,
@@ -302,11 +362,12 @@ export const useGameEngine = (): UseGameEngineReturn => {
 						locations: {},
 						events: [],
 						gridSnapshots: [],
+						memories: [],
+						locationSnapshots: {},
 					};
 				}),
 			);
 		}
-		previousStoryIdRef.current = currentStoryId;
 
 		const loadFullStory = async () => {
 			if (!currentStoryId) return;
@@ -331,8 +392,9 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				// Load full story from DB
 				let fullStory = await dbService.loadGame(currentStoryId);
 
-				// Only update if we're still on the same story
-				if (fullStory && loadingStoryRef.current === currentStoryId) {
+				// Only update if we're still on the same story. `currentStoryIdRef` é a
+				// verdade viva: sem ela, uma carga lenta reinjetava a história errada.
+				if (fullStory && loadingStoryRef.current === currentStoryId && currentStoryIdRef.current === currentStoryId) {
 					// Check if migration is needed (legacy string[] inventory to Item[])
 					if (needsMigration(fullStory)) {
 						console.log(`[Migration] Game "${fullStory.title}" needs migration...`);
@@ -346,22 +408,38 @@ export const useGameEngine = (): UseGameEngineReturn => {
 					}
 
 					loadedStoriesRef.current.add(currentStoryId);
+					const loaded = fullStory;
 					// Merge: preserve any messages added to state during loading, then add DB messages
-					setStories((prev) =>
-						prev.map((s) => {
+					commitStories(
+						storiesRef.current.map((s) => {
 							if (s.id !== currentStoryId) return s;
 
 							// Get IDs of messages already in state (may have been added during loading)
 							const stateMessageIds = new Set(s.messages.map((m) => m.id));
 
 							// Filter DB messages to exclude any that are already in state
-							const dbMessagesNotInState = fullStory.messages.filter((m) => !stateMessageIds.has(m.id));
+							const dbMessagesNotInState = loaded.messages.filter((m) => !stateMessageIds.has(m.id));
 
 							// Combine state + DB messages, then sanitize to remove accidental duplicates
 							const mergedMessages = sanitizeMessages([...s.messages, ...dbMessagesNotInState]);
 
+							// A2 — avatares que chegaram enquanto esta história estava
+							// descarregada. Eles esperavam aqui em vez de sumir.
+							const pendingAvatars = pendingAvatarResultsRef.current.get(currentStoryId);
+							const characters = { ...loaded.characters };
+							if (pendingAvatars) {
+								pendingAvatars.forEach((avatarBase64, charId) => {
+									const existing = characters[charId];
+									if (existing && !existing.avatarBase64) {
+										characters[charId] = { ...existing, avatarBase64 };
+									}
+								});
+								pendingAvatarResultsRef.current.delete(currentStoryId);
+							}
+
 							return {
-								...fullStory,
+								...loaded,
+								characters,
 								messages: mergedMessages,
 							};
 						}),
@@ -376,28 +454,45 @@ export const useGameEngine = (): UseGameEngineReturn => {
 		};
 
 		loadFullStory();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [currentStoryId]); // Removed 'stories' dependency to prevent re-triggering on every message
+
+	/*
+	 * A9 — este efeito dependia de `stories` INTEIRO: rodava a cada mensagem, a
+	 * cada avatar e a cada snapshot de grid, reaplicando a mesma paleta. Agora
+	 * depende só da paleta da história ativa.
+	 */
+	const activeThemeColors = stories.find((s) => s.id === currentStoryId)?.themeColors;
 
 	// Apply theme colors when active story changes
 	useEffect(() => {
-		const activeStory = stories.find((s) => s.id === currentStoryId);
-		if (activeStory?.themeColors) {
-			setColors(activeStory.themeColors);
+		if (activeThemeColors) {
+			setColors(activeThemeColors);
 		} else if (!currentStoryId) {
 			// Reset to default when no story is selected
 			setColors(DEFAULT_THEME_COLORS);
 		}
-	}, [currentStoryId, stories, setColors]);
+	}, [currentStoryId, activeThemeColors, setColors]);
+
+	/*
+	 * A9 — mesma doença, mesma cura: o gatilho é o LOCAL sem imagem, não o array
+	 * de histórias. A geração de cenário disparava reavaliação a cada mensagem.
+	 */
+	const activeStoryForBackground = stories.find((s) => s.id === currentStoryId);
+	const backgroundTargetId = activeStoryForBackground?.locations?.[activeStoryForBackground.currentLocationId]
+		?.backgroundImage
+		? null
+		: activeStoryForBackground?.currentLocationId ?? null;
 
 	// Generate location background when location changes
 	useEffect(() => {
 		const generateBackgroundIfNeeded = async () => {
-			if (!currentStoryId || !apiKey) return;
+			if (!currentStoryId || !apiKey || !backgroundTargetId) return;
 
-			const activeStory = stories.find((s) => s.id === currentStoryId);
+			const activeStory = storiesRef.current.find((s) => s.id === currentStoryId);
 			if (!activeStory) return;
 
-			const currentLocation = activeStory.locations[activeStory.currentLocationId];
+			const currentLocation = activeStory.locations[backgroundTargetId];
 			if (!currentLocation) return;
 
 			// Skip if already has background image
@@ -421,32 +516,17 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				);
 
 				if (backgroundImage) {
-					// Update the location with the generated background
-					setStories((prevStories) => {
-						const storyIndex = prevStories.findIndex((s) => s.id === currentStoryId);
-						if (storyIndex === -1) return prevStories;
-
-						const story = prevStories[storyIndex];
-						const updatedLocation = {
-							...story.locations[currentLocation.id],
-							backgroundImage,
-						};
-
-						const updatedStory = {
+					// A1 — a gravação em disco saiu de dentro do updater de `setStories`.
+					safeUpdateStory(
+						(story) => ({
 							...story,
 							locations: {
 								...story.locations,
-								[currentLocation.id]: updatedLocation,
+								[currentLocation.id]: { ...story.locations[currentLocation.id], backgroundImage },
 							},
-						};
-
-						// Save to DB
-						dbService.saveGame(updatedStory).catch((e) => console.error('Background save failed', e));
-
-						const newStories = [...prevStories];
-						newStories[storyIndex] = updatedStory;
-						return newStories;
-					});
+						}),
+						currentStoryId,
+					);
 				}
 			} catch (error) {
 				console.error('Failed to generate location background:', error);
@@ -458,7 +538,8 @@ export const useGameEngine = (): UseGameEngineReturn => {
 		};
 
 		generateBackgroundIfNeeded();
-	}, [currentStoryId, stories, apiKey]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [currentStoryId, backgroundTargetId, apiKey]);
 
 	const handleLanguageChange = (lang: Language) => {
 		setLanguage(lang);
@@ -487,30 +568,26 @@ export const useGameEngine = (): UseGameEngineReturn => {
 	 * Persists state changes to IndexedDB immediately after React state updates.
 	 * Automatically deduplicates messages to prevent duplicates from entering state.
 	 */
-	const safeUpdateStory = (updater: (s: GameState) => GameState, targetStoryId?: string | null) => {
-		setStories((prevStories) => {
-			const effectiveId = targetStoryId ?? currentStoryId;
-			if (!effectiveId) return prevStories;
+	const safeUpdateStory = (updater: (s: GameState) => GameState, targetStoryId?: string | null): GameState | null => {
+		const effectiveId = targetStoryId ?? currentStoryIdRef.current;
+		if (!effectiveId) return null;
 
-			const index = prevStories.findIndex((s) => s.id === effectiveId);
-			if (index === -1) return prevStories;
+		const prevStories = storiesRef.current;
+		const index = prevStories.findIndex((s) => s.id === effectiveId);
+		if (index === -1) return null;
 
-			const oldStory = prevStories[index];
-			const newStory = updater(oldStory);
+		const newStory = updater(prevStories[index]);
+		const sanitizedStory: GameState = {
+			...newStory,
+			messages: sanitizeMessages(newStory.messages),
+		};
 
-			const sanitizedStory = {
-				...newStory,
-				messages: sanitizeMessages(newStory.messages),
-			};
+		const newStories = [...prevStories];
+		newStories[index] = sanitizedStory;
+		commitStories(newStories);
 
-			const newStories = [...prevStories];
-			newStories[index] = sanitizedStory;
-
-			storiesRef.current = newStories;
-
-			dbService.saveGame(sanitizedStory).catch((e) => console.error('Auto-save failed', e));
-			return newStories;
-		});
+		dbService.saveGame(sanitizedStory).catch((e) => console.error('Auto-save failed', e));
+		return sanitizedStory;
 	};
 
 	/**
@@ -518,20 +595,25 @@ export const useGameEngine = (): UseGameEngineReturn => {
 	 * Use for UI-only changes like viewedCards or gridLastViewedMessageNumber to avoid
 	 * re-writing all heavy stores (messages, characters, etc.) on trivial interactions.
 	 */
-	const lightUpdateStory = (updater: (s: GameState) => GameState) => {
-		setStories((prevStories) => {
-			if (!currentStoryId) return prevStories;
-			const index = prevStories.findIndex((s) => s.id === currentStoryId);
-			if (index === -1) return prevStories;
+	const lightUpdateStory = (updater: (s: GameState) => GameState, targetStoryId?: string | null) => {
+		const effectiveId = targetStoryId ?? currentStoryIdRef.current;
+		if (!effectiveId) return;
 
-			const newStory = updater(prevStories[index]);
-			const newStories = [...prevStories];
-			newStories[index] = newStory;
-			storiesRef.current = newStories;
+		const prevStories = storiesRef.current;
+		const index = prevStories.findIndex((s) => s.id === effectiveId);
+		if (index === -1) return;
 
-			dbService.saveGameMeta(newStory).catch((e) => console.error('Light save failed', e));
-			return newStories;
-		});
+		const oldStory = prevStories[index];
+		const newStory = updater(oldStory);
+		// Um updater que devolve o mesmo objeto declarou "nada mudou": sem render,
+		// sem escrita. Antes, o `saveGameMeta` acontecia mesmo assim.
+		if (newStory === oldStory) return;
+
+		const newStories = [...prevStories];
+		newStories[index] = newStory;
+		commitStories(newStories);
+
+		dbService.saveGameMeta(newStory).catch((e) => console.error('Light save failed', e));
 	};
 
 	const updateNarrativeStyle = async (mode: NarrativeStyleMode, customStyle?: string) => {
@@ -728,6 +810,25 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				universeContext, // Store the generated universe narrative context
 				themeColors, // Store the generated theme colors
 				gridSnapshots: [], // Initialize empty grid snapshots array
+				/*
+				 * §8.8 — a casa de `SceneState` existia em `types.ts` e nascia vazia.
+				 * Sem ela S1 (paciência), S2 (combate) e S4 (o `RefusalLedger`) não
+				 * têm onde escrever, e o prompt do Mestre nunca vê `<scene_budget>`.
+				 */
+				scene: createScene({
+					id: `scene_${newStoryId}_0`,
+					kind: 'exploration',
+					objective: '',
+					locationId: initialLocation.id,
+					participantIds: generatedCharacters
+						.filter((c: any) => c.id !== playerChar.id && c.locationId === initialLocation.id)
+						.map((c: any) => c.id),
+					turnCount: 0,
+				}),
+				npcSocial: {},
+				bonds: {},
+				memories: [],
+				locationSnapshots: {},
 			};
 
 			// 4. Populate Initial Messages (support both old and new format)
@@ -802,7 +903,7 @@ export const useGameEngine = (): UseGameEngineReturn => {
 
 			await dbService.saveGame(newState);
 			loadedStoriesRef.current.add(newStoryId);
-			setStories((prev) => [...prev, newState]);
+			commitStories([...storiesRef.current, newState]);
 			setCurrentStoryId(newStoryId);
 			setLastCreatedStoryId(newStoryId);
 			queueAvatarGeneration(newState, Object.keys(newState.characters));
@@ -1013,22 +1114,38 @@ export const useGameEngine = (): UseGameEngineReturn => {
 						visualStyle,
 					);
 					if (avatarBase64) {
-						safeUpdateStory((prev) => {
-							const existing = prev.characters[charId];
-							if (!existing || existing.avatarBase64) {
-								return prev;
-							}
-							return {
-								...prev,
-								characters: {
-									...prev.characters,
-									[charId]: {
-										...existing,
-										avatarBase64,
-									},
-								},
-							};
-						}, story.id);
+						/*
+						 * A2 — o avatar era gerado e DESCARTADO em silêncio quando o
+						 * jogador trocava de história no meio da geração: a história
+						 * alvo já tinha sido descarregada, `prev.characters[charId]`
+						 * era `undefined`, o updater devolvia `prev` e ninguém tentava
+						 * de novo. Agora ele espera a história voltar.
+						 */
+						const targetLoaded = loadedStoriesRef.current.has(story.id);
+						const applied = targetLoaded
+							? safeUpdateStory((prev) => {
+									const existing = prev.characters[charId];
+									if (!existing || existing.avatarBase64) {
+										return prev;
+									}
+									return {
+										...prev,
+										characters: {
+											...prev.characters,
+											[charId]: {
+												...existing,
+												avatarBase64,
+											},
+										},
+									};
+								}, story.id)
+							: null;
+
+						if (!applied || !applied.characters[charId]?.avatarBase64) {
+							const queue = pendingAvatarResultsRef.current.get(story.id) ?? new Map<string, string>();
+							queue.set(charId, avatarBase64);
+							pendingAvatarResultsRef.current.set(story.id, queue);
+						}
 					}
 				} catch (error) {
 					console.error(`Avatar generation failed for ${characterName}:`, error);
@@ -1039,24 +1156,78 @@ export const useGameEngine = (): UseGameEngineReturn => {
 		});
 	};
 
-	const handleSendMessage = async (directMessage?: string, fateResult?: FateResult) => {
+	/**
+	 * O turno, na ordem de §8.
+	 *
+	 * O que mudou de mais importante aqui: o segundo argumento. `ActionInput`
+	 * sempre mandou o desfecho resolvido, `App.tsx` sempre engoliu o segundo
+	 * argumento e o `<resolution>` do prompt do Mestre NUNCA recebeu grau nenhum
+	 * vindo da UI. Agora `submission.outcome` atravessa até `generateGameTurn`.
+	 */
+	const handleSendMessage = async (
+		directMessage?: string,
+		submission?: PlayerActionSubmission,
+	): Promise<TurnSubmissionResult> => {
 		const rawText = directMessage || inputValue;
-		if (!rawText.trim() || !apiKey || !currentStoryId || isProcessing) return;
+		if (!rawText.trim() || !apiKey || !currentStoryId || isProcessing || isProcessingRef.current) {
+			return { status: 'skipped' };
+		}
 		const activeStoryId = currentStoryId;
 
+		const storyBeforeTurn = storiesRef.current.find((s) => s.id === activeStoryId);
+		if (!storyBeforeTurn) return { status: 'skipped' };
+
+		// --------------------------------------------------------------
+		// §8.1 — o VETO, antes de qualquer chamada. `refuse` PARA AQUI.
+		// --------------------------------------------------------------
+		const gate = evaluateTurnGate({
+			story: storyBeforeTurn,
+			input: rawText,
+			ruling: submission?.ruling,
+			rungOverflow: submission?.rungOverflow,
+			isTypedAction: submission?.isTypedAction ?? false,
+		});
+
+		if (!gate.effect.advancesTurn) {
+			/*
+			 * A regra dura de S4: recusa NÃO consome turno, orçamento de cena,
+			 * relógio, paciência nem sorteio — e poupa 4 chamadas de LLM. Só o
+			 * `RefusalLedger` avança, porque é ele que impede o Mestre de vetar
+			 * demais. O texto do jogador PERMANECE na caixa: é a prova visual de
+			 * que nada foi consumido.
+			 */
+			console.info('[S4] Ação recusada; turno não consumido. Chamadas poupadas:', gate.effect.skippedCalls);
+			lightUpdateStory(
+				(s) => (s.scene ? { ...s, scene: { ...s.scene, refusals: gate.refusalLedger } } : s),
+				activeStoryId,
+			);
+			return { status: 'refused', ruling: gate.ruling, effect: gate.effect };
+		}
+
+		// `translate` executa a ação traduzida, não a digitada.
+		const effectiveText = gate.effectiveInput || rawText;
+
+		// A5 — o input só é limpo depois de o turno ser autorizado, e volta ao
+		// campo se qualquer etapa falhar. Antes ele era apagado antes do primeiro
+		// `await` e o jogador perdia o que tinha escrito.
 		setInputValue('');
+		isProcessingRef.current = true;
 		setIsProcessing(true);
 		setProcessingPhase('classifying');
 
+		const turnSeq = (turnSeqRef.current.get(activeStoryId) ?? 0) + 1;
+		turnSeqRef.current.set(activeStoryId, turnSeq);
+
 		try {
-			const currentStoryRef = stories.find((s) => s.id === currentStoryId);
-			if (!currentStoryRef) return;
+			const currentStoryRef = storyBeforeTurn;
 
 			const storyLang = currentStoryRef.config.language || language;
+			const previousLocationId = currentStoryRef.currentLocationId;
+			const hpBefore = captureHpSnapshot(currentStoryRef);
 
 			// 1. Classify and process the player's input (separates actions from speech)
 			// Uses GPT-4.1-nano to identify segments and transform them appropriately
-			const classified = await classifyAndProcessPlayerInput(apiKey, rawText, currentStoryRef, storyLang);
+			const classified = await classifyAndProcessPlayerInput(apiKey, effectiveText, currentStoryRef, storyLang);
 
 			console.log(`[Text Classification] Segments: ${classified.segments.length}, HasMultiple: ${classified.hasMultipleSegments}`);
 
@@ -1113,12 +1284,52 @@ export const useGameEngine = (): UseGameEngineReturn => {
 
 			// 4. Generate game turn response based on the processed input
 			setProcessingPhase('generating');
-			const response = await generateGameTurn(apiKey, combinedPlayerInput, contextStory, storyLang, fateResult, useTone);
+			/*
+			 * A LINHA QUE ESTAVA FALTANDO: o 7º argumento.
+			 *
+			 * `generateGameTurn` aceita `outcome?: ActionOutcome` desde a onda 2 e
+			 * já o encaminha a `buildGameMasterPrompt`, que o transforma no bloco
+			 * `<resolution>` com os seis graus, `<position>`, `<effect>` e a tabela
+			 * de gravidade. Faltava o chamador. Sem ele o prompt caía sempre na
+			 * banda do meio, e o grau sorteado na UI não chegava ao Mestre.
+			 */
+			const response = await generateGameTurn(
+				apiKey,
+				combinedPlayerInput,
+				contextStory,
+				storyLang,
+				submission?.fateResult,
+				useTone,
+				submission?.outcome,
+			);
 
 			// 5. Logic & State Resolution
 			safeUpdateStory((prev) => {
 				const next = { ...prev };
 				next.turnCount += 1;
+				/*
+				 * §8.7 — `spent` sobe no MESMO e ÚNICO ponto em que `turnCount` sobe.
+				 * A regra "recusa não consome" depende disto ter uma só fonte de
+				 * verdade: a recusa já retornou lá em cima, e nem esta linha nem a
+				 * anterior chegam a rodar.
+				 *
+				 * Um save anterior a esta onda não tem `scene`. Em vez de ficar sem
+				 * orçamento para sempre, ele ganha uma cena aqui, no primeiro turno
+				 * jogado depois da atualização.
+				 */
+				const baseScene =
+					next.scene ??
+					createScene({
+						id: `scene_${next.id}_${next.turnCount}`,
+						kind: 'exploration',
+						objective: '',
+						locationId: next.currentLocationId,
+						participantIds: Object.values(next.characters)
+							.filter((c) => c.id !== next.playerCharacterId && c.locationId === next.currentLocationId)
+							.map((c) => c.id),
+						turnCount: next.turnCount,
+					});
+				next.scene = { ...baseScene, budget: { ...baseScene.budget, spent: baseScene.budget.spent + 1 } };
 				next.lastPlayed = Date.now();
 
 				if (response.stateUpdates.newLocations) {
@@ -1270,6 +1481,33 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				return next;
 			}, activeStoryId);
 
+			// ----------------------------------------------------------
+			// §8.4 a §8.6 — o MOTOR. Deriva de cenário (S7) antes da regen de
+			// paciência (S1); manutenção de memória (S5) uma vez; vínculos (S6)
+			// com UM `ledger`. A ordem inteira vive em `hooks/turnPipeline.ts`.
+			// ----------------------------------------------------------
+			const merged = storiesRef.current.find((s) => s.id === activeStoryId);
+			let systems: ReturnType<typeof applyTurnSystems> | null = null;
+			if (merged) {
+				systems = applyTurnSystems({
+					story: merged,
+					response,
+					previousLocationId,
+					hpBefore,
+				});
+				safeUpdateStory(
+					(prev) => ({
+						...prev,
+						...systems!.story,
+						messages: prev.messages,
+					}),
+					activeStoryId,
+				);
+				if (systems.leavingIds.length > 0) {
+					console.info('[S1] NPCs sem paciência neste turno:', systems.leavingIds);
+				}
+			}
+
 			const newCharacterIds = (response.stateUpdates.newCharacters || [])
 				.map((char) => char.id)
 				.filter((id): id is string => Boolean(id));
@@ -1282,13 +1520,33 @@ export const useGameEngine = (): UseGameEngineReturn => {
 			}
 
 			// 6. Kick off post-turn tasks in parallel
+			isProcessingRef.current = false;
 			setProcessingPhase(null);
 			setIsProcessing(false);
+
+			/*
+			 * A4 — `contextStory` foi congelado ANTES do turno. Passá-lo ao heavy
+			 * context fazia o julgamento da cena usar a location ANTERIOR sempre
+			 * que houve `locationChange`. O contexto pesado agora lê o estado do
+			 * fim do turno.
+			 */
+			const storyForContext = storyAfterTurn ?? contextStory;
 
 			const heavyContextPromise = (async () => {
 				setIsUpdatingContext(true);
 				try {
-					const contextUpdate = await updateHeavyContext(apiKey, contextStory, response, storyLang);
+					const contextUpdate = await updateHeavyContext(apiKey, storyForContext, response, storyLang);
+
+					/*
+					 * A3 — lost update. `isProcessing` é liberado antes das tarefas de
+					 * fundo, então o `updateHeavyContext` do turno N voltava DEPOIS do
+					 * turno N+1 e escrevia por cima dele. Um resultado velho agora é
+					 * descartado.
+					 */
+					if (turnSeqRef.current.get(activeStoryId) !== turnSeq) {
+						console.info('[A3] Heavy context de um turno vencido descartado.');
+						return;
+					}
 
 					if (contextUpdate.shouldUpdate && contextUpdate.newContext) {
 						safeUpdateStory(
@@ -1306,7 +1564,7 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				}
 			})();
 
-			const gridUpdatePromise = (async () => {
+			const runGridUpdate = async () => {
 				try {
 					const latestStory = storiesRef.current.find((s) => s.id === activeStoryId);
 					const storyForSnapshot = latestStory || contextStory;
@@ -1327,6 +1585,19 @@ export const useGameEngine = (): UseGameEngineReturn => {
 						);
 					};
 
+					/*
+					 * §8.4 — S7 paga o próprio preço aqui. Ao REENTRAR num local já
+					 * visitado, `buildGridSnapshotFromLocation` reconstrói o tabuleiro
+					 * a partir do `LocationSnapshot` derivado. Isso substitui
+					 * `createInitialGridSnapshot` (que inventava uma sala vazia) E
+					 * dispensa `updateGridPositions` — a chamada de LLM economizada.
+					 */
+					if (systems?.rebuiltGrid) {
+						appendSnapshot(systems.rebuiltGrid);
+						console.info('[S7] Grid reconstruído do snapshot; updateGridPositions dispensado.');
+						return;
+					}
+
 					const ensureLocationSnapshot = () => {
 						const refreshedStory = storiesRef.current.find((s) => s.id === activeStoryId) || storyForSnapshot;
 						if (!refreshedStory) return;
@@ -1341,7 +1612,7 @@ export const useGameEngine = (): UseGameEngineReturn => {
 					if (!hasGridSnapshots) {
 						const initialSnapshot = createInitialGridSnapshot(storyForSnapshot, currentMessageNumber);
 						appendSnapshot(initialSnapshot);
-						console.log('[Grid] Created initial grid snapshot');
+						console.info('[Grid] Created initial grid snapshot');
 					} else {
 						const gridResult = await updateGridPositions(
 							apiKey,
@@ -1350,6 +1621,14 @@ export const useGameEngine = (): UseGameEngineReturn => {
 							storyLang,
 							currentMessageNumber,
 						);
+
+						// A3 — dois `gridUpdatePromise` concorrentes produziam snapshots
+						// fora de ordem. A fila abaixo os serializa; esta guarda ainda
+						// descarta o que voltou de um turno vencido.
+						if (turnSeqRef.current.get(activeStoryId) !== turnSeq) {
+							console.info('[A3] Snapshot de grid de um turno vencido descartado.');
+							return;
+						}
 
 						if (gridResult.updated && gridResult.snapshot) {
 							appendSnapshot(gridResult.snapshot);
@@ -1360,13 +1639,25 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				} catch (gridErr) {
 					console.error('Grid update failed:', gridErr);
 				}
-			})();
+			};
+
+			// A3 — uma FILA por história: o grid do turno N+1 nunca começa antes
+			// de o do turno N terminar, então os snapshots saem em ordem.
+			const previousChain = backgroundChainRef.current.get(activeStoryId) ?? Promise.resolve();
+			const gridUpdatePromise = previousChain.then(runGridUpdate, runGridUpdate);
+			backgroundChainRef.current.set(activeStoryId, gridUpdatePromise);
 
 			Promise.allSettled([heavyContextPromise, gridUpdatePromise]).catch((err) =>
 				console.error('Post-turn background tasks failed:', err),
 			);
+
+			return { status: 'resolved', ruling: gate.ruling, effectiveInput: effectiveText, downgradedFrom: gate.downgradedFrom };
 		} catch (err: any) {
 			console.error(err);
+
+			// A5 — o que o jogador escreveu volta para a caixa: uma falha de rede
+			// não pode custar o texto dele.
+			setInputValue((current) => current || rawText);
 
 			// Check if it's a quota/billing error - show modal
 			const parsed = parseOpenAIError(err);
@@ -1392,7 +1683,9 @@ export const useGameEngine = (): UseGameEngineReturn => {
 					activeStoryId,
 				);
 			}
+			return { status: 'failed' };
 		} finally {
+			isProcessingRef.current = false;
 			setIsProcessing(false);
 			setProcessingPhase(null);
 		}
@@ -1403,7 +1696,10 @@ export const useGameEngine = (): UseGameEngineReturn => {
 		if (confirm('DELETE RECORD?')) {
 			await dbService.deleteGame(id);
 			loadedStoriesRef.current.delete(id);
-			setStories((prev) => prev.filter((s) => s.id !== id));
+			commitStories(storiesRef.current.filter((s) => s.id !== id));
+			turnSeqRef.current.delete(id);
+			backgroundChainRef.current.delete(id);
+			pendingAvatarResultsRef.current.delete(id);
 			if (currentStoryId === id) setCurrentStoryId(null);
 		}
 	};
@@ -1494,7 +1790,7 @@ export const useGameEngine = (): UseGameEngineReturn => {
 
 			// Reload stories list
 			const loadedStories = await dbService.loadGames();
-			setStories(loadedStories);
+			commitStories(loadedStories);
 
 			// Select the imported story
 			setCurrentStoryId(newId);

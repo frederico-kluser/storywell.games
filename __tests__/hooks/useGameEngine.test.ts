@@ -23,6 +23,7 @@ jest.mock('../../services/db', () => ({
     loadGames: jest.fn().mockResolvedValue([]),
     loadGame: jest.fn().mockResolvedValue(null),
     saveGame: jest.fn().mockResolvedValue(undefined),
+    saveGameMeta: jest.fn().mockResolvedValue(undefined),
     deleteGame: jest.fn().mockResolvedValue(undefined),
     exportGame: jest.fn().mockResolvedValue({
       version: 1,
@@ -137,6 +138,15 @@ jest.mock('../../utils/errorHandler', () => ({
 // Wrapper component for tests that provides ThemeColorsProvider
 const wrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(ThemeColorsProvider, null, children);
+
+/**
+ * A1 — o mesmo ambiente do app real: `index.tsx` monta tudo dentro de
+ * `<React.StrictMode>`, e em dev o StrictMode roda cada updater de `setState`
+ * DUAS vezes. Enquanto a gravacao em disco morava dentro do updater, cada
+ * interacao escrevia duas vezes no IndexedDB.
+ */
+const strictWrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(React.StrictMode, null, React.createElement(ThemeColorsProvider, null, children));
 
 // Helper to create mock game state
 const createMockGameState = (id: string = 'test-game'): GameState => ({
@@ -501,8 +511,220 @@ describe('useGameEngine', () => {
         expect.objectContaining({ id: 'story-1' }),
         expect.any(String),
         undefined,
-        expect.any(Boolean) // useTone parameter
+        expect.any(Boolean), // useTone parameter
+        undefined // outcome: nao houve jogada resolvida nesta chamada
       );
+    });
+
+    // O bug que bloqueava tudo: o desfecho resolvido na UI morria na assinatura.
+    it('forwards the resolved ActionOutcome to generateGameTurn', async () => {
+      localStorageMock.setItem('infinitum_api_key', 'test-key');
+      const { dbService } = require('../../services/db');
+      const mockStory = createMockGameState('story-1');
+      dbService.loadGames.mockResolvedValueOnce([mockStory]);
+      dbService.loadGame.mockResolvedValue(mockStory);
+
+      const { result } = renderHook(() => useGameEngine(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.stories.length).toBe(1);
+      });
+
+      act(() => {
+        result.current.setCurrentStoryId('story-1');
+      });
+
+      const outcome = { degree: 'success_at_cost' as const, position: 'risky' as const, effect: 'standard' as const };
+
+      await act(async () => {
+        await result.current.handleSendMessage('Force the door', {
+          fateResult: { type: 'neutral' as const },
+          outcome,
+          isTypedAction: false,
+        });
+      });
+
+      const { generateGameTurn } = require('../../services/ai/openaiClient');
+      const call = generateGameTurn.mock.calls[generateGameTurn.mock.calls.length - 1];
+      expect(call[4]).toEqual({ type: 'neutral' });
+      // O 7o argumento e o `<resolution>` do prompt do Mestre.
+      expect(call[6]).toEqual(outcome);
+    });
+
+    // S4: recusa nao consome turno, orcamento, relogio, paciencia nem sorteio.
+    it('stops the turn on a refusal and spends nothing', async () => {
+      localStorageMock.setItem('infinitum_api_key', 'test-key');
+      const { dbService } = require('../../services/db');
+      const mockStory = createMockGameState('story-1');
+      mockStory.scene = {
+        id: 'scene-1',
+        kind: 'dialogue',
+        status: 'active',
+        objective: 'O ferreiro entrega a chave?',
+        participantIds: [],
+        locationId: 'loc-1',
+        budget: { spent: 2, softLimit: 4, hardLimit: 6 },
+        startedTurn: 0,
+        clocks: [],
+        refusals: { sceneRefusals: 0, lastRefusalTurn: -1, reasonLastUsedTurn: {} },
+      };
+      dbService.loadGames.mockResolvedValueOnce([mockStory]);
+      dbService.loadGame.mockResolvedValue(mockStory);
+
+      const { result } = renderHook(() => useGameEngine(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.stories.length).toBe(1);
+      });
+
+      act(() => {
+        result.current.setCurrentStoryId('story-1');
+      });
+
+      const turnsBefore = result.current.activeStory?.turnCount;
+      const spentBefore = result.current.activeStory?.scene?.budget.spent;
+
+      const { generateGameTurn, classifyAndProcessPlayerInput } = require('../../services/ai/openaiClient');
+      generateGameTurn.mockClear();
+      classifyAndProcessPlayerInput.mockClear();
+
+      let outcome: any;
+      await act(async () => {
+        outcome = await result.current.handleSendMessage('Saco um rifle de plasma', {
+          isTypedAction: true,
+          ruling: {
+            verdict: 'refuse',
+            reason: 'not_in_world',
+            inFiction: 'Nao existe nada assim neste mundo.',
+            sideDoor: 'tente com o que existe aqui',
+          },
+        });
+      });
+
+      expect(outcome.status).toBe('refused');
+      expect(outcome.effect.advancesTurn).toBe(false);
+      // As 4 chamadas de LLM poupadas.
+      expect(outcome.effect.skippedCalls).toHaveLength(4);
+      expect(classifyAndProcessPlayerInput).not.toHaveBeenCalled();
+      expect(generateGameTurn).not.toHaveBeenCalled();
+
+      await waitFor(() => {
+        expect(result.current.activeStory?.scene?.refusals?.sceneRefusals).toBe(1);
+      });
+      expect(result.current.activeStory?.turnCount).toBe(turnsBefore);
+      expect(result.current.activeStory?.scene?.budget.spent).toBe(spentBefore);
+    });
+
+    // A1: efeito colateral fora do updater — uma interacao, uma escrita.
+    it('writes to IndexedDB exactly once per turn under StrictMode', async () => {
+      localStorageMock.setItem('infinitum_api_key', 'test-key');
+      const { dbService } = require('../../services/db');
+      const mockStory = createMockGameState('story-1');
+      dbService.loadGames.mockResolvedValueOnce([mockStory]);
+      dbService.loadGame.mockResolvedValue(mockStory);
+
+      const { result } = renderHook(() => useGameEngine(), { wrapper: strictWrapper });
+
+      await waitFor(() => {
+        expect(result.current.stories.length).toBe(1);
+      });
+
+      act(() => {
+        result.current.setCurrentStoryId('story-1');
+      });
+
+      dbService.saveGame.mockClear();
+      dbService.saveGameMeta.mockClear();
+
+      act(() => {
+        result.current.markCardAsViewed('msg-1');
+      });
+
+      // `lightUpdateStory` é o caminho quente: um clique, uma gravação.
+      expect(dbService.saveGameMeta).toHaveBeenCalledTimes(1);
+
+      // E o mesmo cartão de novo não grava nada: o updater devolve o objeto igual.
+      dbService.saveGameMeta.mockClear();
+      act(() => {
+        result.current.markCardAsViewed('msg-1');
+      });
+      expect(dbService.saveGameMeta).not.toHaveBeenCalled();
+    });
+
+    // A5: uma falha de rede nao pode custar o texto do jogador.
+    it('gives the typed text back when the turn fails', async () => {
+      localStorageMock.setItem('infinitum_api_key', 'test-key');
+      const { dbService } = require('../../services/db');
+      const mockStory = createMockGameState('story-1');
+      dbService.loadGames.mockResolvedValueOnce([mockStory]);
+      dbService.loadGame.mockResolvedValue(mockStory);
+
+      const { generateGameTurn } = require('../../services/ai/openaiClient');
+      generateGameTurn.mockRejectedValueOnce(new Error('network down'));
+
+      const { result } = renderHook(() => useGameEngine(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.stories.length).toBe(1);
+      });
+
+      act(() => {
+        result.current.setCurrentStoryId('story-1');
+      });
+
+      await act(async () => {
+        result.current.setInputValue('eu abro a porta devagar');
+      });
+
+      let outcome: any;
+      await act(async () => {
+        outcome = await result.current.handleSendMessage();
+      });
+
+      expect(outcome.status).toBe('failed');
+      expect(result.current.inputValue).toBe('eu abro a porta devagar');
+    });
+
+    // §8.7: `spent` sobe no MESMO ponto em que `turnCount` sobe.
+    it('spends one scene budget point per consumed turn', async () => {
+      localStorageMock.setItem('infinitum_api_key', 'test-key');
+      const { dbService } = require('../../services/db');
+      const mockStory = createMockGameState('story-1');
+      mockStory.scene = {
+        id: 'scene-1',
+        kind: 'exploration',
+        status: 'active',
+        objective: '',
+        participantIds: [],
+        locationId: 'loc-1',
+        budget: { spent: 0, softLimit: 6, hardLimit: 9 },
+        startedTurn: 0,
+        clocks: [],
+        refusals: { sceneRefusals: 0, lastRefusalTurn: -1, reasonLastUsedTurn: {} },
+      };
+      dbService.loadGames.mockResolvedValueOnce([mockStory]);
+      dbService.loadGame.mockResolvedValue(mockStory);
+
+      const { result } = renderHook(() => useGameEngine(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.stories.length).toBe(1);
+      });
+
+      act(() => {
+        result.current.setCurrentStoryId('story-1');
+      });
+
+      const turnsBefore = result.current.activeStory?.turnCount ?? 0;
+
+      await act(async () => {
+        await result.current.handleSendMessage('Olhar ao redor');
+      });
+
+      await waitFor(() => {
+        expect(result.current.activeStory?.turnCount).toBe(turnsBefore + 1);
+      });
+      expect(result.current.activeStory?.scene?.budget.spent).toBe(1);
     });
 
     it('should ignore GM messages that impersonate the player', async () => {

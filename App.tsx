@@ -343,11 +343,22 @@ const App: React.FC = () => {
 		}
 	}, [isOnLastCard, newCardsCount, showNextPulse]);
 
-	// Wrapper for handleSendMessage to track user-initiated messages
-	const handleSendMessageWithTracking = async (message: string) => {
+	/*
+	 * O bug que bloqueava tudo.
+	 *
+	 * Esta função recebia UM argumento. `ActionInput` sempre chamou
+	 * `onSendMessage(texto, desfecho)` com DOIS, e o segundo morria exatamente
+	 * aqui — desde antes desta execução, no merge-base. Consequência: o
+	 * `<resolution>` do prompt do Mestre nunca recebeu grau nenhum vindo da UI,
+	 * e o sorteio de S3 não tinha efeito narrativo.
+	 *
+	 * O `...args` não é preguiça: é a garantia de que nenhuma ponta futura desta
+	 * assinatura possa ser engolida de novo por um wrapper.
+	 */
+	const handleSendMessageWithTracking = async (...args: Parameters<typeof handleSendMessage>) => {
 		userJustSentRef.current = true;
 		setNewCardsCount(0); // Reset count when user sends a new message
-		return handleSendMessage(message);
+		return handleSendMessage(...args);
 	};
 
 	// Handle file import

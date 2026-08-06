@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, MoreHorizontal, Sparkles, AlertTriangle, X, Check } from 'lucide-react';
+import { Send, MoreHorizontal, Sparkles, AlertTriangle, X, Check, ShieldAlert, Gauge } from 'lucide-react';
 import { VoiceInput } from '../VoiceInput';
 import { FateToast, FateToastDegree } from '../FateToast';
-import { ActionOutcome, GameState, Language, ActionOption, FateResult } from '../../types';
+import { ActionOutcome, ActionRuling, DifficultyAssessment, GameState, Language, ActionOption } from '../../types';
 import {
 	generateActionOptions,
 	resolveAction,
@@ -10,6 +10,8 @@ import {
 	analyzeCustomAction,
 	CustomActionAnalysisResult,
 } from '../../services/ai/openaiClient';
+import { RUNG_NAMES, rungMeter } from '../../services/game';
+import type { PlayerActionSubmission, TurnSubmissionResult } from '../../hooks/turnPipeline';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { Spinner } from '../atoms';
 
@@ -18,6 +20,65 @@ interface FateToastState {
 	degree: FateToastDegree;
 	hint?: string;
 }
+
+/**
+ * Os poucos rótulos que esta tela precisa e que `i18n/locales.ts` ainda não tem.
+ * Ficam aqui, e não no dicionário de traduções, porque `i18n/` está fora do
+ * escopo desta onda — e `npm run validate:translations` reprova qualquer chave
+ * usada no código que não exista nos seis idiomas. Quando `locales.ts` puder ser
+ * tocado, estes quatro rótulos migram para lá e este mapa desaparece.
+ */
+const UI_LABELS: Record<string, Record<Language, string>> = {
+	difficulty: {
+		en: 'Difficulty',
+		pt: 'Dificuldade',
+		es: 'Dificultad',
+		fr: 'Difficulté',
+		ru: 'Сложность',
+		zh: '难度',
+	},
+	refused: {
+		en: 'The world refuses',
+		pt: 'O mundo recusa',
+		es: 'El mundo se niega',
+		fr: 'Le monde refuse',
+		ru: 'Мир отказывает',
+		zh: '世界拒绝',
+	},
+	turnNotSpent: {
+		en: 'Turn NOT spent — try again',
+		pt: 'O turno NÃO foi gasto — tente de novo',
+		es: 'El turno NO se gastó — inténtalo de nuevo',
+		fr: 'Le tour n’a PAS été consommé — réessayez',
+		ru: 'Ход НЕ потрачен — попробуйте снова',
+		zh: '未消耗回合 — 再试一次',
+	},
+	sideDoor: {
+		en: 'What would work',
+		pt: 'O que funcionaria',
+		es: 'Lo que sí funcionaría',
+		fr: 'Ce qui marcherait',
+		ru: 'Что сработает',
+		zh: '可行的做法',
+	},
+};
+
+const label = (key: keyof typeof UI_LABELS, language: Language): string =>
+	UI_LABELS[key][language] ?? UI_LABELS[key].en;
+
+/** O degrau tem nome no MOTOR; só português e inglês, os demais caem no inglês. */
+const rungName = (assessment: DifficultyAssessment, language: Language): string =>
+	language === 'pt' ? RUNG_NAMES[assessment.finalRung].pt : RUNG_NAMES[assessment.finalRung].en;
+
+/**
+ * O **porquê** do degrau, na ordem em que o motor os aplicou.
+ *
+ * `capModifiers` já removeu da lista tudo que passou do teto do Cypher, então o
+ * que aparece aqui é exatamente o que mexeu na conta — nada de etiqueta que não
+ * valeu nada. Sem esta linha, o jogador não decide: só sorteia.
+ */
+const modifierSummary = (assessment: DifficultyAssessment): string =>
+	assessment.modifiers.map((modifier) => `${modifier.label} ${modifier.steps < 0 ? '−1' : '+1'}`).join(' · ');
 
 /**
  * Dos seis graus, só os dois críticos param a tela — e a dica que aparece é a
@@ -42,7 +103,11 @@ interface ActionInputProps {
 	setInputValue: React.Dispatch<React.SetStateAction<string>>;
 	isProcessing: boolean;
 	isUpdatingContext?: boolean; // True while heavy context is being updated
-	onSendMessage: (directMessage?: string, fateResult?: FateResult) => Promise<void>;
+	/**
+	 * O segundo argumento deixou de ser um `FateResult` solto: agora é a jogada
+	 * inteira, com o `ActionOutcome` que o `<resolution>` do Mestre esperava.
+	 */
+	onSendMessage: (directMessage?: string, submission?: PlayerActionSubmission) => Promise<TurnSubmissionResult | void>;
 	onVoiceTranscription: (text: string) => void;
 	t: Record<string, string>;
 	isCollapsed: boolean; // Controlled from parent for mobile collapse state
@@ -78,6 +143,73 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 	const [isAnalyzingAction, setIsAnalyzingAction] = useState(false);
 	const [customActionAnalysis, setCustomActionAnalysis] = useState<CustomActionAnalysisResult | null>(null);
 	const [pendingCustomAction, setPendingCustomAction] = useState<string>('');
+	/** S4 — a recusa que o jogador precisa VER: fala do mundo, porta lateral, turno intacto. */
+	const [refusal, setRefusal] = useState<ActionRuling | null>(null);
+
+	/*
+	 * A9 — cancelamento. `loadOptions` não tinha nenhum: trocar de história no
+	 * meio do `fetch` aplicava as opções da história ERRADA sobre a nova. Cada
+	 * carga leva um número; só a última que ainda for a corrente escreve.
+	 */
+	const optionsRequestRef = useRef(0);
+	/** A9 — `isLoadingOptions` era lido de uma closure velha dentro de `loadOptions`. */
+	const isLoadingOptionsRef = useRef(false);
+	const storyIdRef = useRef(activeStory.id);
+	const seenStoryIdRef = useRef<string | null>(null);
+	storyIdRef.current = activeStory.id;
+
+	/*
+	 * Trocar de história invalida qualquer carga em voo e limpa o que era da
+	 * outra. Este efeito vem ANTES do que dispara `loadOptions`: React roda os
+	 * efeitos na ordem de declaração, e invalidar DEPOIS mataria a carga que
+	 * acabou de nascer.
+	 */
+	useEffect(() => {
+		const isFirstMount = seenStoryIdRef.current === null;
+		seenStoryIdRef.current = activeStory.id;
+		if (isFirstMount) return;
+		optionsRequestRef.current += 1;
+		isLoadingOptionsRef.current = false;
+		setIsLoadingOptions(false);
+		setOptions([]);
+		setRefusal(null);
+		setLastMessageCount(0);
+	}, [activeStory.id]);
+
+	const loadOptions = async () => {
+		if (!apiKey || isLoadingOptionsRef.current) return;
+		if (!activeStory.messages.length) return;
+
+		const requestId = optionsRequestRef.current + 1;
+		optionsRequestRef.current = requestId;
+		const requestStoryId = activeStory.id;
+
+		isLoadingOptionsRef.current = true;
+		setIsLoadingOptions(true);
+		setShowCustomInput(false);
+		setInputValue('');
+		// Reset custom action states
+		setCustomActionAnalysis(null);
+		setPendingCustomAction('');
+		setRefusal(null);
+
+		try {
+			const storyLang = activeStory.config?.language || language;
+			const newOptions = await generateActionOptions(apiKey, activeStory, storyLang);
+			// Chegou tarde, ou a história mudou: descarte em silêncio.
+			if (optionsRequestRef.current !== requestId || storyIdRef.current !== requestStoryId) return;
+			setOptions(newOptions);
+		} catch (e) {
+			console.error('Failed to load options:', e);
+			if (optionsRequestRef.current !== requestId || storyIdRef.current !== requestStoryId) return;
+			setOptions([]);
+		} finally {
+			if (optionsRequestRef.current === requestId) {
+				isLoadingOptionsRef.current = false;
+				setIsLoadingOptions(false);
+			}
+		}
+	};
 
 	// Generate options when messages change (new turn)
 	useEffect(() => {
@@ -88,6 +220,7 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 			setLastMessageCount(currentMessageCount);
 			loadOptions();
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [activeStory.messages.length, isProcessing, activeStory.id, activeStory.turnCount]);
 
 	// Notify parent of actions count changes
@@ -97,42 +230,29 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		}
 	}, [options.length, onActionsCountChange]);
 
-	const loadOptions = async () => {
-		if (!apiKey || isLoadingOptions) return;
-		if (!activeStory.messages.length) return;
-
-		setIsLoadingOptions(true);
-		setShowCustomInput(false);
-		setInputValue('');
-		// Reset custom action states
-		setCustomActionAnalysis(null);
-		setPendingCustomAction('');
-
-		try {
-			const storyLang = activeStory.config?.language || language;
-			const newOptions = await generateActionOptions(apiKey, activeStory, storyLang);
-			setOptions(newOptions);
-		} catch (e) {
-			console.error('Failed to load options:', e);
-			setOptions([]);
-		} finally {
-			setIsLoadingOptions(false);
-		}
-	};
-
 	const handleOptionClick = async (option: ActionOption) => {
 		if (isBlocked) return;
 		setInputValue(option.text);
 		setIsCollapsed(true); // Auto-collapse menu on mobile after selection
+		setRefusal(null);
 
 		// O motor resolve a ação: seis graus, mais posição e efeito.
-		const outcome = resolveAction(option);
+		const outcome = resolveAction(option, { finalRung: option.difficulty?.finalRung });
 
 		// Só os dois graus críticos param a tela.
 		setShowFateToast(toastFor(option, outcome));
 
-		// Send immediately when clicking an option - pass both message and outcome
-		await onSendMessage(option.text, toFateResult(option, outcome));
+		/*
+		 * O desfecho INTEIRO segue viagem. Antes só `toFateResult(...)` era
+		 * passado — e nem ele chegava, porque o wrapper em `App.tsx` engolia o
+		 * segundo argumento. Opção gerada não passa pelo veto de S4:
+		 * `isTypedAction: false`.
+		 */
+		await onSendMessage(option.text, {
+			fateResult: toFateResult(option, outcome),
+			outcome,
+			isTypedAction: false,
+		});
 		setShowCustomInput(false);
 	};
 
@@ -188,13 +308,14 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		};
 
 		// O motor resolve a ação: seis graus, mais posição e efeito.
-		const outcome = resolveAction(customOption);
+		const outcome = resolveAction(customOption, { finalRung: customActionAnalysis.finalRung });
 
 		// Só os dois graus críticos param a tela.
 		setShowFateToast(toastFor(customOption, outcome));
 
 		// Save action before clearing state
 		const actionToSend = pendingCustomAction;
+		const ruling = customActionAnalysis.ruling;
 
 		// Reset states immediately so UI hides on confirm click
 		setShowCustomInput(false);
@@ -202,8 +323,26 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		setPendingCustomAction('');
 		setInputValue('');
 
-		// Send the action with the resolved outcome
-		await onSendMessage(actionToSend, toFateResult(customOption, outcome));
+		/*
+		 * Ação DIGITADA: esta é a única que passa pelo veto de S4. O `ruling` do
+		 * modelo vai junto; quem aplica a regra dura — 'refuse' não consome turno,
+		 * orçamento, relógio, paciência nem sorteio — é o motor de turno.
+		 */
+		const result = await onSendMessage(actionToSend, {
+			fateResult: toFateResult(customOption, outcome),
+			outcome,
+			ruling,
+			isTypedAction: true,
+		});
+
+		if (result && result.status === 'refused') {
+			// O turno NÃO foi gasto: a tela precisa dizer isso, e o texto do
+			// jogador volta para a caixa para ele reescrever a partir dele.
+			setShowFateToast(null);
+			setRefusal(result.ruling ?? ruling ?? null);
+			setShowCustomInput(true);
+			setInputValue(actionToSend);
+		}
 	};
 
 	// Cancel confirmation and allow retry
@@ -245,6 +384,95 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 	// based on narrative theme or percentages
 	const CRITICAL_SUCCESS_COLOR = '#166534'; // green-800 - always green for success
 	const CRITICAL_ERROR_COLOR = '#dc2626'; // red-600 - always red for error
+
+	/**
+	 * A recusa que o jogador VÊ.
+	 *
+	 * Três coisas, e as três são obrigatórias: a fala do mundo (`inFiction`), a
+	 * porta lateral (`sideDoor` — beco sem saída é bug, não decisão de design) e
+	 * a linha que diz que o turno não foi gasto. Sem a terceira, uma recusa é
+	 * indistinguível de uma falha, e o jogador aprende a coisa errada.
+	 */
+	const renderRefusal = () => {
+		if (!refusal) return null;
+		const storyLang = activeStory.config?.language || language;
+		return (
+			<div
+				className="mb-3 p-3 md:p-4 border-2 space-y-2"
+				style={{ borderColor: colors.warning, backgroundColor: withAlpha(colors.warning, 0.12) }}
+				role="status"
+			>
+				<div
+					className="flex items-center gap-2 text-xs md:text-sm font-bold uppercase tracking-wide"
+					style={{ color: colors.warning }}
+				>
+					<ShieldAlert className="w-4 h-4 md:w-5 md:h-5 flex-shrink-0" />
+					<span>{label('refused', storyLang)}</span>
+				</div>
+				{refusal.inFiction && (
+					<div className="text-sm md:text-base italic" style={{ color: colors.text }}>
+						“{refusal.inFiction}”
+					</div>
+				)}
+				{refusal.sideDoor && (
+					<div className="text-xs md:text-sm" style={{ color: colors.textSecondary }}>
+						<span className="font-bold uppercase">{label('sideDoor', storyLang)}: </span>
+						{refusal.sideDoor}
+					</div>
+				)}
+				<div className="text-[10px] md:text-xs font-bold uppercase tracking-wide" style={{ color: colors.success }}>
+					{label('turnNotSpent', storyLang)}
+				</div>
+			</div>
+		);
+	};
+
+	/**
+	 * O degrau e o PORQUÊ. Sem isto não há decisão, só sorte.
+	 *
+	 * Os pontinhos são o `rungMeter` do motor; as etiquetas são os
+	 * `assessment.modifiers` que o motor de fato aplicou (`capModifiers` já
+	 * removeu da lista o que passou do teto do Cypher).
+	 */
+	const renderDifficulty = (assessment: DifficultyAssessment | undefined) => {
+		if (!assessment) return null;
+		const storyLang = activeStory.config?.language || language;
+		const meter = rungMeter(assessment.finalRung);
+		const summary = modifierSummary(assessment);
+		return (
+			<div className="mt-2 pt-2 border-t space-y-1" style={{ borderColor: colors.border }}>
+				<div className="flex items-center gap-1.5 flex-wrap text-[10px] md:text-xs" style={{ color: colors.textAccent }}>
+					<Gauge className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+					<span className="font-bold uppercase tracking-wide">
+						{label('difficulty', storyLang)}: {rungName(assessment, storyLang)}
+					</span>
+					<span
+						className="flex items-center gap-0.5"
+						aria-label={`${assessment.finalRung}/${meter.total}`}
+						title={`${assessment.finalRung}/${meter.total}`}
+					>
+						{Array.from({ length: meter.total }, (_, index) => (
+							<span
+								key={index}
+								className="w-1.5 h-1.5 rounded-full inline-block"
+								style={{ backgroundColor: index < meter.filled ? colors.textAccent : colors.border }}
+							/>
+						))}
+					</span>
+				</div>
+				{assessment.reason && (
+					<div className="text-[10px] md:text-xs italic" style={{ color: colors.textSecondary }}>
+						{assessment.reason}
+					</div>
+				)}
+				{summary && (
+					<div className="text-[10px] md:text-xs font-medium" style={{ color: colors.textSecondary }}>
+						{summary}
+					</div>
+				)}
+			</div>
+		);
+	};
 
 	const renderContextSyncBadge = () => {
 		if (!showBackgroundUpdate) return null;
@@ -382,8 +610,19 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 							</div>
 						</div>
 
+						{/* O degrau, quando o modelo o rotulou: o jogador confirma sabendo o que enfrenta. */}
+						{customActionAnalysis.finalRung !== undefined &&
+							renderDifficulty({
+								rung: customActionAnalysis.rung ?? customActionAnalysis.finalRung,
+								finalRung: customActionAnalysis.finalRung,
+								reason: customActionAnalysis.reasoning,
+								modifiers: [],
+								goodChance: customActionAnalysis.goodChance,
+								badChance: customActionAnalysis.badChance,
+							})}
+
 						{/* Reasoning */}
-						{customActionAnalysis.reasoning && (
+						{customActionAnalysis.reasoning && customActionAnalysis.finalRung === undefined && (
 							<div className="text-[10px] md:text-xs italic" style={{ color: colors.textSecondary }}>
 								{customActionAnalysis.reasoning}
 							</div>
@@ -511,6 +750,7 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 			>
 				<div className="max-w-full md:max-w-5xl mx-auto space-y-2 md:space-y-3">
 					{renderContextSyncBadge()}
+					{renderRefusal()}
 					<div className="flex items-center gap-2 md:gap-4">
 						<VoiceInput
 							apiKey={apiKey}
@@ -594,6 +834,7 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 				<div className={`p-1.5 md:p-6 max-h-[50vh] md:max-h-none overflow-y-auto ${isCollapsed ? 'hidden md:block' : 'block'}`}>
 					<div className="max-w-full md:max-w-5xl mx-auto">
 						{renderContextSyncBadge()}
+						{renderRefusal()}
 						<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 md:gap-3">
 							{options.map((opt, idx) => (
 								<button
@@ -653,6 +894,8 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 											)}
 										</div>
 									)}
+									{/* O degrau e o porquê — a diferença entre decidir e sortear. */}
+									{renderDifficulty(opt.difficulty)}
 								</button>
 							))}
 							<button

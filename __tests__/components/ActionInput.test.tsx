@@ -15,6 +15,8 @@ jest.mock('lucide-react', () => ({
   ChevronDown: () => <span data-testid="chevron-down">Down</span>,
   X: () => <span data-testid="x-icon">X</span>,
   Check: () => <span data-testid="check-icon">Check</span>,
+  ShieldAlert: () => <span data-testid="shield-alert-icon">ShieldAlert</span>,
+  Gauge: () => <span data-testid="gauge-icon">Gauge</span>,
 }));
 
 // Mock the AI services
@@ -371,6 +373,135 @@ describe('ActionInput', () => {
       );
 
       expect(screen.getByText(/Atualizando memória/)).toBeInTheDocument();
+    });
+  });
+
+  // O que o jogador VÊ agora e não via: o degrau, o porquê, e a recusa que não gastou o turno.
+  describe('difficulty (S3) e veto (S4) na tela', () => {
+    const { generateActionOptions, resolveAction, toFateResult } = require('../../services/ai/openaiClient');
+
+    it('mostra o degrau e os modificadores que o MOTOR de fato aplicou', async () => {
+      generateActionOptions.mockResolvedValueOnce([
+        {
+          text: 'Force the door',
+          goodChance: 12,
+          badChance: 30,
+          goodHint: '',
+          badHint: '',
+          difficulty: {
+            rung: 3,
+            finalRung: 4,
+            reason: 'a tranca é de ferro batido',
+            modifiers: [
+              { label: 'pé-de-cabra', steps: -1, source: 'item' },
+              { label: 'ferido', steps: 1, source: 'health' },
+              { label: 'tempo curto', steps: 1, source: 'clock' },
+            ],
+            goodChance: 12,
+            badChance: 30,
+          },
+        },
+      ]);
+
+      renderWithTheme(<ActionInput {...defaultProps} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Force the door')).toBeInTheDocument();
+      }, { timeout: 3000 });
+
+      // O degrau, com nome — e o `finalRung`, não o cru.
+      expect(screen.getByText(/Difficulty: Difficult/)).toBeInTheDocument();
+      // O porquê, do modelo.
+      expect(screen.getByText('a tranca é de ferro batido')).toBeInTheDocument();
+      // E os passos, com sinal, exatamente como o motor os aplicou.
+      expect(screen.getByText('pé-de-cabra −1 · ferido +1 · tempo curto +1')).toBeInTheDocument();
+    });
+
+    it('não mostra medidor nenhum quando o modelo não rotulou o degrau', async () => {
+      renderWithTheme(<ActionInput {...defaultProps} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Look around')).toBeInTheDocument();
+      }, { timeout: 3000 });
+
+      expect(screen.queryByText(/Difficulty:/)).not.toBeInTheDocument();
+    });
+
+    it('manda o desfecho INTEIRO, não só o `FateResult`', async () => {
+      const outcome = { degree: 'success_at_cost', position: 'risky', effect: 'standard' };
+      resolveAction.mockReturnValueOnce(outcome);
+      toFateResult.mockReturnValueOnce({ type: 'neutral' });
+
+      renderWithTheme(<ActionInput {...defaultProps} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Look around')).toBeInTheDocument();
+      }, { timeout: 3000 });
+
+      fireEvent.click(screen.getByText('Look around'));
+
+      await waitFor(() => {
+        expect(mockOnSendMessage).toHaveBeenCalledWith('Look around', {
+          fateResult: { type: 'neutral' },
+          outcome,
+          isTypedAction: false,
+        });
+      });
+    });
+
+    it('mostra a recusa com fala do mundo, porta lateral e "turno NÃO gasto"', async () => {
+      const { analyzeCustomAction } = require('../../services/ai/openaiClient');
+      analyzeCustomAction.mockResolvedValueOnce({
+        goodChance: 0,
+        badChance: 0,
+        goodHint: '',
+        badHint: '',
+        reasoning: '',
+        ruling: {
+          verdict: 'refuse',
+          reason: 'not_in_world',
+          inFiction: 'Nada neste mundo responde a isso.',
+          sideDoor: 'tente com o que existe aqui',
+        },
+      });
+      mockOnSendMessage.mockResolvedValueOnce({
+        status: 'refused',
+        ruling: {
+          verdict: 'refuse',
+          reason: 'not_in_world',
+          inFiction: 'Nada neste mundo responde a isso.',
+          sideDoor: 'tente com o que existe aqui',
+        },
+        effect: { advancesTurn: false, skippedCalls: ['a', 'b', 'c', 'd'] },
+      });
+
+      renderWithTheme(<ActionInput {...defaultProps} inputValue="saco um rifle de plasma" />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Custom Action')).toBeInTheDocument();
+      }, { timeout: 3000 });
+
+      fireEvent.click(screen.getByText('Custom Action'));
+      await waitFor(() => {
+        expect(screen.getByTestId('send-icon')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByTestId('send-icon'));
+      await waitFor(() => {
+        expect(screen.getByTestId('check-icon')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByTestId('check-icon'));
+
+      await waitFor(() => {
+        expect(screen.getByText(/The world refuses/)).toBeInTheDocument();
+      });
+      expect(screen.getByText(/Nada neste mundo responde a isso/)).toBeInTheDocument();
+      expect(screen.getByText(/tente com o que existe aqui/)).toBeInTheDocument();
+      // A linha que separa recusa de falha.
+      expect(screen.getByText(/Turn NOT spent/)).toBeInTheDocument();
+      // E o texto do jogador volta para a caixa.
+      expect(mockSetInputValue).toHaveBeenCalledWith('saco um rifle de plasma');
     });
   });
 
