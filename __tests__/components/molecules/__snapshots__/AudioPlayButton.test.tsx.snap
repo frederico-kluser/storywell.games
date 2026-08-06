@@ -1,0 +1,232 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`AudioPlayButton matches the snapshot for each interactive state: error 1`] = `
+<span
+  class="inline-flex items-center gap-2"
+>
+  <button
+    aria-label="Retry audio playback"
+    class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+    data-state="error"
+    style="background-color: transparent; color: rgb(220, 38, 38); border-color: #dc2626; border-width: 2px; border-style: solid; border-radius: 9999px; box-shadow: 4px 4px 0px #1c1917;"
+    title="Retry audio playback"
+    type="button"
+  >
+    <svg
+      aria-hidden="true"
+      class="lucide lucide-circle-alert w-5 h-5"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+      width="24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="10"
+      />
+      <line
+        x1="12"
+        x2="12"
+        y1="8"
+        y2="12"
+      />
+      <line
+        x1="12"
+        x2="12.01"
+        y1="16"
+        y2="16"
+      />
+    </svg>
+  </button>
+  <span
+    class="text-xs font-bold min-w-0"
+    role="alert"
+    style="color: rgb(220, 38, 38);"
+  >
+    Audio playback failed
+  </span>
+  <span
+    aria-live="polite"
+    style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+  >
+    Retry audio playback
+  </span>
+</span>
+`;
+
+exports[`AudioPlayButton matches the snapshot for each interactive state: idle 1`] = `
+<span
+  class="inline-flex items-center gap-2"
+>
+  <button
+    aria-label="Play audio"
+    class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+    data-state="idle"
+    style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px; box-shadow: 4px 4px 0px #1c1917;"
+    title="Play audio"
+    type="button"
+  >
+    <svg
+      aria-hidden="true"
+      class="lucide lucide-play w-5 h-5"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+      width="24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+      />
+    </svg>
+  </button>
+  <span
+    aria-live="polite"
+    style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+  >
+    Play audio
+  </span>
+</span>
+`;
+
+exports[`AudioPlayButton matches the snapshot for each interactive state: loading 1`] = `
+<span
+  class="inline-flex items-center gap-2"
+>
+  <button
+    aria-busy="true"
+    aria-disabled="true"
+    aria-label="Loading audio"
+    class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+    data-state="loading"
+    disabled=""
+    style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px;"
+    title="Loading audio"
+    type="button"
+  >
+    <svg
+      aria-hidden="true"
+      class="lucide lucide-loader-circle w-5 h-5 animate-spin"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      style="color: rgb(68, 64, 60);"
+      viewBox="0 0 24 24"
+      width="24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M21 12a9 9 0 1 1-6.219-8.56"
+      />
+    </svg>
+  </button>
+  <span
+    aria-live="polite"
+    style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+  >
+    Loading audio
+  </span>
+</span>
+`;
+
+exports[`AudioPlayButton matches the snapshot for each interactive state: paused 1`] = `
+<span
+  class="inline-flex items-center gap-2"
+>
+  <button
+    aria-label="Resume audio"
+    class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+    data-state="paused"
+    style="background-color: transparent; color: rgb(68, 64, 60); border-color: #44403c; border-width: 2px; border-style: solid; border-radius: 9999px; box-shadow: 4px 4px 0px #1c1917;"
+    title="Resume audio"
+    type="button"
+  >
+    <svg
+      aria-hidden="true"
+      class="lucide lucide-play w-5 h-5"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+      width="24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+      />
+    </svg>
+  </button>
+  <span
+    aria-live="polite"
+    style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+  >
+    Resume audio
+  </span>
+</span>
+`;
+
+exports[`AudioPlayButton matches the snapshot for each interactive state: playing 1`] = `
+<span
+  class="inline-flex items-center gap-2"
+>
+  <button
+    aria-label="Pause audio"
+    class="inline-flex items-center justify-center gap-2 transition-all hover:opacity-80 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+    data-state="playing"
+    style="background-color: transparent; color: rgb(22, 101, 52); border-color: #166534; border-width: 2px; border-style: solid; border-radius: 9999px; box-shadow: 4px 4px 0px #1c1917;"
+    title="Pause audio"
+    type="button"
+  >
+    <svg
+      aria-hidden="true"
+      class="lucide lucide-pause w-5 h-5"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+      width="24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect
+        height="18"
+        rx="1"
+        width="5"
+        x="14"
+        y="3"
+      />
+      <rect
+        height="18"
+        rx="1"
+        width="5"
+        x="5"
+        y="3"
+      />
+    </svg>
+  </button>
+  <span
+    aria-live="polite"
+    style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"
+  >
+    Pause audio
+  </span>
+</span>
+`;

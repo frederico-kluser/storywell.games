@@ -1,0 +1,10 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Surface matches the snapshot 1`] = `
+<div
+  class="p-4"
+  style="background-color: rgb(255, 255, 255); color: rgb(28, 25, 23); border-width: 2px; border-style: solid; border-color: #1c1917; border-radius: 0; box-shadow: 12px 12px 0px #1c1917;"
+>
+  Snap
+</div>
+`;
