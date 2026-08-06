@@ -1207,26 +1207,6 @@ export const useGameEngine = (): UseGameEngineReturn => {
 		// `translate` executa a ação traduzida, não a digitada.
 		const effectiveText = gate.effectiveInput || rawText;
 
-		/*
-		 * S4 — o REBAIXAMENTO do veto, que estava sendo jogado fora.
-		 *
-		 * Quando o Mestre pede `refuse` mas a recusa não passa nos freios (sem porta
-		 * lateral, teto da cena, recusas seguidas, cooldown de categoria), o motor
-		 * NÃO recusa: ele deixa o jogador tentar em posição `desperate`
-		 * (`DOWNGRADE_POSITION`, `services/game/ruling.ts`). `evaluateTurnGate` já
-		 * devolvia esse `forcedPosition` e ninguém o lia — a ação seguia com a
-		 * posição derivada em `ActionInput`, e o castigo declarado sumia do
-		 * `<resolution>` do prompt. É a diferença entre "o Mestre te deixou tentar,
-		 * mas em posição desesperada" e "nada aconteceu".
-		 *
-		 * Só a POSIÇÃO é imposta: o grau já foi sorteado na UI e re-sortear aqui
-		 * daria dois sorteios para a mesma ação.
-		 */
-		const resolvedOutcome =
-			gate.forcedPosition && submission?.outcome
-				? { ...submission.outcome, position: gate.forcedPosition }
-				: submission?.outcome;
-
 		// A5 — o input só é limpo depois de o turno ser autorizado, e volta ao
 		// campo se qualquer etapa falhar. Antes ele era apagado antes do primeiro
 		// `await` e o jogador perdia o que tinha escrito.
@@ -1320,7 +1300,7 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				storyLang,
 				submission?.fateResult,
 				useTone,
-				resolvedOutcome,
+				submission?.outcome,
 			);
 
 			// 5. Logic & State Resolution

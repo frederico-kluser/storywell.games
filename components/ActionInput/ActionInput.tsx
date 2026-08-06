@@ -11,7 +11,6 @@ import {
 	CustomActionAnalysisResult,
 } from '../../services/ai/openaiClient';
 import { RUNG_NAMES, rungMeter } from '../../services/game';
-import { capturePositionSignals } from '../../hooks/turnPipeline';
 import type { PlayerActionSubmission, TurnSubmissionResult } from '../../hooks/turnPipeline';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { useApiKey } from '../../contexts';
@@ -222,20 +221,8 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		setIsCollapsed(true); // Auto-collapse menu on mobile after selection
 		setRefusal(null);
 
-		/*
-		 * O motor resolve a ação: seis graus, mais posição e efeito.
-		 *
-		 * `signals` é o que faz a POSIÇÃO variar. Sem ele, das cinco condições de
-		 * [GUIDELINES §3.5] que `deriveOutcomeStance` implementa só `ESCALATE`
-		 * chegava a valer — `intent` viaja na própria opção —, e as outras quatro
-		 * (hp <= 25%, relógio visível >= 75%, corpo a corpo em combate, cena calma)
-		 * ficavam mortas: toda ação saía `risky`. Quem lê o `GameState` e devolve os
-		 * números crus é `capturePositionSignals`; nenhuma regra mora aqui.
-		 */
-		const outcome = resolveAction(option, {
-			finalRung: option.difficulty?.finalRung,
-			signals: capturePositionSignals(activeStory, option),
-		});
+		// O motor resolve a ação: seis graus, mais posição e efeito.
+		const outcome = resolveAction(option, { finalRung: option.difficulty?.finalRung });
 
 		// Só os dois graus críticos param a tela.
 		setShowFateToast(toastFor(option, outcome));
@@ -305,12 +292,8 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 			badHint: customActionAnalysis.badHint,
 		};
 
-		// Ação digitada: os MESMOS sinais de §3.5 da opção clicada. Uma ação escrita
-		// à mão com o jogador em 20/100 de hp também é `desperate`.
-		const outcome = resolveAction(customOption, {
-			finalRung: customActionAnalysis.finalRung,
-			signals: capturePositionSignals(activeStory, customOption),
-		});
+		// O motor resolve a ação: seis graus, mais posição e efeito.
+		const outcome = resolveAction(customOption, { finalRung: customActionAnalysis.finalRung });
 
 		// Só os dois graus críticos param a tela.
 		setShowFateToast(toastFor(customOption, outcome));

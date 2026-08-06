@@ -22,8 +22,6 @@ import {
 } from '../constants/tokens';
 import { Button, Text } from './atoms';
 import { Modal, ModalBody, ModalHeader } from './molecules';
-import { translations } from '../i18n/locales';
-import { Language } from '../types';
 
 /** The action row is taller than the `md` control size (the original used `py-3`). */
 const TALL_CONTROL_STYLE: React.CSSProperties = { paddingTop: '0.75rem', paddingBottom: '0.75rem' };
@@ -35,49 +33,45 @@ interface ErrorModalProps {
 	onClose: () => void;
 	errorType: ErrorType;
 	errorMessage?: string;
-	language: Language;
 }
 
-type ErrorContentEntry = { title: string; description: string; action: string; link?: string };
-
-const getErrorContent = (t: Record<string, string>): Record<ErrorType, ErrorContentEntry> => ({
+const errorContent: Record<ErrorType, { title: string; description: string; action: string; link?: string }> = {
 	insufficient_quota: {
-		title: t.errorModal_insufficientCredits_title,
-		description: t.errorModal_insufficientCredits_desc,
-		action: t.errorModal_insufficientCredits_action,
-		link: 'https://openrouter.ai/credits',
+		title: 'INSUFFICIENT CREDITS',
+		description: 'Your OpenAI account has run out of credits. You need to add funds to continue using the application.',
+		action: 'ADD CREDITS',
+		link: 'https://platform.openai.com/settings/organization/billing/overview',
 	},
 	invalid_key: {
-		title: t.errorModal_invalidKey_title,
-		description: t.errorModal_invalidKey_desc,
-		action: t.errorModal_invalidKey_action,
-		link: 'https://openrouter.ai/keys',
+		title: 'INVALID API KEY',
+		description: 'The API key provided is invalid or has been revoked. Please check your key and try again.',
+		action: 'MANAGE KEYS',
+		link: 'https://platform.openai.com/api-keys',
 	},
 	rate_limit: {
-		title: t.errorModal_rateLimit_title,
-		description: t.errorModal_rateLimit_desc,
-		action: t.errorModal_rateLimit_action,
+		title: 'RATE LIMIT EXCEEDED',
+		description: 'Too many requests. Please wait a moment before trying again.',
+		action: 'UNDERSTOOD',
 	},
 	network: {
-		title: t.errorModal_network_title,
-		description: t.errorModal_network_desc,
-		action: t.errorModal_network_action,
+		title: 'CONNECTION ERROR',
+		description: 'Unable to connect to OpenAI servers. Please check your internet connection.',
+		action: 'RETRY',
 	},
 	generic: {
-		title: t.errorModal_generic_title,
-		description: t.errorModal_generic_desc,
-		action: t.errorModal_generic_action,
+		title: 'SYSTEM ERROR',
+		description: 'An unexpected error occurred. Please try again.',
+		action: 'DISMISS',
 	},
-});
+};
 
-export const ErrorModal: React.FC<ErrorModalProps> = ({ isOpen, onClose, errorType, errorMessage, language }) => {
-	const t = translations[language] ?? translations.en;
+export const ErrorModal: React.FC<ErrorModalProps> = ({ isOpen, onClose, errorType, errorMessage }) => {
 	const colors = useColorsSafe();
 	const titleId = `error-modal-title-${useId()}`;
 
 	if (!isOpen) return null;
 
-	const content = getErrorContent(t)[errorType];
+	const content = errorContent[errorType];
 	const BadgeIcon = errorType === 'insufficient_quota' ? CreditCard : AlertTriangle;
 
 	/**
@@ -169,13 +163,13 @@ export const ErrorModal: React.FC<ErrorModalProps> = ({ isOpen, onClose, errorTy
 							borderColor: colors.border,
 						}}
 					>
-						{t.close}
+						CLOSE
 					</Button>
 				</div>
 
-				{errorType === 'insufficient_quota' && t.errorModal_creditTip && (
+				{errorType === 'insufficient_quota' && (
 					<Text tone="secondary" size="xs" mono className="text-center">
-						{t.errorModal_creditTip}
+						TIP: OpenAI requires a minimum of $5 USD to start
 					</Text>
 				)}
 			</ModalBody>
