@@ -140,7 +140,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 				<OptionCard
 					icon={Key}
 					title={t.settingsDeleteKey || 'Remove API Key'}
-					description={t.settingsDeleteKeyDesc || 'Clear saved OpenAI key and return to start'}
+					description={t.settingsDeleteKeyDesc || 'Clear saved OpenRouter key and return to start'}
 					onSelect={() => setShowDeleteKeyConfirm(true)}
 				/>
 			</ModalBody>

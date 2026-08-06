@@ -43,6 +43,7 @@ import { translations } from '../i18n/locales';
 import { VoiceInput } from './VoiceInput';
 import { processOnboardingStep, processNarrativeStyleStep } from '../services/ai/openaiClient';
 import { useColorsSafe } from '../hooks/useThemeColors';
+import { useApiKey } from '../contexts';
 import {
 	DISABLED_CLASS,
 	FOCUS_RING_CLASS,
@@ -128,7 +129,6 @@ const StartCard: React.FC<{
 interface NarrativeStyleRefinementProps {
 	t: Record<string, string>;
 	colors: ThemeColors;
-	apiKey: string;
 	language: Language;
 	/** The raw description the player typed before refinement started. */
 	description: string;
@@ -158,7 +158,6 @@ interface NarrativeStyleRefinementProps {
 const NarrativeStyleRefinement: React.FC<NarrativeStyleRefinementProps> = ({
 	t,
 	colors,
-	apiKey,
 	language,
 	description,
 	history,
@@ -393,11 +392,7 @@ const NarrativeStyleRefinement: React.FC<NarrativeStyleRefinementProps> = ({
 									style={{ borderColor: withAlpha(colors.warning, '99') }}
 								/>
 								<div className="absolute right-2 top-2">
-									<VoiceInput
-										apiKey={apiKey}
-										language={language}
-										onTranscription={(text) => onCustomInputValueChange(text)}
-									/>
+									<VoiceInput language={language} onTranscription={(text) => onCustomInputValueChange(text)} />
 								</div>
 							</div>
 							<Button
@@ -439,7 +434,12 @@ const NarrativeStyleRefinement: React.FC<NarrativeStyleRefinementProps> = ({
 );
 
 export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating, onCancel, language }) => {
-	const apiKey = localStorage.getItem('infinitum_api_key') || '';
+	/*
+	 * A chave vem do contexto, e não mais de um `localStorage.getItem` cravado
+	 * aqui: o nome da chave de armazenamento é assunto de `contexts/` e de
+	 * `services/providers`, não do assistente de criação de mundo.
+	 */
+	const apiKey = useApiKey();
 	const t = translations[language];
 	const colors = useColorsSafe();
 	const titleId = `story-creator-title-${useId()}`;
@@ -899,7 +899,6 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 										/>
 										<div className="absolute right-3 top-3">
 											<VoiceInput
-												apiKey={apiKey}
 												language={language}
 												onTranscription={(text) => setCustomNarrativeStyle((prev) => (prev ? `${prev} ${text}` : text))}
 											/>
@@ -934,7 +933,6 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 									className="mt-4"
 									t={t}
 									colors={colors}
-									apiKey={apiKey}
 									language={language}
 									description={customNarrativeStyle}
 									history={narrativeStyleHistory}
@@ -1216,7 +1214,6 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 										<NarrativeStyleRefinement
 											t={t}
 											colors={colors}
-											apiKey={apiKey}
 											language={language}
 											description={customNarrativeStyle}
 											history={narrativeStyleHistory}
@@ -1371,7 +1368,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({ onCreate, isCreating
 											autoFocus
 										/>
 										<div className="absolute right-2 top-2.5 md:top-3">
-											<VoiceInput apiKey={apiKey} language={language} onTranscription={(text) => setInputValue(text)} />
+											<VoiceInput language={language} onTranscription={(text) => setInputValue(text)} />
 										</div>
 									</div>
 									<Button

@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { StoryCardView, StoryCardProps } from '../../components/StoryCard/StoryCard.view';
+import { ApiKeyProvider } from '../../contexts';
 import { MessageType, ChatMessage, ThemeColors, DEFAULT_THEME_COLORS } from '../../types';
 import { clearAudioPlaybackCache, stopAllAudioPlayback } from '../../hooks/useAudioPlayback';
 import { FakeAudio, installFakeAudio, type FakeAudioHarness } from '../helpers/fakeAudio';
@@ -67,6 +68,12 @@ const mockTranslations = {
   audioPlaybackFailed: 'The browser refused to play this audio.',
   audioWaitText: 'Wait for the text to finish appearing.',
 };
+
+// A chave saiu das props e passou a vir do ApiKeyContext. Quem precisa de chave
+// renderiza com este helper; quem testa a ausência de chave usa `render` puro,
+// que sem provider cai na leitura do localStorage — vazio nestes testes.
+const renderWithKey = (ui: React.ReactElement, apiKey = 'test-key') =>
+  render(<ApiKeyProvider initialApiKey={apiKey}>{ui}</ApiKeyProvider>);
 
 const createDefaultProps = (overrides: Partial<StoryCardProps> = {}): StoryCardProps => ({
   message: createMockMessage(),
@@ -406,10 +413,9 @@ describe('StoryCard', () => {
 
     it('should render the play button with the translated accessible name', () => {
       const props = createDefaultProps({
-        apiKey: 'test-key',
         skipAnimation: true,
       });
-      render(<StoryCardView {...props} />);
+      renderWithKey(<StoryCardView {...props} />);
 
       expect(audioButton()).toHaveAttribute('aria-label', 'Read this page aloud');
       expect(audioButton()).toHaveAttribute('data-state', 'idle');
@@ -427,26 +433,25 @@ describe('StoryCard', () => {
 
     it('should keep play button disabled while text is typing, and say so', () => {
       const props = createDefaultProps({
-        apiKey: 'test-key',
         skipAnimation: false,
       });
-      render(<StoryCardView {...props} />);
+      renderWithKey(<StoryCardView {...props} />);
 
       expect(audioButton()).toBeDisabled();
       expect(audioButton()).toHaveAttribute('title', 'Wait for the text to finish appearing.');
     });
 
     it('should never play on its own (no autoplay)', () => {
-      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
-      render(<StoryCardView {...props} />);
+      const props = createDefaultProps({ skipAnimation: true });
+      renderWithKey(<StoryCardView {...props} />);
 
       expect(generateSpeech).not.toHaveBeenCalled();
       expect(FakeAudio.instances).toHaveLength(0);
     });
 
     it('should synthesise once and replay from cache on the second click', async () => {
-      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
-      render(<StoryCardView {...props} />);
+      const props = createDefaultProps({ skipAnimation: true });
+      renderWithKey(<StoryCardView {...props} />);
 
       await act(async () => {
         fireEvent.click(audioButton());
@@ -468,8 +473,8 @@ describe('StoryCard', () => {
     });
 
     it('should pause the real audio element when clicked while playing', async () => {
-      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
-      render(<StoryCardView {...props} />);
+      const props = createDefaultProps({ skipAnimation: true });
+      renderWithKey(<StoryCardView {...props} />);
 
       await act(async () => {
         fireEvent.click(audioButton());
@@ -486,8 +491,8 @@ describe('StoryCard', () => {
     });
 
     it('should stop for real through the stop control and release the object URL', async () => {
-      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
-      render(<StoryCardView {...props} />);
+      const props = createDefaultProps({ skipAnimation: true });
+      renderWithKey(<StoryCardView {...props} />);
 
       await act(async () => {
         fireEvent.click(audioButton());
@@ -506,8 +511,8 @@ describe('StoryCard', () => {
 
     it('should show the synthesis failure on screen instead of failing silently', async () => {
       generateSpeech.mockResolvedValue(undefined);
-      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
-      render(<StoryCardView {...props} />);
+      const props = createDefaultProps({ skipAnimation: true });
+      renderWithKey(<StoryCardView {...props} />);
 
       await act(async () => {
         fireEvent.click(audioButton());
@@ -520,8 +525,8 @@ describe('StoryCard', () => {
     });
 
     it('should stop and release the audio when the card unmounts', async () => {
-      const props = createDefaultProps({ apiKey: 'test-key', skipAnimation: true });
-      const { unmount } = render(<StoryCardView {...props} />);
+      const props = createDefaultProps({ skipAnimation: true });
+      const { unmount } = renderWithKey(<StoryCardView {...props} />);
 
       await act(async () => {
         fireEvent.click(audioButton());

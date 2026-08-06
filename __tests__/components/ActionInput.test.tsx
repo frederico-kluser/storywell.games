@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ActionInput } from '../../components/ActionInput/ActionInput';
 import { GameState, MessageType } from '../../types';
 import { ThemeColorsProvider } from '../../hooks/useThemeColors';
+import { ApiKeyProvider } from '../../contexts';
 
 // Mock lucide-react icons
 jest.mock('lucide-react', () => ({
@@ -108,9 +109,16 @@ const mockTranslations = {
   safe: 'Safe'
 };
 
-// Custom render function with ThemeColorsProvider
-const renderWithTheme = (ui: React.ReactElement) => {
-  return render(<ThemeColorsProvider>{ui}</ThemeColorsProvider>);
+// Custom render function with ThemeColorsProvider + ApiKeyProvider.
+// A chave saiu das props do ActionInput e passou a vir do contexto; sem o provider
+// aqui, `useApiKey()` cairia na leitura do localStorage (vazio) e nenhuma opção de
+// ação seria carregada.
+const renderWithTheme = (ui: React.ReactElement, apiKey = 'test-api-key') => {
+  return render(
+    <ThemeColorsProvider>
+      <ApiKeyProvider initialApiKey={apiKey}>{ui}</ApiKeyProvider>
+    </ThemeColorsProvider>
+  );
 };
 
 describe('ActionInput', () => {
@@ -120,7 +128,6 @@ describe('ActionInput', () => {
   const mockSetIsCollapsed = jest.fn();
 
   const defaultProps = {
-    apiKey: 'test-api-key',
     language: 'en' as const,
     activeStory: createMockGameState(),
     inputValue: '',
@@ -334,7 +341,9 @@ describe('ActionInput', () => {
     it('should disable options when isProcessing is true', async () => {
       const { rerender } = render(
         <ThemeColorsProvider>
-          <ActionInput {...defaultProps} />
+          <ApiKeyProvider initialApiKey="test-api-key">
+            <ActionInput {...defaultProps} />
+          </ApiKeyProvider>
         </ThemeColorsProvider>
       );
 
@@ -344,7 +353,9 @@ describe('ActionInput', () => {
 
       rerender(
         <ThemeColorsProvider>
-          <ActionInput {...defaultProps} isProcessing={true} />
+          <ApiKeyProvider initialApiKey="test-api-key">
+            <ActionInput {...defaultProps} isProcessing={true} />
+          </ApiKeyProvider>
         </ThemeColorsProvider>
       );
 
@@ -358,7 +369,9 @@ describe('ActionInput', () => {
     it('should show context syncing badge when updating memory', async () => {
       const { rerender } = render(
         <ThemeColorsProvider>
-          <ActionInput {...defaultProps} />
+          <ApiKeyProvider initialApiKey="test-api-key">
+            <ActionInput {...defaultProps} />
+          </ApiKeyProvider>
         </ThemeColorsProvider>
       );
 
@@ -368,7 +381,9 @@ describe('ActionInput', () => {
 
       rerender(
         <ThemeColorsProvider>
-          <ActionInput {...defaultProps} isUpdatingContext={true} />
+          <ApiKeyProvider initialApiKey="test-api-key">
+            <ActionInput {...defaultProps} isUpdatingContext={true} />
+          </ApiKeyProvider>
         </ThemeColorsProvider>
       );
 

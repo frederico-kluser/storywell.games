@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
+import { ApiKeyProvider } from '../../contexts';
 import { NarrativeStyleModal } from '../../components/NarrativeStyleModal/NarrativeStyleModal';
 
 const mockVoiceInput = jest.fn(() => null);
@@ -61,9 +62,12 @@ const createDefaultProps = () => ({
   universeName: 'Test Universe',
   onSave: jest.fn().mockResolvedValue(undefined),
   t: mockTranslations,
-  apiKey: 'test-key',
   language: 'en' as any,
 });
+
+// A chave saiu das props: agora vem do ApiKeyContext, montado aqui.
+const render = (ui: React.ReactElement, apiKey = 'test-key') =>
+  rtlRender(<ApiKeyProvider initialApiKey={apiKey}>{ui}</ApiKeyProvider>);
 
 describe('NarrativeStyleModal', () => {
   beforeEach(() => {

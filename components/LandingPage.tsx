@@ -435,8 +435,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 				/>
 
 				<ModalBody padding="p-6" spacing="" style={{ backgroundColor: colors.backgroundSecondary }}>
-					<p className="text-sm mb-6" style={{ color: colors.textSecondary }}>
+					<p className="text-sm mb-4" style={{ color: colors.textSecondary }}>
 						{t.landingKeyModalDesc}
+					</p>
+					{/*
+					  Uma chave, tres coisas. O jogador precisa saber ANTES de digitar que esta
+					  mesma credencial paga o texto, as imagens e a voz - senao ele sai procurando
+					  uma segunda chave que nao existe.
+					*/}
+					<p
+						className="text-sm mb-6 p-3 border-2"
+						style={{
+							color: colors.text,
+							backgroundColor: colors.backgroundAccent,
+							borderColor: colors.border,
+						}}
+					>
+						{t.landingKeyCoverage}
 					</p>
 					<p className="text-xs uppercase tracking-wide mb-6" style={{ color: colors.textSecondary }}>
 						{t.enterKeyDesc}
@@ -492,7 +507,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 					</button>
 
 					<a
-						href="https://platform.openai.com/api-keys"
+						href="https://openrouter.ai/keys"
 						target="_blank"
 						rel="noreferrer"
 						className="w-full mt-3 py-3 text-sm font-bold uppercase flex items-center justify-center gap-2 border-2 transition-colors"
@@ -548,7 +563,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 				/>
 
 				<ModalBody padding="p-6" spacing="space-y-8" style={{ backgroundColor: colors.backgroundSecondary }}>
-					{/* What is OpenAI Key */}
+					{/* What is an OpenRouter key */}
 					<div>
 						<h4 className="font-bold uppercase mb-3 pb-2" style={{ borderBottom: `2px solid ${colors.border}` }}>
 							{t.landingHelpWhat}
@@ -602,7 +617,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 							</li>
 						</ol>
 						<a
-							href="https://platform.openai.com/api-keys"
+							href="https://openrouter.ai/keys"
 							target="_blank"
 							rel="noreferrer"
 							className="inline-flex items-center gap-2 mt-4 px-4 py-2 text-sm font-bold uppercase transition-opacity hover:opacity-70"
@@ -656,7 +671,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 							</li>
 						</ol>
 						<a
-							href="https://platform.openai.com/settings/organization/billing/overview"
+							href="https://openrouter.ai/credits"
 							target="_blank"
 							rel="noreferrer"
 							className="inline-flex items-center gap-2 mt-4 px-4 py-2 text-sm font-bold uppercase transition-opacity hover:opacity-70"

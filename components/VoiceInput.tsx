@@ -5,12 +5,12 @@ import { transcribeAudio } from '../services/ai/openaiClient';
 import { Language } from '../types';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useColorsSafe } from '../hooks/useThemeColors';
+import { useApiKey } from '../contexts';
 import { DISABLED_CLASS, FOCUS_RING_CLASS, ICON_SIZE_CLASS, Z_INDEX_CLASS } from '../constants/tokens';
 import { Spinner } from './atoms';
 
 interface VoiceInputProps {
   onTranscription: (text: string) => void;
-  apiKey: string;
   language: Language;
   className?: string;
   disabled?: boolean;
@@ -18,11 +18,13 @@ interface VoiceInputProps {
 
 export const VoiceInput: React.FC<VoiceInputProps> = ({
   onTranscription,
-  apiKey,
   language,
   className = "",
   disabled = false
 }) => {
+  // A chave vem do contexto: este botão aparece dentro de quatro telas
+  // diferentes e nenhuma delas precisa mais repassá-la.
+  const apiKey = useApiKey();
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { ApiKeyProvider } from '../../contexts';
 import { VoiceInput } from '../../components/VoiceInput';
 import { DEFAULT_THEME_COLORS } from '../../types';
 
@@ -49,9 +50,14 @@ global.MediaRecorder = jest.fn().mockImplementation(() => mockMediaRecorder) as 
 
 const createDefaultProps = () => ({
   onTranscription: jest.fn(),
-  apiKey: 'test-api-key',
   language: 'en' as const,
 });
+
+// A chave saiu das props: agora vem do ApiKeyContext. `render` puro (sem provider)
+// cai na leitura do localStorage, vazio nestes testes — que é justamente o cenário
+// "sem chave" exercitado abaixo.
+const render = (ui: React.ReactElement, apiKey = 'test-api-key') =>
+  rtlRender(<ApiKeyProvider initialApiKey={apiKey}>{ui}</ApiKeyProvider>);
 
 describe('VoiceInput', () => {
   beforeEach(() => {
@@ -174,8 +180,8 @@ describe('VoiceInput', () => {
   describe('API key validation', () => {
     it('should report an error when API key is missing', async () => {
       const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-      const props = { ...createDefaultProps(), apiKey: '' };
-      render(<VoiceInput {...props} />);
+      const props = createDefaultProps();
+      render(<VoiceInput {...props} />, '');
 
       const button = screen.getByTitle('VOICE_INPUT_MODULE');
       await act(async () => {
@@ -190,8 +196,8 @@ describe('VoiceInput', () => {
 
     it('should render a visible alert message when API key is missing', async () => {
       const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-      const props = { ...createDefaultProps(), apiKey: '' };
-      render(<VoiceInput {...props} />);
+      const props = createDefaultProps();
+      render(<VoiceInput {...props} />, '');
 
       const button = screen.getByTitle('VOICE_INPUT_MODULE');
       await act(async () => {
@@ -308,8 +314,8 @@ describe('VoiceInput', () => {
       jest.useFakeTimers();
       const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-      const props = { ...createDefaultProps(), apiKey: '' };
-      render(<VoiceInput {...props} />);
+      const props = createDefaultProps();
+      render(<VoiceInput {...props} />, '');
 
       const button = screen.getByTitle('VOICE_INPUT_MODULE');
       act(() => {

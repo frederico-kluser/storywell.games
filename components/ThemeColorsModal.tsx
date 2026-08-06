@@ -31,7 +31,6 @@ interface ThemeColorsModalProps {
 	onFontSizeChange: (delta: number) => void;
 	isGeneratingColors: boolean;
 	isGeneratingFont: boolean;
-	apiKey: string;
 	language: Language;
 }
 
@@ -52,7 +51,6 @@ export const ThemeColorsModal: React.FC<ThemeColorsModalProps> = ({
 	onFontSizeChange,
 	isGeneratingColors,
 	isGeneratingFont,
-	apiKey,
 	language,
 }) => {
 	const [colorInput, setColorInput] = useState('');
@@ -177,7 +175,6 @@ export const ThemeColorsModal: React.FC<ThemeColorsModalProps> = ({
 						/>
 						<VoiceInput
 							onTranscription={handleColorVoiceInput}
-							apiKey={apiKey}
 							language={language}
 							disabled={isAnyGenerating}
 							className="self-end"
@@ -248,7 +245,6 @@ export const ThemeColorsModal: React.FC<ThemeColorsModalProps> = ({
 						/>
 						<VoiceInput
 							onTranscription={handleFontVoiceInput}
-							apiKey={apiKey}
 							language={language}
 							disabled={isAnyGenerating}
 							className="self-end"

@@ -13,6 +13,8 @@ import {
 import { RUNG_NAMES, rungMeter } from '../../services/game';
 import type { PlayerActionSubmission, TurnSubmissionResult } from '../../hooks/turnPipeline';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { useApiKey } from '../../contexts';
+import { translations } from '../../i18n/locales';
 import { Spinner } from '../atoms';
 
 /** O que o toast precisa saber, ou `null` quando o desfecho não abre toast. */
@@ -22,49 +24,32 @@ interface FateToastState {
 }
 
 /**
- * Os poucos rótulos que esta tela precisa e que `i18n/locales.ts` ainda não tem.
- * Ficam aqui, e não no dicionário de traduções, porque `i18n/` está fora do
- * escopo desta onda — e `npm run validate:translations` reprova qualquer chave
- * usada no código que não exista nos seis idiomas. Quando `locales.ts` puder ser
- * tocado, estes quatro rótulos migram para lá e este mapa desaparece.
+ * Os quatro rótulos de mecânica desta tela, no idioma da HISTÓRIA.
+ *
+ * Vinham de um `UI_LABELS` escrito à mão aqui dentro porque `i18n/` estava fora
+ * do escopo da onda anterior; agora moram em `i18n/locales.ts` como
+ * `actionDifficulty`, `actionRefused`, `actionTurnNotSpent` e `actionSideDoor`,
+ * e `npm run validate:translations` cobra os seis idiomas.
+ *
+ * O idioma é o da história, e não o da interface, de propósito: estes rótulos
+ * aparecem colados ao texto que o modelo escreveu (a fala do mundo na recusa, o
+ * nome do degrau, as etiquetas dos modificadores). Por isso se lê
+ * `translations[language]` em vez do `t` que a tela recebe por prop — aquele é
+ * o idioma da INTERFACE, e misturar os dois no mesmo parágrafo é exatamente o
+ * bug que esta função evita.
  */
-const UI_LABELS: Record<string, Record<Language, string>> = {
-	difficulty: {
-		en: 'Difficulty',
-		pt: 'Dificuldade',
-		es: 'Dificultad',
-		fr: 'Difficulté',
-		ru: 'Сложность',
-		zh: '难度',
-	},
-	refused: {
-		en: 'The world refuses',
-		pt: 'O mundo recusa',
-		es: 'El mundo se niega',
-		fr: 'Le monde refuse',
-		ru: 'Мир отказывает',
-		zh: '世界拒绝',
-	},
-	turnNotSpent: {
-		en: 'Turn NOT spent — try again',
-		pt: 'O turno NÃO foi gasto — tente de novo',
-		es: 'El turno NO se gastó — inténtalo de nuevo',
-		fr: 'Le tour n’a PAS été consommé — réessayez',
-		ru: 'Ход НЕ потрачен — попробуйте снова',
-		zh: '未消耗回合 — 再试一次',
-	},
-	sideDoor: {
-		en: 'What would work',
-		pt: 'O que funcionaria',
-		es: 'Lo que sí funcionaría',
-		fr: 'Ce qui marcherait',
-		ru: 'Что сработает',
-		zh: '可行的做法',
-	},
+const mechanicsLabels = (language: Language) => {
+	const t = translations[language] ?? translations.en;
+	return {
+		difficulty: t.actionDifficulty,
+		refused: t.actionRefused,
+		turnNotSpent: t.actionTurnNotSpent,
+		sideDoor: t.actionSideDoor,
+	};
 };
 
-const label = (key: keyof typeof UI_LABELS, language: Language): string =>
-	UI_LABELS[key][language] ?? UI_LABELS[key].en;
+const label = (key: keyof ReturnType<typeof mechanicsLabels>, language: Language): string =>
+	mechanicsLabels(language)[key];
 
 /** O degrau tem nome no MOTOR; só português e inglês, os demais caem no inglês. */
 const rungName = (assessment: DifficultyAssessment, language: Language): string =>
@@ -96,7 +81,6 @@ const toastFor = (option: ActionOption, outcome: ActionOutcome): FateToastState 
 };
 
 interface ActionInputProps {
-	apiKey: string;
 	language: Language;
 	activeStory: GameState;
 	inputValue: string;
@@ -116,7 +100,6 @@ interface ActionInputProps {
 }
 
 export const ActionInput: React.FC<ActionInputProps> = ({
-	apiKey,
 	language,
 	activeStory,
 	inputValue,
@@ -131,6 +114,8 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 	onActionsCountChange,
 }) => {
 	const { colors } = useThemeColors();
+	/** A chave sai do contexto: esta tela é consumidora, nunca dona dela. */
+	const apiKey = useApiKey();
 	const isBlocked = isProcessing;
 	const showBackgroundUpdate = isUpdatingContext && !isProcessing;
 	const [options, setOptions] = useState<ActionOption[]>([]);
@@ -753,7 +738,6 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 					{renderRefusal()}
 					<div className="flex items-center gap-2 md:gap-4">
 						<VoiceInput
-							apiKey={apiKey}
 							language={activeStory.config?.language || language}
 							onTranscription={onVoiceTranscription}
 							disabled={isBlocked}

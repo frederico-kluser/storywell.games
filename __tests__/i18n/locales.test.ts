@@ -211,6 +211,70 @@ describe('locales', () => {
       });
     });
 
+    // O pivô para o OpenRouter só está pronto quando a TELA também mudou de nome.
+    // Enquanto um único rótulo disser "OpenAI", o jogador é mandado buscar a chave
+    // no lugar errado — e a chave do lugar errado devolve 401.
+    describe('o app fala OpenRouter, não OpenAI', () => {
+      it('nenhum rótulo, em nenhum idioma, menciona OpenAI', () => {
+        const offenders: string[] = [];
+
+        supportedLanguages.forEach(lang => {
+          Object.entries(translations[lang]).forEach(([key, value]) => {
+            if (/openai/i.test(value)) {
+              offenders.push(`${lang}.${key}`);
+            }
+          });
+        });
+
+        expect(offenders).toEqual([]);
+      });
+
+      it('a tela da chave nomeia o OpenRouter nos seis idiomas', () => {
+        supportedLanguages.forEach(lang => {
+          expect(translations[lang].enterKeyTitle.toUpperCase()).toContain('OPENROUTER');
+          expect(translations[lang].apiKeyPlaceholder.toUpperCase()).toContain('OPENROUTER');
+          expect(translations[lang].getKey.toUpperCase()).toContain('OPENROUTER');
+          expect(translations[lang].invalidKey.toUpperCase()).toContain('OPENROUTER');
+        });
+      });
+
+      it('a ajuda manda para openrouter.ai, e não para platform.openai.com', () => {
+        supportedLanguages.forEach(lang => {
+          expect(translations[lang].landingHelpStep1).toContain('openrouter.ai');
+          expect(translations[lang].landingHelpStep2).toContain('openrouter.ai/keys');
+          expect(translations[lang].landingHelpStep4).toContain('sk-or-v1-');
+        });
+      });
+
+      it('diz que UMA chave cobre texto, imagem e voz', () => {
+        supportedLanguages.forEach(lang => {
+          expect(translations[lang].landingKeyCoverage).toBeDefined();
+          expect(translations[lang].landingKeyCoverage.length).toBeGreaterThan(10);
+        });
+      });
+    });
+
+    // Migrados de `UI_LABELS`, que vivia dentro de components/ActionInput.
+    describe('rótulos de mecânica das ações', () => {
+      const mechanicsKeys = ['actionDifficulty', 'actionRefused', 'actionTurnNotSpent', 'actionSideDoor'];
+
+      mechanicsKeys.forEach(key => {
+        it(`"${key}" existe e está traduzido nos seis idiomas`, () => {
+          supportedLanguages.forEach(lang => {
+            expect(translations[lang][key]).toBeDefined();
+            expect(translations[lang][key].trim().length).toBeGreaterThan(0);
+          });
+        });
+      });
+
+      it('mantém o texto que o ActionInput exibia antes da migração', () => {
+        expect(translations.en.actionDifficulty).toBe('Difficulty');
+        expect(translations.pt.actionRefused).toBe('O mundo recusa');
+        expect(translations.es.actionTurnNotSpent).toBe('El turno NO se gastó — inténtalo de nuevo');
+        expect(translations.zh.actionSideDoor).toBe('可行的做法');
+      });
+    });
+
     describe('language-specific content', () => {
       it('should have correct appTitle for all languages', () => {
         supportedLanguages.forEach(lang => {

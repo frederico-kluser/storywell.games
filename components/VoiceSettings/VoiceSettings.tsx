@@ -21,6 +21,7 @@ import { Check, Play, Volume2 } from 'lucide-react';
 import { generateSpeechWithTTS, TTSVoice } from '../../utils/ai';
 import { playMP3Audio } from '../../utils/ai';
 import { useColorsSafe } from '../../hooks/useThemeColors';
+import { useApiKey } from '../../contexts';
 import { DISABLED_CLASS, FOCUS_RING_CLASS, ICON_SIZE_CLASS, retroShadow } from '../../constants/tokens';
 import { Button, Input, Spinner, Text } from '../atoms';
 import { FormField, Modal, ModalBody, ModalFooter, ModalHeader, ToggleRow } from '../molecules';
@@ -28,7 +29,6 @@ import { FormField, Modal, ModalBody, ModalFooter, ModalHeader, ToggleRow } from
 interface VoiceSettingsProps {
 	isOpen: boolean;
 	onClose: () => void;
-	apiKey: string;
 	selectedVoice: TTSVoice;
 	onVoiceChange: (voice: TTSVoice) => void;
 	useTone: boolean;
@@ -70,7 +70,6 @@ const allVoices: TTSVoice[] = [
 export const VoiceSettings: React.FC<VoiceSettingsProps> = ({
 	isOpen,
 	onClose,
-	apiKey,
 	selectedVoice,
 	onVoiceChange,
 	useTone,
@@ -78,6 +77,8 @@ export const VoiceSettings: React.FC<VoiceSettingsProps> = ({
 	previewText = 'Hello! This is a preview of how I sound. Each voice has its own unique character and personality.',
 }) => {
 	const colors = useColorsSafe();
+	// A prévia de voz fala com o OpenRouter; a chave vem do contexto.
+	const apiKey = useApiKey();
 	const titleId = `voice-settings-title-${useId()}`;
 	const [previewingVoice, setPreviewingVoice] = useState<TTSVoice | null>(null);
 	const [customPreviewText, setCustomPreviewText] = useState(previewText);

@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
+import { ApiKeyProvider } from '../../contexts';
 import { VoiceSettings } from '../../components/VoiceSettings/VoiceSettings';
 
 // Mock the audio utilities
@@ -20,12 +21,15 @@ jest.mock('lucide-react', () => ({
 const createDefaultProps = () => ({
   isOpen: true,
   onClose: jest.fn(),
-  apiKey: 'test-api-key',
   selectedVoice: 'alloy' as const,
   onVoiceChange: jest.fn(),
   useTone: true,
   onUseToneChange: jest.fn(),
 });
+
+// A chave saiu das props: agora vem do ApiKeyContext, montado aqui.
+const render = (ui: React.ReactElement, apiKey = 'test-api-key') =>
+  rtlRender(<ApiKeyProvider initialApiKey={apiKey}>{ui}</ApiKeyProvider>);
 
 describe('VoiceSettings', () => {
   beforeEach(() => {

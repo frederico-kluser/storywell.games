@@ -57,7 +57,6 @@ const createDefaultProps = () => ({
   onFontSizeChange: jest.fn(),
   isGeneratingColors: false,
   isGeneratingFont: false,
-  apiKey: 'test-api-key',
   language: 'en' as const,
 });
 

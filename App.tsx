@@ -14,6 +14,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { NarrativeStyleModal } from './components/NarrativeStyleModal';
 import { TutorialModal } from './components/TutorialModal';
 import { useGameEngine } from './hooks/useGameEngine';
+import { useApiKeySync } from './contexts';
 import { dbService } from './services/db';
 import { useMessageQueue } from './hooks/useMessageQueue';
 import { useCardNavigation } from './hooks/useCardNavigation';
@@ -163,6 +164,16 @@ const App: React.FC = () => {
 		updateNarrativeStyle,
 		markGridAsViewed,
 	} = useGameEngine();
+
+	/*
+	 * A chave para de descer por prop aqui.
+	 *
+	 * `useGameEngine` continua sendo o dono: valida, grava em `localStorage` e
+	 * limpa no logout. Esta linha só espelha o valor no `ApiKeyContext` montado em
+	 * `index.tsx`, e os cinco componentes que antes recebiam `apiKey={apiKey}`
+	 * passam a lê-la com `useApiKey()`.
+	 */
+	useApiKeySync(apiKey);
 
 	const { colors } = useThemeColors();
 	const storyLanguage = activeStory?.config?.language || language;
@@ -746,7 +757,6 @@ const App: React.FC = () => {
 												avatarBase64={sender?.avatarBase64}
 												avatarUrl={sender?.avatarUrl}
 												locationBackgroundImage={activeStory.locations[activeStory.currentLocationId]?.backgroundImage}
-												apiKey={apiKey}
 												skipAnimation={shouldSkipAnimation}
 												onTypingComplete={() => {
 													// Mark card as viewed when typewriter animation completes
@@ -809,7 +819,6 @@ const App: React.FC = () => {
 
 					{isOnLastCard ? (
 						<ActionInput
-							apiKey={apiKey}
 							language={storyLanguage}
 							activeStory={activeStory}
 							inputValue={inputValue}
@@ -1031,7 +1040,6 @@ const App: React.FC = () => {
 			<VoiceSettings
 				isOpen={showVoiceSettings}
 				onClose={() => setShowVoiceSettings(false)}
-				apiKey={apiKey}
 				selectedVoice={selectedVoice}
 				onVoiceChange={setSelectedVoice}
 				useTone={useTone}
@@ -1070,7 +1078,6 @@ const App: React.FC = () => {
 				onFontSizeChange={updateFontSize}
 				isGeneratingColors={isGeneratingColors}
 				isGeneratingFont={isGeneratingFont}
-				apiKey={apiKey}
 				language={storyLanguage}
 			/>
 
@@ -1083,7 +1090,6 @@ const App: React.FC = () => {
 				universeName={activeStory?.config?.universeName}
 				onSave={updateNarrativeStyle}
 				t={t}
-				apiKey={apiKey}
 				language={storyLanguage}
 			/>
 

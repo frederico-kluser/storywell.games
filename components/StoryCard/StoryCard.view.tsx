@@ -6,6 +6,7 @@ import { GridMap } from '../GridMap';
 import { resolveAvatarSrc } from '../atoms';
 import { AudioPlayButton } from '../molecules';
 import { useAudioPlayback } from '../../hooks/useAudioPlayback';
+import { useApiKey } from '../../contexts';
 
 export interface StoryCardProps {
 	message: ChatMessage;
@@ -14,7 +15,6 @@ export interface StoryCardProps {
 	avatarBase64?: string;
 	avatarUrl?: string;
 	locationBackgroundImage?: string; // Location/scene background for cards without character avatar
-	apiKey?: string;
 	skipAnimation?: boolean;
 	onTypingComplete?: () => void;
 	selectedVoice?: TTSVoice;
@@ -59,7 +59,6 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 	avatarBase64,
 	avatarUrl,
 	locationBackgroundImage,
-	apiKey,
 	skipAnimation = false,
 	onTypingComplete,
 	selectedVoice,
@@ -89,6 +88,10 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 	onShowTutorial,
 	actionsCount = 0,
 }) => {
+	// A chave do OpenRouter vem do contexto. Era a 44ª prop desta carta, e a
+	// única que nenhuma das outras 43 usava para desenhar coisa alguma: só
+	// habilitava o botão de áudio e descia para `useAudioPlayback`.
+	const apiKey = useApiKey();
 	const isNarrator = message.senderId === 'GM' && message.type === MessageType.NARRATION;
 	const isSystem = message.type === MessageType.SYSTEM || message.senderId === 'SYSTEM';
 

@@ -22,6 +22,7 @@ import { VoiceInput } from '../VoiceInput';
 import { Language, NarrativeStyleMode, NarrativeGenre } from '../../types';
 import { processNarrativeStyleStep } from '../../services/ai/openaiClient';
 import { useColorsSafe } from '../../hooks/useThemeColors';
+import { useApiKey } from '../../contexts';
 import { DISABLED_CLASS, FOCUS_RING_CLASS, ICON_SIZE_CLASS } from '../../constants/tokens';
 import { Button, Spinner, Surface, Text, TextArea } from '../atoms';
 import { Modal, ModalBody, ModalFooter, ModalHeader, OptionCard } from '../molecules';
@@ -40,7 +41,6 @@ interface NarrativeStyleModalProps {
 	universeName?: string;
 	onSave: (mode: NarrativeStyleMode, customStyle?: string) => Promise<void> | void;
 	t: Record<string, string>;
-	apiKey: string;
 	language: Language;
 }
 
@@ -53,10 +53,11 @@ export const NarrativeStyleModal: React.FC<NarrativeStyleModalProps> = ({
 	universeName,
 	onSave,
 	t,
-	apiKey,
 	language,
 }) => {
 	const colors = useColorsSafe();
+	// O refinamento guiado conversa com o OpenRouter; a chave vem do contexto.
+	const apiKey = useApiKey();
 	const titleId = `narrative-style-title-${useId()}`;
 
 	// Mode selection
@@ -318,7 +319,7 @@ export const NarrativeStyleModal: React.FC<NarrativeStyleModalProps> = ({
 										}
 									/>
 									<div className="absolute top-3 right-3">
-										<VoiceInput apiKey={apiKey} language={language} onTranscription={handleVoiceTranscription} />
+										<VoiceInput language={language} onTranscription={handleVoiceTranscription} />
 									</div>
 								</div>
 
@@ -547,11 +548,7 @@ export const NarrativeStyleModal: React.FC<NarrativeStyleModalProps> = ({
 															autoFocus
 														/>
 														<div className="absolute right-2 top-2">
-															<VoiceInput
-																apiKey={apiKey}
-																language={language}
-																onTranscription={handleVoiceTranscription}
-															/>
+															<VoiceInput language={language} onTranscription={handleVoiceTranscription} />
 														</div>
 													</div>
 													<Button
