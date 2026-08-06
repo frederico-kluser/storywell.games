@@ -27,6 +27,8 @@
 import {
 	DEEPSEEK_DEFAULT_EFFORT,
 	DEEPSEEK_SUPPORTED_EFFORTS,
+	GEMINI_DEFAULT_EFFORT,
+	GEMINI_SUPPORTED_EFFORTS,
 	IMAGE_ASPECT_RATIO,
 	IMAGE_RESOLUTION,
 	PROVIDER_BASE_URLS,
@@ -231,46 +233,61 @@ const mapUsage = (usage: ChatCompletionResponse['usage']): TokenUsage | undefine
 
 export type OpenRouterReasoningField = { effort: ReasoningEffort } | { enabled: false };
 
+/** Identifica modelos Google pelo prefixo do OpenRouter. */
+const isGoogleModel = (model: string): boolean => model.startsWith('google/');
+
 /**
  * O OpenRouter normaliza raciocínio no objeto ANINHADO `reasoning`, que aceita
  * `effort`, `max_tokens`, `enabled` e `exclude`.
  *
- * Dois pontos que já custaram caro:
- * - O nível de topo aqui se chama **`xhigh`**. `max` é o nome na API NATIVA da
- *   DeepSeek; mandar `max` para o OpenRouter é erro.
- * - `minimal` NÃO é um effort aceito pelo catálogo do DeepSeek V4 (só `xhigh` e
- *   `high`, com `mandatory: false`). Como `minimal` sempre quis dizer "não pense",
- *   ele vira raciocínio DESLIGADO — que é permitido — em vez de uma string que
- *   o provedor recusaria com 400.
+ * A semântica de `minimal` depende da família do modelo:
+ * - **DeepSeek** (`mandatory: false`): raciocínio DESLIGADO (`{ enabled: false }`).
+ * - **Google Gemini** (`mandatory: true`): o nível mais baixo de effort
+ *   (`{ effort: "minimal" }`), porque raciocínio não pode ser desligado.
+ *
+ * O nível de topo aqui se chama **`xhigh`**. `max` é o nome na API NATIVA da
+ * DeepSeek; mandar `max` para o OpenRouter é erro.
  */
-export const buildReasoningField = (effort: ReasoningEffort): OpenRouterReasoningField => {
+export const buildReasoningField = (effort: ReasoningEffort, model?: string): OpenRouterReasoningField => {
 	if (effort === 'minimal') {
+		// Google Gemini tem mandatory reasoning — "minimal" é o effort mais baixo
+		if (model && isGoogleModel(model)) {
+			return { effort: 'minimal' };
+		}
 		return { enabled: false };
 	}
-	assertSupportedEffort(effort);
+	assertSupportedEffort(effort, model);
 	return { effort };
 };
 
 /**
- * A fronteira do adapter. O tipo `ReasoningEffort` já não tem `low` nem `medium`,
- * então o compilador barra a reintrodução — mas o compilador não cobre chamada
- * vinda de JavaScript, de `JSON.parse` nem de um `as ReasoningEffort`. Aqui a
- * recusa é em runtime, ANTES da requisição, com a lista aceita escrita no erro:
- * mandar `medium` para o DeepSeek V4 devolveria um 400 do OpenRouter que o
- * jogador veria como "a IA falhou", sem pista nenhuma de onde arrumar.
+ * A fronteira do adapter. A lista de efforts aceitos depende da família do modelo:
+ * - DeepSeek V4: `xhigh`, `high`
+ * - Google Gemini Flash: `high`, `medium`, `low`, `minimal`
  *
- * `minimal` não passa por aqui de propósito: ele não é um effort, é o
- * desligamento do raciocínio (`{ enabled: false }`), que `mandatory: false`
- * autoriza.
+ * O tipo `ReasoningEffort` já não tem `low` nem `medium`, então o compilador barra
+ * a reintrodução — mas o compilador não cobre chamada vinda de JavaScript, de
+ * `JSON.parse` nem de um `as ReasoningEffort`. Aqui a recusa é em runtime, ANTES
+ * da requisição, com a lista aceita escrita no erro.
+ *
+ * `minimal` não passa por aqui de propósito: ele é tratado em `buildReasoningField`
+ * com a semântica correta para cada família.
  */
-export const assertSupportedEffort = (effort: string): void => {
-	if (!(DEEPSEEK_SUPPORTED_EFFORTS as readonly string[]).includes(effort)) {
+export const assertSupportedEffort = (effort: string, model?: string): void => {
+	const supported =
+		model && isGoogleModel(model)
+			? (GEMINI_SUPPORTED_EFFORTS as readonly string[])
+			: (DEEPSEEK_SUPPORTED_EFFORTS as readonly string[]);
+	const defaultEffort = model && isGoogleModel(model) ? GEMINI_DEFAULT_EFFORT : DEEPSEEK_DEFAULT_EFFORT;
+
+	if (!supported.includes(effort)) {
 		throw new ProviderError({
 			kind: 'unsupported',
 			message:
-				`[openrouter] esforço de raciocínio "${effort}" não é aceito — o catálogo declara ` +
-				`supported_efforts: [${DEEPSEEK_SUPPORTED_EFFORTS.join(', ')}], mais "minimal" para desligar. ` +
-				`Omitir o campo usa o default do próprio modelo ("${DEEPSEEK_DEFAULT_EFFORT}"). ` +
+				`[openrouter] esforço de raciocínio "${effort}" não é aceito para ${model ?? 'modelo atual'} — ` +
+				`supported_efforts: [${supported.join(', ')}], mais "minimal" para desligar (DeepSeek) ` +
+				`ou effort mínimo (Gemini). ` +
+				`Omitir o campo usa o default do próprio modelo ("${defaultEffort}"). ` +
 				'Corrija o valor em constants/models.ts.',
 			provider: PROVIDER,
 			retryable: false,
@@ -310,7 +327,7 @@ export const buildOpenRouterChatBody = (
 				: { type: 'json_object' };
 	}
 	if (request.reasoningEffort && flags.includeReasoning) {
-		body.reasoning = buildReasoningField(request.reasoningEffort);
+		body.reasoning = buildReasoningField(request.reasoningEffort, request.model);
 	}
 	return body;
 };

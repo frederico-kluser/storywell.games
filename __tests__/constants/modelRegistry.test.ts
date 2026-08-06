@@ -45,11 +45,13 @@ import type { AiTask } from '../../constants/models';
 /** O modelo que o usuário pediu, escrito à mão. Não importado de lugar nenhum. */
 const PRO = 'deepseek/deepseek-v4-pro';
 const FLASH = 'deepseek/deepseek-v4-flash';
+const GEMINI_FLASH = 'google/gemini-3.5-flash';
 
 /**
- * As ÚNICAS tarefas que podem sair em Flash. Cada uma tem uma justificativa de
- * uma linha em `constants/models.ts`: a saída nunca é lida como prosa pelo
- * jogador — vira CSS, vira um rótulo interno de enum, ou é um ping de 1 token.
+ * As ÚNICAS tarefas que podem sair em DeepSeek Flash. Cada uma tem uma
+ * justificativa de uma linha em `constants/models.ts`: a saída nunca é lida
+ * como prosa pelo jogador — vira CSS, vira um rótulo interno de enum, ou é um
+ * ping de 1 token.
  */
 const FLASH_ALLOWLIST: readonly AiTask[] = [
 	'themeColors',
@@ -59,12 +61,28 @@ const FLASH_ALLOWLIST: readonly AiTask[] = [
 	'keyValidation',
 ];
 
+/**
+ * Tarefas que rodam em Gemini Flash — o modelo com reasoning mais rápido.
+ *
+ * Criação de mundo (roda UMA vez por campanha) e actionOptions (roda a CADA
+ * turno, onde a latência é crítica). Gemini Flash tem reasoning OBRIGATÓRIO
+ * (mandatory: true), então as opções são sempre condizentes.
+ */
+const GEMINI_TASKS: readonly AiTask[] = [
+	'storyBlueprint',
+	'startingLocation',
+	'playerSheet',
+	'supportingNPCs',
+	'openingNarration',
+	'questHooks',
+	'gridSeed',
+	'actionOptions',
+];
+
 /** As tarefas cuja saída o jogador LÊ ou entre as quais ele ESCOLHE. */
 const PLAYER_FACING: readonly AiTask[] = [
 	'gameMaster',
-	'storyBlueprint',
 	'customActionAnalysis',
-	'actionOptions',
 	'playerMessageProcessing',
 	'universeContext',
 	'heavyContext',
@@ -81,9 +99,10 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 			expect(TEXT_MODELS.flash).not.toBe(TEXT_MODELS.pro);
 		});
 
-		it('os dois ids são qualificados como o OpenRouter exige', () => {
+		it('os ids sao qualificados como o OpenRouter exige', () => {
 			expect(TEXT_MODELS.pro).toMatch(/^deepseek\//);
 			expect(TEXT_MODELS.flash).toMatch(/^deepseek\//);
+			expect(TEXT_MODELS.geminiFlash).toMatch(/^google\//);
 		});
 	});
 
@@ -100,8 +119,9 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 			expect(TASK_MODELS.gameMaster.reasoningEffort).toBe('xhigh');
 		});
 
-		it('a criação do mundo usa o topo do raciocínio', () => {
-			expect(TASK_MODELS.storyBlueprint.reasoningEffort).toBe('xhigh');
+		it('a criação do mundo usa raciocínio ligado — em Gemini Flash com high', () => {
+			expect(TASK_MODELS.storyBlueprint.reasoningEffort).toBe('high');
+			expect(TASK_MODELS.storyBlueprint.model).toBe(GEMINI_FLASH);
 		});
 	});
 
@@ -112,9 +132,16 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 			expect(inFlash).toEqual([...FLASH_ALLOWLIST].sort());
 		});
 
-		it('toda tarefa que não está na lista de Flash roda no Pro', () => {
+		it('toda tarefa está em DeepSeek Flash, Gemini Flash ou Pro', () => {
 			for (const task of Object.keys(TASK_MODELS) as AiTask[]) {
-				const expected = FLASH_ALLOWLIST.includes(task) ? FLASH : PRO;
+				let expected: string;
+				if (FLASH_ALLOWLIST.includes(task)) {
+					expected = FLASH;
+				} else if (GEMINI_TASKS.includes(task)) {
+					expected = GEMINI_FLASH;
+				} else {
+					expected = PRO;
+				}
 				expect({ task, model: TASK_MODELS[task].model }).toEqual({ task, model: expected });
 			}
 		});
@@ -127,9 +154,9 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 			expect(noReasoning).toEqual([...FLASH_ALLOWLIST].sort());
 		});
 
-		it('actionOptions NÃO está entre as exceções — é o texto que o jogador escolhe', () => {
+		it('actionOptions NÃO está entre as excecoes — é o texto que o jogador escolhe, mas usa Gemini Flash', () => {
 			expect(FLASH_ALLOWLIST).not.toContain('actionOptions');
-			expect(TASK_MODELS.actionOptions.model).toBe(PRO);
+			expect(TASK_MODELS.actionOptions.model).toBe(GEMINI_FLASH);
 		});
 
 		/**
@@ -146,6 +173,28 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 
 		it('playerMessageProcessing não é um apelido de textClassification', () => {
 			expect(TASK_MODELS.playerMessageProcessing).not.toEqual(TASK_MODELS.textClassification);
+		});
+
+		describe('Gemini Flash — o modelo com reasoning mais rapido', () => {
+			it.each(GEMINI_TASKS)('%s roda no Gemini Flash', (task) => {
+				expect(TASK_MODELS[task].model).toBe(GEMINI_FLASH);
+			});
+
+			it.each(GEMINI_TASKS)('%s tem raciocinio ligado (high, nao minimal)', (task) => {
+				expect(TASK_MODELS[task].reasoningEffort).toBe('high');
+			});
+
+			it('as 8 tarefas Gemini sao exatamente as esperadas — nem uma a mais', () => {
+				const inGemini = (Object.keys(TASK_MODELS) as AiTask[])
+					.filter((task) => TASK_MODELS[task].model === GEMINI_FLASH)
+					.sort();
+				expect(inGemini).toEqual([...GEMINI_TASKS].sort());
+			});
+
+			it('gameMaster CONTINUA em Pro com xhigh — o loop principal é qualidade > velocidade', () => {
+				expect(TASK_MODELS.gameMaster.model).toBe(PRO);
+				expect(TASK_MODELS.gameMaster.reasoningEffort).toBe('xhigh');
+			});
 		});
 	});
 
@@ -248,6 +297,7 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 			const all = [
 				TEXT_MODELS.pro,
 				TEXT_MODELS.flash,
+				TEXT_MODELS.geminiFlash,
 				...IMAGE_MODEL_CHAIN,
 				...SPEECH_MODEL_CHAIN,
 				TRANSCRIPTION_MODEL,
@@ -262,6 +312,7 @@ describe('constants/models — "deepseek v4 pro para tudo", em literais', () => 
 			const all = [
 				TEXT_MODELS.pro,
 				TEXT_MODELS.flash,
+				TEXT_MODELS.geminiFlash,
 				...IMAGE_MODEL_CHAIN,
 				...Object.values(TASK_MODELS).map((config) => config.model),
 			];

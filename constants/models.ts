@@ -112,12 +112,23 @@ export const PRIMARY_PROVIDER: ProviderId = 'openrouter';
  */
 export const OPENCODE_ZEN_ENABLED = false;
 
-/** Modelos de texto no OpenRouter. Ambos com 1.048.576 tokens de contexto. */
+/** Modelos de texto no OpenRouter. */
 export const TEXT_MODELS = {
 	/** 1.6T params (49B ativados). Máx. 384.000 de saída. $0.435/M in · $0.87/M out. */
 	pro: 'deepseek/deepseek-v4-pro',
 	/** 284B params (13B ativados). Máx. 131.072 de saída. $0.0882/M in · $0.1764/M out. */
 	flash: 'deepseek/deepseek-v4-flash',
+	/**
+	 * Gemini Flash — o modelo com reasoning mais rapido do catalogo.
+	 *
+	 * $0.15/M in · $0.90/M out. Raciocinio OBRIGATORIO (mandatory: true),
+	 * com default medium. Suporta high, medium, low, minimal.
+	 *
+	 * Usado para criacao de mundo (roda UMA vez) e actionOptions (roda a
+	 * CADA turno), onde a latencia domina o custo. O reasoning obrigatorio
+	 * garante opcoes condizentes mesmo no tier Flash.
+	 */
+	geminiFlash: 'google/gemini-3.5-flash',
 } as const;
 
 /**
@@ -137,6 +148,16 @@ export const DEEPSEEK_NATIVE_EFFORT_ALIAS: Partial<Record<ReasoningEffort, strin
 	xhigh: 'max',
 	high: 'high',
 };
+
+/**
+ * Esforcos que o Gemini Flash realmente aceita, conforme GET /models.
+ * Raciocinio e OBRIGATORIO (mandatory: true) — 'minimal' e o nivel mais
+ * baixo, nao o desligamento.
+ */
+export const GEMINI_SUPPORTED_EFFORTS = ['high', 'medium', 'low', 'minimal'] as const;
+
+/** O que o Gemini Flash usa quando o campo e omitido. */
+export const GEMINI_DEFAULT_EFFORT = 'medium';
 
 /**
  * Modelos de imagem no OpenRouter, em ordem de preferência.
@@ -337,13 +358,23 @@ export interface TaskModelConfig {
 export const TASK_MODELS: Record<AiTask, TaskModelConfig> = {
 	// ---- xhigh + Pro: o turno do jogo e a criação do mundo ----
 	gameMaster: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0.6, responseFormat: 'json' },
-	storyBlueprint: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0.8, responseFormat: 'json' },
-	startingLocation: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0.7, responseFormat: 'json' },
-	playerSheet: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0.6, responseFormat: 'json' },
-	supportingNPCs: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0.8, responseFormat: 'json' },
-	openingNarration: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0.8, responseFormat: 'json' },
-	questHooks: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0.7, responseFormat: 'json' },
-	gridSeed: { model: TEXT_MODELS.pro, reasoningEffort: 'xhigh', temperature: 0, responseFormat: 'json' },
+	storyBlueprint: { model: TEXT_MODELS.geminiFlash, reasoningEffort: 'high', temperature: 0.8, responseFormat: 'json' },
+	startingLocation: {
+		model: TEXT_MODELS.geminiFlash,
+		reasoningEffort: 'high',
+		temperature: 0.7,
+		responseFormat: 'json',
+	},
+	playerSheet: { model: TEXT_MODELS.geminiFlash, reasoningEffort: 'high', temperature: 0.6, responseFormat: 'json' },
+	supportingNPCs: { model: TEXT_MODELS.geminiFlash, reasoningEffort: 'high', temperature: 0.8, responseFormat: 'json' },
+	openingNarration: {
+		model: TEXT_MODELS.geminiFlash,
+		reasoningEffort: 'high',
+		temperature: 0.8,
+		responseFormat: 'json',
+	},
+	questHooks: { model: TEXT_MODELS.geminiFlash, reasoningEffort: 'high', temperature: 0.7, responseFormat: 'json' },
+	gridSeed: { model: TEXT_MODELS.geminiFlash, reasoningEffort: 'high', temperature: 0, responseFormat: 'json' },
 	universeContext: {
 		model: TEXT_MODELS.pro,
 		reasoningEffort: 'xhigh',
@@ -373,7 +404,7 @@ export const TASK_MODELS: Record<AiTask, TaskModelConfig> = {
 	 * podia era desligar. Custa ~6x um turno em Flash — ~$0,0022 a mais por
 	 * turno, menos que 1/10 de uma imagem gerada.
 	 */
-	actionOptions: { model: TEXT_MODELS.pro, reasoningEffort: 'high', temperature: 0.7, responseFormat: 'json' },
+	actionOptions: { model: TEXT_MODELS.geminiFlash, reasoningEffort: 'high', temperature: 0.7, responseFormat: 'json' },
 	/**
 	 * A mensagem do jogador REESCRITA na voz do personagem e do universo — mais o
 	 * tom emocional que vai para o TTS. É o texto que ele LÊ de volta na tela a

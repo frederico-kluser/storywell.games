@@ -41,18 +41,19 @@ const MESSAGES = [{ role: 'user' as const, content: 'ataco o goblin' }];
 
 const PRO = 'deepseek/deepseek-v4-pro';
 const FLASH = 'deepseek/deepseek-v4-flash';
+const GEMINI_FLASH = 'google/gemini-3.5-flash';
 const CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 /** Tarefa → o corpo que deve sair. Escrito à mão, um por um. */
 const EXPECTED: ReadonlyArray<[AiTask, string, unknown]> = [
 	['gameMaster', PRO, { effort: 'xhigh' }],
-	['storyBlueprint', PRO, { effort: 'xhigh' }],
-	['startingLocation', PRO, { effort: 'xhigh' }],
-	['playerSheet', PRO, { effort: 'xhigh' }],
-	['supportingNPCs', PRO, { effort: 'xhigh' }],
-	['openingNarration', PRO, { effort: 'xhigh' }],
-	['questHooks', PRO, { effort: 'xhigh' }],
-	['gridSeed', PRO, { effort: 'xhigh' }],
+	['storyBlueprint', GEMINI_FLASH, { effort: 'high' }],
+	['startingLocation', GEMINI_FLASH, { effort: 'high' }],
+	['playerSheet', GEMINI_FLASH, { effort: 'high' }],
+	['supportingNPCs', GEMINI_FLASH, { effort: 'high' }],
+	['openingNarration', GEMINI_FLASH, { effort: 'high' }],
+	['questHooks', GEMINI_FLASH, { effort: 'high' }],
+	['gridSeed', GEMINI_FLASH, { effort: 'high' }],
 	['universeContext', PRO, { effort: 'xhigh' }],
 	['customActionAnalysis', PRO, { effort: 'high' }],
 	['heavyContext', PRO, { effort: 'high' }],
@@ -61,7 +62,7 @@ const EXPECTED: ReadonlyArray<[AiTask, string, unknown]> = [
 	['narrativeStyleStep', PRO, { effort: 'high' }],
 	['narrativeStyleNormalize', PRO, { effort: 'high' }],
 	['imagePromptRewrite', PRO, { effort: 'high' }],
-	['actionOptions', PRO, { effort: 'high' }],
+	['actionOptions', GEMINI_FLASH, { effort: 'high' }],
 	['playerMessageProcessing', PRO, { effort: 'high' }],
 	['textClassification', FLASH, { enabled: false }],
 	['themeColors', FLASH, { enabled: false }],

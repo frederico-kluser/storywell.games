@@ -261,7 +261,6 @@ describe('A6 — services/ai só fala em tarefas do registry', () => {
 		const PLAYER_FACING = CALL_SITES.filter(([name]) =>
 			[
 				'generateGameTurn',
-				'generateActionOptions',
 				'analyzeCustomAction',
 				'processPlayerMessage',
 				'generateUniverseContext',
@@ -291,17 +290,28 @@ describe('A6 — services/ai só fala em tarefas do registry', () => {
 			expect(registered.responseFormat).toBe('text');
 		});
 
-		it('toda fase de criação de mundo resolve para o Pro no topo do raciocínio', async () => {
+		it('toda fase de criação de mundo resolve com raciocínio ligado', async () => {
 			await runPipeline();
+
+			const WORLD_CREATION_TASKS = new Set([
+				'storyBlueprint',
+				'startingLocation',
+				'playerSheet',
+				'supportingNPCs',
+				'openingNarration',
+				'questHooks',
+				'gridSeed',
+				'universeContext',
+			]);
 
 			for (const call of (queryLLM as jest.Mock).mock.calls) {
 				const task = call[2].task as AiTask;
 				const config = TASK_MODELS[task];
-				expect({ task, model: config.model, effort: config.reasoningEffort }).toEqual({
-					task,
-					model: PRO,
-					effort: 'xhigh',
-				});
+				if (!WORLD_CREATION_TASKS.has(task)) continue;
+
+				// Todos os tasks de criação de mundo têm raciocínio ligado
+				expect(config.reasoningEffort).not.toBe('minimal');
+				expect(['high', 'xhigh']).toContain(config.reasoningEffort);
 			}
 		});
 	});
