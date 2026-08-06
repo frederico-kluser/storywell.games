@@ -1,11 +1,62 @@
-import OpenAI from 'openai';
+/**
+ * @fileoverview Fachada de IA — superfície estável sobre a camada de provedores.
+ * @module utils/ai
+ *
+ * Antes, este arquivo instanciava `new OpenAI({ dangerouslyAllowBrowser: true })`
+ * cinco vezes, uma por chamada, sem timeout, sem retry e sem teto de concorrência.
+ * Agora ele só traduz: cada função delega para `services/providers`, que resolve
+ * credenciais, escolhe o provedor por capacidade e endurece o transporte.
+ *
+ * A superfície pública é a MESMA de antes (mesmos nomes, mesmas assinaturas), para
+ * que `services/ai/*` e os componentes continuem compilando sem alteração. O que
+ * mudou é o que acontece por trás:
+ *
+ * | Função                      | Antes                     | Agora                        |
+ * | --------------------------- | ------------------------- | ---------------------------- |
+ * | `queryLLM`                  | OpenAI `chat.completions` | OpenRouter (Zen só se pedido)|
+ * | `generateImage`             | `gpt-image-1-mini`        | cadeia `IMAGE_MODEL_CHAIN`   |
+ * | `generateSpeechWithTTS`     | `gpt-4o-mini-tts`/`tts-1` | `SPEECH_MODEL_CHAIN`/Web Speech |
+ * | `transcribeAudioWithWhisper`| `whisper-1`               | OpenRouter `/audio/transcriptions` |
+ * | `validateOpenAIKey`         | `false` em QUALQUER erro  | `false` só se a chave for inválida |
+ *
+ * Os utilitários de imagem (`resizeBase64Image`, presets) não tocam em rede e
+ * continuam idênticos.
+ */
+
+import { TASK_MODELS } from '../constants/models';
+import type { AiTask } from '../constants/models';
+import {
+	generateImage as providerGenerateImage,
+	generateTextForTask as providerGenerateTextForTask,
+	isInlineSynthesis,
+	ProviderError,
+	resolveCredentials,
+	synthesizeSpeech as providerSynthesizeSpeech,
+	transcribe as providerTranscribe,
+	generateText as providerGenerateText,
+	validateCredentials,
+} from '../services/providers';
+import type { ImageAspect, ProviderCredentials, ReasoningEffort } from '../services/providers';
 
 export interface LLMRequestConfig {
-	model: string;
+	/**
+	 * Tarefa do registry (`constants/models.ts`). É o caminho PREFERIDO: o registry
+	 * decide modelo, esforço de raciocínio e formato de resposta, e nenhum chamador
+	 * precisa saber nome de modelo. Quando presente, `model` é ignorado.
+	 */
+	task?: AiTask;
+	/**
+	 * Id cru de modelo. Sobra apenas para caminhos que ainda não têm tarefa no
+	 * registry. Todo id novo tem de ser qualificado (`autor/modelo`) — o OpenRouter
+	 * recusa qualquer outro, e nada aqui adivinha o autor.
+	 */
+	model?: string;
 	systemInstruction?: string;
 	responseFormat?: 'json' | 'text';
 	temperature?: number;
 	maxTokens?: number;
+	/** Novo: esforço de raciocínio. Ausente = o provedor não envia o campo. */
+	reasoningEffort?: ReasoningEffort;
 }
 
 export interface LLMMessage {
@@ -18,19 +69,16 @@ export interface LLMResponse {
 }
 
 /**
- * Supported image sizes for gpt-image-1-mini model.
- * - 1024x1024: Square format (default)
- * - 1536x1024: Landscape/widescreen format
- * - 1024x1536: Portrait format
+ * Tamanhos de imagem aceitos pela fachada.
+ * - 1024x1024: quadrado (padrão)
+ * - 1536x1024: paisagem/widescreen
+ * - 1024x1536: retrato
  */
 export type GptImageSize = '1024x1024' | '1536x1024' | '1024x1536' | 'auto';
 
 /**
- * Quality levels for gpt-image-1-mini model.
- * - low: Fastest, cheapest (~0.5 cents)
- * - medium: Balanced (~1.5 cents)
- * - high: Best quality (~3-5 cents)
- * - auto: Let the model decide
+ * Níveis de qualidade. Mantidos por compatibilidade da assinatura; a cadeia de
+ * modelos atual do OpenRouter decide a qualidade pelo modelo escolhido.
  */
 export type GptImageQuality = 'low' | 'medium' | 'high' | 'auto';
 
@@ -41,7 +89,7 @@ interface ImageSizePresetConfig {
 	description: string;
 }
 
-const IMAGE_SIZE_PRESETS = {
+export const IMAGE_SIZE_PRESETS = {
 	characterAvatar: {
 		imageSize: '1024x1024',
 		quality: 'medium',
@@ -118,7 +166,12 @@ export const resizeBase64Image = async (base64: string, width: number, height: n
 		img.crossOrigin = 'anonymous';
 		img.onload = async () => {
 			try {
-				const ctx = surface.getContext('2d');
+				// O tipo do contexto precisa ser fixado: sem o SDK `openai` no programa,
+				// o TS resolve a sobrecarga genérica de `getContext` e perde clearRect/drawImage.
+				const ctx = surface.getContext('2d') as
+					| CanvasRenderingContext2D
+					| OffscreenCanvasRenderingContext2D
+					| null;
 				if (!ctx) {
 					console.warn('🖼️ [ImageHelper] 2D context unavailable, keeping original image.');
 					resolve(base64);
@@ -152,103 +205,140 @@ export const applyImagePresetToBase64 = async (base64: string, preset: ImageGene
 };
 
 /**
- * Universal wrapper for calling the OpenAI LLM.
- * Defaults to deterministic temperature 0, but allows overrides per request.
+ * Monta as credenciais a partir da chave que o jogador digitou.
  *
- * @param apiKey - The OpenAI API Key.
- * @param messages - The prompt messages (system, user, assistant).
- * @param config - Configuration for the model.
- * @returns The response object with text content.
+ * Essa chave É a do OpenRouter — o provedor único de texto, imagem, voz e
+ * transcrição. Antes ela era registrada como credencial do OpenCode Zen, o que
+ * garantia `hasOpenCodeKey === true` e mandava TODO o texto para o Zen, por mais
+ * que o roteador preferisse o OpenRouter. Era o ponto de estrangulamento real do
+ * pivô. A chave do Zen, se existir, continua vindo do `localStorage`.
+ */
+const credentialsFor = (apiKey: string): ProviderCredentials => resolveCredentials({ openrouter: apiKey });
+
+/**
+ * Wrapper universal de chamada a LLM.
+ *
+ * Dois modos:
+ * - **`task`** (preferido) — delega a `generateTextForTask`, e o registry escolhe
+ *   modelo, esforço e formato. `temperature` e `maxTokens` continuam valendo como
+ *   sobrescrita explícita do chamador.
+ * - **`model`** — id cru, para o que ainda não tem tarefa no registry. Temperatura
+ *   padrão 0, como antes.
+ *
+ * @param apiKey - Chave do OpenRouter (o provedor único).
+ * @param messages - Mensagens do prompt (system, user, assistant).
+ * @param config - Tarefa (ou modelo) e parâmetros da requisição.
+ * @returns Objeto com o texto da resposta.
  */
 export const queryLLM = async (
 	apiKey: string,
 	messages: LLMMessage[],
 	config: LLMRequestConfig,
 ): Promise<LLMResponse> => {
-	const client = new OpenAI({
-		apiKey,
-		dangerouslyAllowBrowser: true, // Required for browser-side usage
-	});
+	const withSystem: LLMMessage[] = config.systemInstruction
+		? [{ role: 'system', content: config.systemInstruction }, ...messages]
+		: messages;
 
-	const response = await client.chat.completions.create({
-		model: config.model,
-		messages: messages,
-		temperature: config.temperature ?? 0,
-		response_format: config.responseFormat === 'json' ? { type: 'json_object' } : { type: 'text' },
-		...(config.maxTokens && { max_tokens: config.maxTokens }),
-	});
+	if (config.task) {
+		// O registry manda no formato. Se o chamador pediu outro, ele está errado
+		// sobre a tarefa — e é melhor gritar do que devolver o formato errado calado.
+		const expected = TASK_MODELS[config.task].responseFormat;
+		if (config.responseFormat && config.responseFormat !== expected) {
+			console.warn(
+				`🤖 [AI] a tarefa "${config.task}" está registrada como "${expected}" mas o chamador pediu ` +
+					`"${config.responseFormat}". Vale o registry (constants/models.ts).`,
+			);
+		}
 
-	return {
-		text: response.choices[0]?.message?.content || null,
-	};
+		const response = await providerGenerateTextForTask(
+			config.task,
+			withSystem,
+			credentialsFor(apiKey),
+			{
+				...(config.temperature !== undefined && { temperature: config.temperature }),
+				...(config.maxTokens !== undefined && { maxTokens: config.maxTokens }),
+			},
+		);
+
+		return { text: response.text ?? null };
+	}
+
+	if (!config.model) {
+		throw new ProviderError({
+			kind: 'unsupported',
+			message: 'queryLLM exige "task" (preferido) ou "model" — nenhum dos dois foi informado',
+			provider: 'openrouter',
+			retryable: false,
+		});
+	}
+
+	const response = await providerGenerateText(
+		{
+			messages: withSystem,
+			model: config.model,
+			temperature: config.temperature ?? 0,
+			responseFormat: config.responseFormat === 'json' ? 'json' : 'text',
+			...(config.maxTokens !== undefined && { maxTokens: config.maxTokens }),
+			...(config.reasoningEffort && { reasoningEffort: config.reasoningEffort }),
+		},
+		credentialsFor(apiKey),
+	);
+
+	return { text: response.text ?? null };
 };
 
 /**
- * Transcribes audio using OpenAI Whisper API.
+ * Transcreve áudio. Requer chave do OpenRouter — a Web Speech API só reconhece o
+ * microfone ao vivo e não aceita um `Blob`.
  *
- * @param apiKey - The OpenAI API Key.
- * @param audioBlob - The audio blob to transcribe.
- * @param language - Language hint (ISO code).
- * @returns Transcribed text string.
+ * @param apiKey - Chave do OpenRouter.
+ * @param audioBlob - Áudio a transcrever.
+ * @param language - Dica de idioma (código ISO).
  */
 export const transcribeAudioWithWhisper = async (
 	apiKey: string,
 	audioBlob: Blob,
 	language: string,
 ): Promise<string> => {
-	const client = new OpenAI({
-		apiKey,
-		dangerouslyAllowBrowser: true,
-	});
-
-	// Create a File object from the Blob
-	const file = new File([audioBlob], 'audio.webm', { type: audioBlob.type });
-
-	const response = await client.audio.transcriptions.create({
-		model: 'whisper-1',
-		file: file,
-		language: language,
-	});
-
-	return response.text;
+	const result = await providerTranscribe(audioBlob, credentialsFor(apiKey), { language });
+	return result.text;
 };
 
 /**
- * Validates the provided OpenAI API key by making a minimal request.
- * @param apiKey - The OpenAI API Key.
- * @returns True if valid, false otherwise.
+ * Valida a chave principal com a chamada mais barata possível.
+ *
+ * Corrige o defeito antigo: qualquer exceção devolvia `false`, então um 429 ou uma
+ * queda de rede eram apresentados ao jogador como "chave inválida". Agora só um
+ * erro de autenticação de verdade devolve `false`; quota, limite de taxa e rede
+ * devolvem `true` (a chave existe) e deixam o erro real aparecer na chamada seguinte.
  */
 export const validateOpenAIKey = async (apiKey: string): Promise<boolean> => {
 	try {
-		const client = new OpenAI({
-			apiKey,
-			dangerouslyAllowBrowser: true,
-		});
-
-		// Make a minimal request to validate the key
-		await client.chat.completions.create({
-			model: 'gpt-4.1',
-			messages: [{ role: 'user', content: 'Hi' }],
-			max_tokens: 1,
-			temperature: 0,
-		});
-
+		return await validateCredentials(credentialsFor(apiKey));
+	} catch (error) {
+		if (error instanceof ProviderError && error.kind === 'invalid_key') {
+			return false;
+		}
+		console.warn('🔑 [AI] Validação inconclusiva (a chave não foi recusada):', error);
 		return true;
-	} catch (e) {
-		console.error('OpenAI API Validation Failed:', e);
-		return false;
 	}
 };
 
+const SIZE_TO_ASPECT: Record<GptImageSize, ImageAspect> = {
+	'1024x1024': 'square',
+	'1536x1024': 'landscape',
+	'1024x1536': 'portrait',
+	auto: 'square',
+};
+
 /**
- * Generates an image using OpenAI's gpt-image-1-mini model and returns it as base64.
- * This model is 80% cheaper than gpt-image-1 while maintaining good quality.
+ * Gera uma imagem percorrendo `IMAGE_MODEL_CHAIN` no OpenRouter.
  *
- * @param apiKey - The OpenAI API Key.
- * @param prompt - The image generation prompt.
- * @param size - Image size (default: 1024x1024).
- * @param quality - Image quality: low, medium, high, or auto (default: medium).
- * @returns Base64 data URI of the generated image or undefined if failed.
+ * @param apiKey - Chave do OpenRouter.
+ * @param prompt - Descrição da imagem.
+ * @param size - Proporção desejada.
+ * @param quality - Mantido por compatibilidade de assinatura.
+ * @returns Data URI da imagem, ou `undefined` se nenhum modelo entregou.
  */
 export const generateImage = async (
 	apiKey: string,
@@ -256,41 +346,25 @@ export const generateImage = async (
 	size: GptImageSize = '1024x1024',
 	quality: GptImageQuality = 'medium',
 ): Promise<string | undefined> => {
+	void quality;
 	try {
-		const client = new OpenAI({
-			apiKey,
-			dangerouslyAllowBrowser: true,
+		const result = await providerGenerateImage(prompt, credentialsFor(apiKey), {
+			aspect: SIZE_TO_ASPECT[size] ?? 'square',
+			label: 'image',
 		});
-
-		// gpt-image-1-mini always returns base64 in b64_json field
-		// (no response_format parameter - that was only for DALL-E models)
-		const response = await client.images.generate({
-			model: 'gpt-image-1-mini',
-			prompt: prompt,
-			n: 1,
-			size: size,
-			quality: quality,
-		});
-
-		const base64Data = response.data[0]?.b64_json;
-		if (!base64Data) return undefined;
-
-		// Return as data URI for direct use in img src
-		return `data:image/png;base64,${base64Data}`;
-	} catch (e) {
-		console.error('GPT Image Generation Failed:', e);
+		return result.dataUri;
+	} catch (error) {
+		console.error('🖼️ [AI] Geração de imagem falhou:', error);
 		return undefined;
 	}
 };
 
 /**
- * @deprecated Use generateImage instead. This is kept for backwards compatibility.
+ * @deprecated Use `generateImage`. Mantido por compatibilidade.
  */
 export const generateImageWithDallE = generateImage;
 
-/**
- * Available voices for gpt-4o-mini-tts model.
- */
+/** Vozes disponíveis no provedor de voz por API. */
 export type TTSVoice =
 	| 'alloy'
 	| 'ash'
@@ -305,16 +379,19 @@ export type TTSVoice =
 	| 'verse';
 
 /**
- * Generates speech from text using OpenAI TTS models.
- * - When useTone is true (default): Uses gpt-4o-mini-tts with instructions for tone control.
- * - When useTone is false: Uses tts-1 (standard voice) without tone instructions.
+ * Sintetiza fala.
  *
- * @param apiKey - The OpenAI API Key.
- * @param text - Text to convert to speech.
- * @param voice - Voice to use (alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse).
- * @param instructions - Instructions for tone, emotion, accent, pacing (only used when useTone is true).
- * @param useTone - Whether to use tone instructions (default true). When false, uses tts-1 model.
- * @returns Base64 encoded audio data or undefined if failed.
+ * Com chave do OpenRouter, percorre `SPEECH_MODEL_CHAIN` e devolve o MP3 em
+ * base64. Sem ela, cai na Web Speech API, que FALA na hora e não entrega bytes —
+ * nesse caso a função devolve `undefined` depois de já ter falado, e o chamador
+ * não deve tentar tocar nada.
+ *
+ * @param apiKey - Chave do OpenRouter.
+ * @param text - Texto a falar.
+ * @param voice - Voz desejada.
+ * @param instructions - Direção de tom/emoção (quando o modelo suportar).
+ * @param useTone - Mantido por compatibilidade de assinatura.
+ * @returns Áudio em base64, ou `undefined`.
  */
 export const generateSpeechWithTTS = async (
 	apiKey: string,
@@ -324,58 +401,27 @@ export const generateSpeechWithTTS = async (
 	useTone: boolean = true,
 ): Promise<string | undefined> => {
 	try {
-		const client = new OpenAI({
-			apiKey,
-			dangerouslyAllowBrowser: true,
+		const result = await providerSynthesizeSpeech(text, credentialsFor(apiKey), {
+			voice,
+			...(useTone && instructions ? { instructions } : {}),
 		});
 
-		// Select model based on useTone setting
-		// tts-1: Standard model, no tone instructions support
-		// gpt-4o-mini-tts: Advanced model with tone instructions support
-		const model = useTone ? 'gpt-4o-mini-tts' : 'tts-1';
-
-		// Build request parameters
-		const requestParams: {
-			model: string;
-			voice: string;
-			input: string;
-			response_format: 'mp3';
-			instructions?: string;
-		} = {
-			model,
-			voice: voice,
-			input: text,
-			response_format: 'mp3',
-		};
-
-		// Add instructions only if useTone is enabled and instructions are provided
-		if (useTone && instructions) {
-			requestParams.instructions = instructions;
+		if (isInlineSynthesis(result)) {
+			console.info('🔊 [AI] Web Speech já reproduziu o texto; não há áudio para armazenar.');
+			return undefined;
 		}
 
-		const response = await client.audio.speech.create(requestParams);
-
-		// Convert the response to base64 using chunked processing to avoid large string allocations
-		const arrayBuffer = await response.arrayBuffer();
-		const uint8Array = new Uint8Array(arrayBuffer);
-		let binary = '';
-		const chunkSize = 0x8000; // 32KB chunks to avoid call stack limits
-		for (let i = 0; i < uint8Array.length; i += chunkSize) {
-			binary += String.fromCharCode(...(uint8Array.subarray(i, i + chunkSize) as unknown as number[]));
-		}
-		const base64 = btoa(binary);
-
-		return base64;
-	} catch (e) {
-		console.error('TTS Generation Failed:', e);
+		return result.audioBase64;
+	} catch (error) {
+		console.error('🔊 [AI] Síntese de voz falhou:', error);
 		return undefined;
 	}
 };
 
 /**
- * Plays MP3 audio from base64 string.
- * @param base64Audio - Base64 encoded MP3 audio.
- * @returns Promise that resolves when audio finishes playing.
+ * Toca um MP3 a partir de base64.
+ * @param base64Audio - Áudio MP3 em base64.
+ * @returns Promise que resolve quando a reprodução termina.
  */
 export const playMP3Audio = (base64Audio: string): Promise<void> => {
 	return new Promise((resolve, reject) => {

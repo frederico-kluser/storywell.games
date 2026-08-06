@@ -21,6 +21,7 @@ import {
 	NarrativeStyleMode,
 } from '../../types';
 import { THEMED_FONTS, getFontByFamily } from '../../constants/fonts';
+import type { AiTask } from '../../constants/models';
 import { languageInfo } from '../../i18n/locales';
 import {
 	gmResponseSchema,
@@ -71,41 +72,42 @@ import { processAIInventoryResponse, normalizeInventory } from '../../utils/inve
 import { runStoryInitializationPipeline, type StoryInitializationTelemetryEntry, type InitializationGridSeed } from './storyInitialization';
 
 /**
- * Configuração de modelos por tipo de tarefa.
- * Otimizado para balancear custo vs qualidade:
+ * Mapa: de cada chamada deste arquivo para uma TAREFA do registry.
  *
- * - gpt-4.1: Tarefas complexas que exigem raciocínio avançado
- * - gpt-4.1-mini: Tarefas médias com bom custo-benefício
- * - gpt-4.1-nano: Tarefas simples de alta frequência
+ * Antes daqui saíam ids literais — `gpt-4.1`, `gpt-4.1-mini`, `gpt-4.1-nano` — e
+ * nenhum deles existe no provedor novo: o OpenRouter recusa qualquer um dos três.
+ * Agora o nome do modelo, o esforço de raciocínio, a temperatura e o formato de
+ * resposta vêm todos de `constants/models.ts`, que é o ponto único de decisão.
  *
- * Preços (por 1M tokens):
- * - gpt-4.1:      $2.00 input / $8.00 output
- * - gpt-4.1-mini: $0.40 input / $1.60 output (80% mais barato)
- * - gpt-4.1-nano: $0.10 input / $0.40 output (95% mais barato)
+ * Este mapa é só a tradução dos nomes internos daqui para os do registry; o
+ * caminho definitivo (chamar `generateTextForTask` direto) fica para a onda que
+ * refatora este arquivo.
+ *
+ * Uma exceção declarada: `playerMessageProcessing` não tem entrada própria no
+ * registry e reaproveita `textClassification` — mesma família (processa a entrada
+ * do jogador a cada turno, formato JSON, temperatura 0), que era exatamente o
+ * comportamento anterior. Ganhar uma entrada própria é trabalho da onda seguinte.
  */
-const MODEL_CONFIG = {
-	// Tarefas complexas - mantém gpt-4.1
-	gameMaster: 'gpt-4.1', // Loop principal: narrativa, NPCs, mecânicas
-	storyInitialization: 'gpt-4.1', // Criação inicial do mundo
-	universeContext: 'gpt-4.1', // Geração de contexto narrativo do universo
+export const MODEL_CONFIG = {
+	// ---- o que exige pensar: deepseek-v4-pro com raciocínio alto ----
+	gameMaster: 'gameMaster', // Loop principal: narrativa, NPCs, mecânicas
+	storyInitialization: 'storyBlueprint', // Criação inicial do mundo
+	universeContext: 'universeContext', // Geração de contexto narrativo do universo
 
-	// Tarefas médias - usa gpt-4.1-mini (80% economia)
-	onboarding: 'gpt-4.1-mini', // Entrevista de criação de mundo
-	heavyContext: 'gpt-4.1-mini', // Análise de contexto narrativo
-	playerMessageProcessing: 'gpt-4.1-mini', // Adaptação de mensagem + tom de voz
-	customActionAnalysis: 'gpt-4.1-mini', // Análise de ação customizada (taxa de sucesso/falha)
+	// ---- análise e manutenção de estado ----
+	onboarding: 'onboarding', // Entrevista de criação de mundo
+	heavyContext: 'heavyContext', // Análise de contexto narrativo
+	playerMessageProcessing: 'textClassification', // Adaptação de mensagem + tom de voz
+	customActionAnalysis: 'customActionAnalysis', // Análise de ação customizada
 
-	// Tarefas médias - usa gpt-4.1-mini (80% economia)
-	actionOptions: 'gpt-4.1-mini', // Gerar 5 sugestões de ação (requer contexto narrativo)
-	textClassification: 'gpt-4.1-nano', // Classificar texto como ação ou fala
-	themeColors: 'gpt-4.1-mini', // Gerar paleta de cores baseada no universo
+	// ---- roda a cada turno: precisa ser barato ----
+	actionOptions: 'actionOptions', // Gerar 5 sugestões de ação
+	textClassification: 'textClassification', // Classificar texto como ação ou fala
+	themeColors: 'themeColors', // Gerar paleta de cores baseada no universo
 
-	// Grid update - usa gpt-4.1 para análise espacial complexa (transformações de elementos)
-	gridUpdate: 'gpt-4.1', // Atualizar posições e transformações no grid do mapa
-} as const;
-
-// Modelo padrão para fallback
-const DEFAULT_MODEL = 'gpt-4.1';
+	// ---- grid tático ----
+	gridUpdate: 'gridUpdate', // Atualizar posições e transformações no grid do mapa
+} as const satisfies Record<string, AiTask>;
 
 const resolveNarrativeSettings = (gameState: GameState) => {
 	const runtime = gameState.narrativeConfig || {};
@@ -159,12 +161,12 @@ ${IMAGE_PROMPT_DOC_EXCERPT}
 Original request:
 ${basePrompt}
 
-Return a single, vivid prompt ready for GPT-image-1-mini. This is attempt ${attempt} of ${MAX_IMAGE_PROMPT_ATTEMPTS}.`,
+Return a single, vivid prompt ready for the image model. This is attempt ${attempt} of ${MAX_IMAGE_PROMPT_ATTEMPTS}.`,
 		},
 	];
 
 	const response = await queryLLM(apiKey, messages, {
-		model: 'gpt-4.1-mini',
+		task: 'imagePromptRewrite',
 		responseFormat: 'text',
 		temperature: 1,
 	});
@@ -216,7 +218,7 @@ export const normalizeNarrativeStyleBrief = async (apiKey: string, rawBrief: str
 	];
 
 	const response = await queryLLM(apiKey, messages, {
-		model: 'gpt-4.1-mini',
+		task: 'narrativeStyleNormalize',
 		responseFormat: 'text',
 		temperature: 0.2,
 	});
@@ -272,7 +274,7 @@ export const processNarrativeStyleStep = async (
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.onboarding, // gpt-4.1-mini - similar complexity to onboarding
+			task: 'narrativeStyleStep',
 			responseFormat: 'json',
 			temperature: 0.3,
 		});
@@ -470,7 +472,7 @@ export const transcribeAudio = async (apiKey: string, audioBlob: Blob, language:
 };
 
 /**
- * Generates a character avatar using gpt-image-1-mini with dynamic visual style.
+ * Generates a character avatar through IMAGE_MODEL_CHAIN with dynamic visual style.
  * @param apiKey - OpenAI API Key.
  * @param charName - Name of the character.
  * @param charDesc - Visual description.
@@ -522,7 +524,7 @@ export const generateCharacterAvatar = async (
 };
 
 /**
- * Generates a location background image using gpt-image-1-mini.
+ * Generates a location background image through IMAGE_MODEL_CHAIN.
  * Creates an immersive, atmospheric scene for the current location.
  *
  * @param apiKey - OpenAI API Key.
@@ -580,7 +582,10 @@ const DEFAULT_TTS_VOICE: TTSVoice = 'onyx';
 
 /**
  * Builds TTS instructions based on voice tone and speaker context.
- * These instructions tell the gpt-4o-mini-tts model how to deliver the speech.
+ * These instructions describe how the speech should be delivered.
+ * ATENÇÃO: `POST /audio/speech` do OpenRouter NÃO tem campo `instructions` — o
+ * provedor avisa em console.warn e devolve `unsupportedDirectives` quando descarta
+ * esta direção. Ver services/providers/openRouter.ts (unsupportedSpeechDirectives).
  *
  * @param voiceTone - The emotional tone (e.g., 'excited', 'sad', 'angry').
  * @param voiceType - Type of speaker for context (narrator, player, npc).
@@ -639,7 +644,7 @@ const buildTTSInstructions = (
 		return `${baseInstruction}\nSpeak naturally and clearly.`;
 	}
 
-	// Detailed tone instructions for gpt-4o-mini-tts
+	// Detailed tone instructions (ver aviso em buildTTSInstructions)
 	const toneInstructions: Record<string, string> = {
 		// Positive/Energetic tones
 		excited: 'Speak with high energy and enthusiasm. Your voice should convey excitement and anticipation.',
@@ -753,7 +758,7 @@ const buildTTSInstructions = (
 
 /**
  * Generates speech (TTS) from text using OpenAI TTS models.
- * - When useTone is true: Uses gpt-4o-mini-tts with tone instructions.
+ * - When useTone is true: envia as instruções de tom (o provedor avisa se não as aplicar).
  * - When useTone is false: Uses tts-1 standard model without tone.
  *
  * @param apiKey - OpenAI API Key.
@@ -833,7 +838,7 @@ export const processPlayerMessage = async (
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.playerMessageProcessing, // gpt-4.1-mini - adaptação de mensagem
+			task: MODEL_CONFIG.playerMessageProcessing, // adaptação de mensagem + tom de voz
 			responseFormat: 'json',
 		});
 
@@ -957,7 +962,7 @@ export const classifyAndProcessPlayerInput = async (
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.textClassification, // gpt-4.1-nano - classificação rápida
+			task: MODEL_CONFIG.textClassification, // classificação rápida
 			responseFormat: 'json',
 		});
 
@@ -1101,7 +1106,7 @@ export const generateGameTurn = async (
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.gameMaster, // gpt-4.1 - loop principal do jogo
+			task: MODEL_CONFIG.gameMaster, // loop principal do jogo
 			responseFormat: 'json',
 		});
 
@@ -1164,7 +1169,7 @@ export const generateUniverseContext = async (
 		console.log(`[Universe Context] Generating comprehensive context for "${universeName}" (${universeType})...`);
 
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.universeContext, // gpt-4.1 - geração de contexto complexo
+			task: MODEL_CONFIG.universeContext, // geração de contexto complexo
 			responseFormat: 'text', // Plain text response, not JSON
 			maxTokens: 8000, // Allow for extensive context generation
 		});
@@ -1241,7 +1246,7 @@ export const generateThemeColors = async (apiKey: string, params: GenerateThemeC
 		console.log(`[Theme] Generating palette and font for "${params.universeName}"...`);
 
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.themeColors,
+			task: MODEL_CONFIG.themeColors,
 			responseFormat: 'json',
 		});
 
@@ -1345,7 +1350,7 @@ export const generateColorsOnly = async (
 		console.log(`[Theme Colors Only] Generating palette for "${params.universeName}"...`);
 
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.themeColors,
+			task: 'colorsOnly',
 			responseFormat: 'json',
 		});
 
@@ -1421,7 +1426,7 @@ export const generateFontOnly = async (
 		console.log(`[Theme Font Only] Selecting font for "${params.universeName}"...`);
 
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.themeColors,
+			task: 'fontOnly',
 			responseFormat: 'json',
 		});
 
@@ -1571,7 +1576,7 @@ export const generateActionOptions = async (
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.actionOptions, // gpt-4.1-nano - tarefa simples
+			task: MODEL_CONFIG.actionOptions, // sugestões de ação do turno
 			responseFormat: 'json',
 		});
 
@@ -1689,9 +1694,9 @@ export const analyzeCustomAction = async (
 	];
 
 	try {
-		// Using gpt-4.1-mini with temperature 0 (enforced in queryLLM) for deterministic results
+		// Temperatura vem do registry (customActionAnalysis = 0) para resultado determinístico
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.customActionAnalysis,
+			task: MODEL_CONFIG.customActionAnalysis,
 			responseFormat: 'json',
 		});
 
@@ -1824,7 +1829,7 @@ export const updateHeavyContext = async (
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.heavyContext, // gpt-4.1-mini - análise de contexto
+			task: MODEL_CONFIG.heavyContext, // análise de contexto
 			responseFormat: 'json',
 		});
 
@@ -1973,7 +1978,7 @@ export const processOnboardingStep = async (
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.onboarding, // gpt-4.1-mini - entrevista de criação
+			task: MODEL_CONFIG.onboarding, // entrevista de criação
 			responseFormat: 'json',
 		});
 
@@ -2107,7 +2112,7 @@ ${JSON.stringify(gridUpdateSchema, null, 2)}`;
 
 	try {
 		const response = await queryLLM(apiKey, messages, {
-			model: MODEL_CONFIG.gridUpdate, // gpt-4.1-nano - análise espacial simples
+			task: MODEL_CONFIG.gridUpdate, // análise espacial do grid
 			responseFormat: 'json',
 		});
 

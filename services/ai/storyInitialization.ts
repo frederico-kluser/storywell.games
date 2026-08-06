@@ -39,6 +39,8 @@ buildGridSeedPrompt,
 gridSeedSchema,
 } from './prompts/initialization';
 import { queryLLM, LLMMessage } from '../../utils/ai';
+import { IMAGE_MODEL_CHAIN, TASK_MODELS } from '../../constants/models';
+import type { AiTask } from '../../constants/models';
 import { cleanJsonString } from '../../utils/helpers';
 import { normalizeInventory } from '../../utils/inventory';
 import { DEFAULT_PLAYER_STATS, getStartingGold } from '../../constants/economy';
@@ -52,6 +54,27 @@ export type StoryInitializationPhase =
 | 'questHooks'
 | 'gridSeed'
 | 'avatar';
+
+/**
+ * Cada fase da criação de mundo tem uma TAREFA no registry (`constants/models.ts`),
+ * que decide modelo, esforço de raciocínio, temperatura e formato.
+ *
+ * Antes, TODAS as fases mandavam o literal `gpt-4.1` — um id que não existe no
+ * provedor novo — e a telemetria repetia esse mesmo literal, então o relatório
+ * mentia sobre qual modelo tinha respondido. A fase `avatar` não é texto: ela sai
+ * pela cadeia de imagem, e por isso não aparece aqui.
+ */
+export const PHASE_TASKS = {
+blueprint: 'storyBlueprint',
+startingLocation: 'startingLocation',
+playerSheet: 'playerSheet',
+supportingNPCs: 'supportingNPCs',
+openingNarration: 'openingNarration',
+questHooks: 'questHooks',
+gridSeed: 'gridSeed',
+} as const satisfies Partial<Record<StoryInitializationPhase, AiTask>>;
+
+type TextPhase = keyof typeof PHASE_TASKS;
 
 export interface StoryInitializationTelemetryEntry {
 phase: StoryInitializationPhase;
@@ -280,22 +303,25 @@ const enableGridSeed = params.enableGridSeed ?? config.combatStyle === 'tactical
 const telemetry: StoryInitializationTelemetryEntry[] = [];
 
 const runPhase = async <T>(
-phase: StoryInitializationPhase,
+phase: TextPhase,
 buildMessages: () => LLMMessage[],
 schema: object,
 fallback: () => T,
 ): Promise<T> => {
+const task = PHASE_TASKS[phase];
+// A telemetria reporta o modelo que o registry escolheu, não um literal fixo.
+const model = TASK_MODELS[task].model;
 const start = Date.now();
 try {
-const response = await queryLLM(apiKey, buildMessages(), { model: 'gpt-4.1', responseFormat: 'json' });
+const response = await queryLLM(apiKey, buildMessages(), { task, responseFormat: 'json' });
 if (!response.text) throw new Error('Empty response');
 const parsed = JSON.parse(cleanJsonString(response.text));
-telemetry.push({ phase, model: 'gpt-4.1', durationMs: Date.now() - start, success: true });
+telemetry.push({ phase, model, durationMs: Date.now() - start, success: true });
 return parsed as T;
 } catch (error) {
 telemetry.push({
 phase,
-model: 'gpt-4.1',
+model,
 durationMs: Date.now() - start,
 success: false,
 error: error instanceof Error ? error.message : 'Unknown error',
@@ -463,12 +489,12 @@ name: player.name || config.playerName,
 description: player.avatarPrompt || player.description || config.playerDesc,
 prompt: player.avatarPrompt,
 });
-telemetry.push({ phase: 'avatar', model: 'gpt-image-1-mini', durationMs: Date.now() - start, success: true });
+telemetry.push({ phase: 'avatar', model: IMAGE_MODEL_CHAIN[0], durationMs: Date.now() - start, success: true });
 return avatar;
 } catch (error) {
 telemetry.push({
 phase: 'avatar',
-model: 'gpt-image-1-mini',
+model: IMAGE_MODEL_CHAIN[0],
 durationMs: Date.now() - start,
 success: false,
 error: error instanceof Error ? error.message : 'Unknown error',

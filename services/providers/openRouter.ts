@@ -1,0 +1,555 @@
+/**
+ * @fileoverview OpenRouter — o provedor do jogo: TEXTO, IMAGEM, VOZ e TRANSCRIÇÃO.
+ * @module services/providers/openRouter
+ *
+ * Base: `https://openrouter.ai/api/v1`.
+ *
+ * Contratos das rotas, verificados contra o serviço real (as respostas de
+ * validação Zod do próprio OpenRouter revelam os campos obrigatórios):
+ *
+ * - `POST /images/generations` — obrigatórios `model` e `prompt`. Resposta:
+ *   `{ created, data: [{ b64_json, media_type }], usage }`. As imagens vêm em
+ *   BASE64 (`b64_json`); a rota não devolve URL.
+ * - `POST /audio/speech` — o schema INTEIRO é `model`, `input`, `voice`,
+ *   `response_format` (`mp3` | `pcm` | `wav`). NÃO existe campo `instructions`
+ *   nem `language`; ver `unsupportedSpeechDirectives`. Resposta: BYTESTREAM de
+ *   áudio cru, não JSON.
+ * - `POST /audio/transcriptions` — multipart (`file`, `model`). A rota existe.
+ * - `POST /chat/completions` — o caminho PADRÃO de todo o texto do jogo. O id do
+ *   modelo é sempre `autor/modelo` (`deepseek/deepseek-v4-pro`); o roteador
+ *   recusa qualquer id sem a barra em vez de adivinhar o autor.
+ *
+ * `HTTP-Referer` e `X-Title` são recomendados pelo OpenRouter: identificam o app
+ * nos rankings públicos e ajudam o suporte a rastrear tráfego.
+ */
+
+import { PROVIDER_BASE_URLS } from '../../constants/models';
+import { ProviderError } from './contracts';
+import type {
+	ImageAspect,
+	ImageProvider,
+	ImageRequest,
+	ImageResponse,
+	ProviderCredentials,
+	ProviderId,
+	ReasoningEffort,
+	SpeechProvider,
+	SpeechRequest,
+	SpeechResponse,
+	TextProvider,
+	TextRequest,
+	TextResponse,
+	TokenUsage,
+	TranscriptionProvider,
+	TranscriptionRequest,
+	TranscriptionResponse,
+} from './contracts';
+import { fetchAndRead, fetchJson, isJsonSchemaRejection, isReasoningRejection } from './http';
+import type { RequestOptions } from './http';
+
+const PROVIDER: ProviderId = 'openrouter';
+
+/** Identificação do app exigida pela etiqueta do OpenRouter. */
+const APP_REFERER = 'https://storywell.games';
+const APP_TITLE = 'storywell.games';
+
+/** Vozes do conjunto OpenAI, que é o que `openai/gpt-audio*` expõe. */
+export const OPENROUTER_VOICES = [
+	'alloy',
+	'ash',
+	'ballad',
+	'coral',
+	'echo',
+	'fable',
+	'nova',
+	'onyx',
+	'sage',
+	'shimmer',
+	'verse',
+] as const;
+
+/** O OpenRouter aceita a razão de aspecto como string `L:A`. */
+export const ASPECT_RATIOS: Record<ImageAspect, string> = {
+	square: '1:1',
+	landscape: '16:9',
+	portrait: '9:16',
+};
+
+const requireKey = (credentials: ProviderCredentials): string => {
+	const key = credentials.openrouter?.trim();
+	if (!key) {
+		throw new ProviderError({
+			kind: 'unsupported',
+			message:
+				'[openrouter] nenhuma chave OpenRouter configurada — imagem e voz por API ficam indisponíveis',
+			provider: PROVIDER,
+			retryable: false,
+		});
+	}
+	return key;
+};
+
+const jsonHeaders = (key: string): Record<string, string> => ({
+	'Content-Type': 'application/json',
+	Authorization: `Bearer ${key}`,
+	'HTTP-Referer': APP_REFERER,
+	'X-Title': APP_TITLE,
+});
+
+const multipartHeaders = (key: string): Record<string, string> => ({
+	// Sem `Content-Type`: o runtime precisa gerar o boundary do multipart.
+	Authorization: `Bearer ${key}`,
+	'HTTP-Referer': APP_REFERER,
+	'X-Title': APP_TITLE,
+});
+
+/** `ArrayBuffer` → base64 em blocos, para não estourar a pilha com áudio longo. */
+export const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
+	const bytes = new Uint8Array(buffer);
+	const chunkSize = 0x8000;
+	let binary = '';
+	for (let i = 0; i < bytes.length; i += chunkSize) {
+		binary += String.fromCharCode(...Array.from(bytes.subarray(i, i + chunkSize)));
+	}
+	return btoa(binary);
+};
+
+// ---------------------------------------------------------------------------
+// TEXTO (reserva)
+// ---------------------------------------------------------------------------
+
+interface ChatCompletionResponse {
+	choices?: Array<{
+		message?: {
+			content?: string | null;
+			reasoning?: string | null;
+			reasoning_content?: string | null;
+			images?: Array<{ image_url?: { url?: string }; type?: string }>;
+		};
+	}>;
+	model?: string;
+	usage?: {
+		prompt_tokens?: number;
+		completion_tokens?: number;
+		total_tokens?: number;
+		prompt_tokens_details?: { cached_tokens?: number };
+	};
+}
+
+const mapUsage = (usage: ChatCompletionResponse['usage']): TokenUsage | undefined => {
+	if (!usage) {
+		return undefined;
+	}
+	const promptTokens = usage.prompt_tokens ?? 0;
+	const completionTokens = usage.completion_tokens ?? 0;
+	return {
+		promptTokens,
+		completionTokens,
+		totalTokens: usage.total_tokens ?? promptTokens + completionTokens,
+		...(usage.prompt_tokens_details?.cached_tokens !== undefined && {
+			cachedTokens: usage.prompt_tokens_details.cached_tokens,
+		}),
+	};
+};
+
+export type OpenRouterReasoningField = { effort: ReasoningEffort } | { enabled: false };
+
+/**
+ * O OpenRouter normaliza raciocínio no objeto ANINHADO `reasoning`, que aceita
+ * `effort`, `max_tokens`, `enabled` e `exclude`.
+ *
+ * Dois pontos que já custaram caro:
+ * - O nível de topo aqui se chama **`xhigh`**. `max` é o nome na API NATIVA da
+ *   DeepSeek; mandar `max` para o OpenRouter é erro.
+ * - `minimal` NÃO é um effort aceito pelo catálogo do DeepSeek V4 (só `xhigh` e
+ *   `high`, com `mandatory: false`). Como `minimal` sempre quis dizer "não pense",
+ *   ele vira raciocínio DESLIGADO — que é permitido — em vez de uma string que
+ *   o provedor recusaria com 400.
+ */
+export const buildReasoningField = (effort: ReasoningEffort): OpenRouterReasoningField =>
+	effort === 'minimal' ? { enabled: false } : { effort };
+
+/** Quais campos opcionais ainda vão no corpo. Ver a degradação em `generateText`. */
+export interface OpenRouterBodyFlags {
+	includeReasoning: boolean;
+	includeJsonSchema: boolean;
+}
+
+const FULL_BODY: OpenRouterBodyFlags = { includeReasoning: true, includeJsonSchema: true };
+
+export const buildOpenRouterChatBody = (
+	request: TextRequest,
+	flags: OpenRouterBodyFlags = FULL_BODY,
+): Record<string, unknown> => {
+	const body: Record<string, unknown> = {
+		model: request.model,
+		messages: request.messages.map((message) => ({ role: message.role, content: message.content })),
+	};
+	if (request.temperature !== undefined) {
+		body.temperature = request.temperature;
+	}
+	if (request.maxTokens !== undefined) {
+		body.max_tokens = request.maxTokens;
+	}
+	if (request.responseFormat === 'json') {
+		body.response_format =
+			request.jsonSchema && flags.includeJsonSchema
+				? {
+						type: 'json_schema',
+						json_schema: { name: request.jsonSchema.name, schema: request.jsonSchema.schema, strict: true },
+					}
+				: { type: 'json_object' };
+	}
+	if (request.reasoningEffort && flags.includeReasoning) {
+		body.reasoning = buildReasoningField(request.reasoningEffort);
+	}
+	return body;
+};
+
+// ---------------------------------------------------------------------------
+// IMAGEM
+// ---------------------------------------------------------------------------
+
+interface ImageGenerationResponse {
+	created?: number;
+	data?: Array<{ b64_json?: string; media_type?: string; url?: string }>;
+}
+
+const dataUriFrom = (entry: { b64_json?: string; media_type?: string; url?: string }): string | null => {
+	if (entry.b64_json) {
+		return `data:${entry.media_type ?? 'image/png'};base64,${entry.b64_json}`;
+	}
+	// A rota dedicada documentada não devolve URL, mas alguns provedores por trás
+	// do roteador já devolveram; aceitar é grátis e evita uma falha boba.
+	if (entry.url) {
+		return entry.url;
+	}
+	return null;
+};
+
+// ---------------------------------------------------------------------------
+// VOZ
+// ---------------------------------------------------------------------------
+
+/**
+ * Direções que o contrato aceita mas que `POST /audio/speech` NÃO carrega.
+ *
+ * O schema da rota foi extraído dos erros de validação Zod do próprio OpenRouter
+ * (ela valida o corpo ANTES de autenticar): `model`, `input`, `voice` e
+ * `response_format` — nada de `instructions`, nada de `language`.
+ *
+ * Deliberadamente NÃO fundimos a direção de tom dentro do `input`: o modelo leria
+ * "fale com raiva contida" em voz alta no meio da narração. Entre entregar áudio
+ * corrompido e entregar áudio correto com a limitação declarada em voz alta no
+ * log e no campo `unsupportedDirectives` da resposta, escolhemos o segundo — o
+ * que não podia continuar era a direção sumir sem erro e sem aviso.
+ */
+export const unsupportedSpeechDirectives = (request: SpeechRequest): string[] => {
+	const dropped: string[] = [];
+	if (request.instructions?.trim()) {
+		dropped.push(`instructions="${request.instructions.trim()}"`);
+	}
+	if (request.language?.trim()) {
+		dropped.push(`language="${request.language.trim()}"`);
+	}
+	return dropped;
+};
+
+export interface OpenRouterOptions {
+	timeoutMs?: number;
+	retries?: number;
+	requestOverrides?: Partial<RequestOptions>;
+}
+
+export const createOpenRouterProvider = (
+	options: OpenRouterOptions = {},
+): TextProvider & ImageProvider & SpeechProvider & TranscriptionProvider => {
+	const base = PROVIDER_BASE_URLS.openRouter;
+
+	const requestOptions = (request: {
+		signal?: AbortSignal;
+		label?: string;
+	}): RequestOptions => ({
+		provider: PROVIDER,
+		signal: request.signal,
+		label: request.label,
+		...(options.timeoutMs !== undefined && { timeoutMs: options.timeoutMs }),
+		...(options.retries !== undefined && { retries: options.retries }),
+		...options.requestOverrides,
+	});
+
+	const callChat = async (
+		request: TextRequest,
+		credentials: ProviderCredentials,
+		flags: OpenRouterBodyFlags,
+	): Promise<ChatCompletionResponse> => {
+		const key = requireKey(credentials);
+		return fetchJson<ChatCompletionResponse>(
+			`${base}/chat/completions`,
+			{
+				method: 'POST',
+				headers: jsonHeaders(key),
+				body: JSON.stringify(buildOpenRouterChatBody(request, flags)),
+			},
+			requestOptions(request),
+		);
+	};
+
+	/**
+	 * Com o pivô, TODO o texto do jogo passa por aqui — então a degradação que só
+	 * existia no OpenCode Zen virou obrigatória: o primeiro modelo do catálogo que
+	 * recusar `reasoning` ou `json_schema` derrubaria a partida com um 400 seco.
+	 *
+	 * A degradação REMOVE o campo; ela nunca troca o nível de esforço. Descer de
+	 * `xhigh` para `medium` produziria outro 400, porque o DeepSeek V4 só declara
+	 * `xhigh` e `high` como efforts suportados.
+	 */
+	const generateText = async (
+		request: TextRequest,
+		credentials: ProviderCredentials,
+	): Promise<TextResponse> => {
+		const flags: OpenRouterBodyFlags = { includeReasoning: true, includeJsonSchema: true };
+		let payload: ChatCompletionResponse | null = null;
+
+		// Até 3 passagens: completa, sem schema, sem reasoning. Cada degradação
+		// acontece no máximo uma vez e só em resposta a um 400 específico.
+		for (let pass = 0; pass < 3 && payload === null; pass += 1) {
+			try {
+				payload = await callChat(request, credentials, flags);
+			} catch (error) {
+				if (!(error instanceof ProviderError)) {
+					throw error;
+				}
+				if (flags.includeJsonSchema && isJsonSchemaRejection(error)) {
+					console.warn('🤖 [OpenRouter] structured outputs recusado; repetindo com json_object.');
+					flags.includeJsonSchema = false;
+					continue;
+				}
+				if (flags.includeReasoning && isReasoningRejection(error)) {
+					console.warn('🤖 [OpenRouter] reasoning recusado; repetindo sem o campo.');
+					flags.includeReasoning = false;
+					continue;
+				}
+				throw error;
+			}
+		}
+
+		const choice = payload?.choices?.[0];
+		return {
+			text: choice?.message?.content ?? null,
+			reasoning: choice?.message?.reasoning ?? choice?.message?.reasoning_content ?? null,
+			usage: mapUsage(payload?.usage),
+			model: payload?.model ?? request.model,
+			provider: PROVIDER,
+		};
+	};
+
+	const validateCredential = async (credentials: ProviderCredentials): Promise<boolean> => {
+		const key = credentials.openrouter?.trim();
+		if (!key) {
+			return false;
+		}
+		try {
+			await fetchJson<{ data?: unknown }>(
+				`${base}/key`,
+				{ method: 'GET', headers: jsonHeaders(key) },
+				{ provider: PROVIDER, retries: 0, ...options.requestOverrides },
+			);
+			return true;
+		} catch (error) {
+			if (error instanceof ProviderError && error.kind === 'invalid_key') {
+				return false;
+			}
+			throw error;
+		}
+	};
+
+	/**
+	 * Caminho de reserva: pedir a imagem pelo `/chat/completions` com
+	 * `modalities: ['image','text']`. Só é acionado se a rota dedicada responder
+	 * 404/`unsupported`, o que hoje não acontece — mas custa pouco e protege o app
+	 * de uma mudança de rota do lado do OpenRouter.
+	 */
+	const generateImageViaChat = async (
+		request: ImageRequest,
+		key: string,
+	): Promise<ImageResponse> => {
+		const payload = await fetchJson<ChatCompletionResponse>(
+			`${base}/chat/completions`,
+			{
+				method: 'POST',
+				headers: jsonHeaders(key),
+				body: JSON.stringify({
+					model: request.model,
+					messages: [{ role: 'user', content: request.prompt }],
+					modalities: ['image', 'text'],
+				}),
+			},
+			requestOptions(request),
+		);
+		const url = payload.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+		if (!url) {
+			throw new ProviderError({
+				kind: 'bad_response',
+				message: `[openrouter] ${request.model} não devolveu imagem no /chat/completions`,
+				provider: PROVIDER,
+				retryable: false,
+			});
+		}
+		return { dataUri: url, model: request.model, provider: PROVIDER };
+	};
+
+	const generateImage = async (
+		request: ImageRequest,
+		credentials: ProviderCredentials,
+	): Promise<ImageResponse> => {
+		const key = requireKey(credentials);
+
+		let payload: ImageGenerationResponse;
+		try {
+			payload = await fetchJson<ImageGenerationResponse>(
+				`${base}/images/generations`,
+				{
+					method: 'POST',
+					headers: jsonHeaders(key),
+					body: JSON.stringify({
+						model: request.model,
+						prompt: request.prompt,
+						n: 1,
+						aspect_ratio: ASPECT_RATIOS[request.aspect],
+					}),
+				},
+				requestOptions(request),
+			);
+		} catch (error) {
+			if (error instanceof ProviderError && error.kind === 'unsupported') {
+				console.warn('🖼️ [OpenRouter] rota dedicada indisponível; tentando /chat/completions.');
+				return generateImageViaChat(request, key);
+			}
+			throw error;
+		}
+
+		const dataUri = payload.data?.map(dataUriFrom).find((value): value is string => Boolean(value));
+		if (!dataUri) {
+			throw new ProviderError({
+				kind: 'bad_response',
+				message: `[openrouter] ${request.model} respondeu sem b64_json utilizável`,
+				provider: PROVIDER,
+				retryable: false,
+			});
+		}
+
+		return { dataUri, model: request.model, provider: PROVIDER };
+	};
+
+	const synthesizeSpeech = async (
+		request: SpeechRequest,
+		credentials: ProviderCredentials,
+	): Promise<SpeechResponse> => {
+		const key = requireKey(credentials);
+
+		// A rota valida o corpo antes de autenticar, e o erro Zod expôs o schema
+		// inteiro: só `model`, `input`, `voice` e `response_format`. Qualquer campo
+		// extra é recusado — por isso as direções saem em aviso, não no corpo.
+		const dropped = unsupportedSpeechDirectives(request);
+		if (dropped.length > 0) {
+			console.warn(
+				`🔊 [OpenRouter] /audio/speech não aceita estes campos e eles NÃO foram aplicados: ${dropped.join(', ')}. ` +
+					'A rota só recebe model, input, voice e response_format.',
+			);
+		}
+
+		const withDirectives = <T extends SpeechResponse>(response: T): T =>
+			dropped.length > 0 ? { ...response, unsupportedDirectives: dropped } : response;
+
+		return fetchAndRead(
+			`${base}/audio/speech`,
+			{
+				method: 'POST',
+				headers: jsonHeaders(key),
+				body: JSON.stringify({
+					model: request.model,
+					input: request.text,
+					voice: request.voice,
+					response_format: 'mp3',
+				}),
+			},
+			requestOptions(request),
+			async (response) => {
+				// A rota devolve bytestream cru. Alguns gateways intermediários devolvem
+				// JSON com base64; aceitamos os dois para não quebrar por causa disso.
+				const contentType = response.headers?.get?.('content-type') ?? '';
+				if (contentType.includes('application/json')) {
+					const payload = (await response.json()) as { audio?: string; data?: string; b64_json?: string };
+					const audioBase64 = payload.audio ?? payload.data ?? payload.b64_json;
+					if (!audioBase64) {
+						throw new ProviderError({
+							kind: 'bad_response',
+							message: `[openrouter] ${request.model} respondeu JSON sem áudio em base64`,
+							provider: PROVIDER,
+							retryable: false,
+						});
+					}
+					return withDirectives({ audioBase64, mimeType: 'audio/mpeg', model: request.model, provider: PROVIDER });
+				}
+
+				const buffer = await response.arrayBuffer();
+				if (!buffer || buffer.byteLength === 0) {
+					throw new ProviderError({
+						kind: 'bad_response',
+						message: `[openrouter] ${request.model} devolveu áudio vazio`,
+						provider: PROVIDER,
+						retryable: false,
+					});
+				}
+
+				return withDirectives({
+					audioBase64: arrayBufferToBase64(buffer),
+					mimeType: 'audio/mpeg',
+					model: request.model,
+					provider: PROVIDER,
+				});
+			},
+		);
+	};
+
+	const transcribe = async (
+		request: TranscriptionRequest,
+		credentials: ProviderCredentials,
+	): Promise<TranscriptionResponse> => {
+		const key = requireKey(credentials);
+		const form = new FormData();
+		const fileName = request.audio.type.includes('mp3') || request.audio.type.includes('mpeg')
+			? 'audio.mp3'
+			: 'audio.webm';
+		form.append('file', request.audio, fileName);
+		form.append('model', request.model);
+		if (request.language) {
+			form.append('language', request.language);
+		}
+
+		const payload = await fetchJson<{ text?: string }>(
+			`${base}/audio/transcriptions`,
+			{ method: 'POST', headers: multipartHeaders(key), body: form },
+			requestOptions(request),
+		);
+
+		if (typeof payload.text !== 'string') {
+			throw new ProviderError({
+				kind: 'bad_response',
+				message: `[openrouter] transcrição sem campo "text"`,
+				provider: PROVIDER,
+				retryable: false,
+			});
+		}
+
+		return { text: payload.text, model: request.model, provider: PROVIDER };
+	};
+
+	const listVoices = (): readonly string[] => OPENROUTER_VOICES;
+
+	return { id: PROVIDER, generateText, validateCredential, generateImage, synthesizeSpeech, listVoices, transcribe };
+};
+
+/** Instância padrão usada pelo roteador. */
+export const openRouterProvider = createOpenRouterProvider();

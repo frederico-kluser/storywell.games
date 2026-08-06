@@ -7,25 +7,34 @@
  * implementações (`opencodeZen`, `openRouter`, `webSpeech`) e os consumidores
  * (`services/ai/*`) evoluem de forma independente.
  *
- * Divisão de responsabilidade entre provedores (verificada empiricamente):
- * - **OpenCode Zen** (`https://opencode.ai/zen/v1`) — TEXTO apenas. As rotas
- *   `/images/generations`, `/audio/speech` e `/audio/transcriptions` retornam 404;
- *   o catálogo `/v1/models` não expõe nenhum modelo de imagem, áudio ou embedding.
- * - **OpenRouter** (`https://openrouter.ai/api/v1`) — IMAGEM e VOZ.
+ * Divisão de responsabilidade entre provedores:
+ * - **OpenRouter** (`https://openrouter.ai/api/v1`) — provedor ÚNICO e obrigatório:
+ *   TEXTO, IMAGEM, VOZ e TRANSCRIÇÃO. Uma chave só cobre o jogo inteiro.
+ * - **OpenCode Zen** (`https://opencode.ai/zen/v1`) — alternativa OPCIONAL, e só
+ *   para TEXTO. As rotas `/images/generations`, `/audio/speech` e
+ *   `/audio/transcriptions` retornam 404 e o catálogo `/v1/models` não expõe
+ *   nenhum modelo de imagem, áudio ou embedding (verificado empiricamente).
  * - **Web Speech API** — fallback de voz nativo do browser, sem chave e sem custo.
  */
 
 /**
  * Esforço de raciocínio pedido ao modelo.
  *
- * Mapeamento para a API nativa da DeepSeek: `xhigh` ↔ `reasoning_effort: 'max'`,
- * `minimal` ↔ raciocínio desligado. O OpenRouter aceita estes valores diretamente
- * no campo normalizado `reasoning.effort`.
+ * No OpenRouter o nível de topo se chama `xhigh` e vai no objeto aninhado
+ * `reasoning: { effort }`; `minimal` vira raciocínio DESLIGADO
+ * (`reasoning: { enabled: false }`), porque não é um effort aceito pelo catálogo
+ * do DeepSeek V4 — que declara só `xhigh` e `high`, com `mandatory: false`.
+ *
+ * O nome `max` pertence à API NATIVA da DeepSeek, não ao OpenRouter.
  */
 export type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 
-/** Provedores suportados. */
-export type ProviderId = 'opencode-zen' | 'openrouter' | 'web-speech';
+/**
+ * Provedores suportados. `openrouter` é o padrão de TODAS as capacidades;
+ * `opencode-zen` é uma alternativa opcional de texto; `web-speech` é o fallback
+ * de voz sem chave.
+ */
+export type ProviderId = 'openrouter' | 'opencode-zen' | 'web-speech';
 
 /** Capacidades que um provedor pode oferecer. */
 export type ProviderCapability = 'text' | 'image' | 'speech' | 'transcription';
@@ -41,12 +50,13 @@ export interface ChatMessageInput {
 /**
  * Credenciais fornecidas pelo usuário na tela inicial.
  *
- * `opencode` é a chave PRINCIPAL (texto). `openrouter` habilita imagem e voz;
- * sem ela o app degrada graciosamente (imagem desabilitada, voz via Web Speech).
+ * `openrouter` é a chave PRINCIPAL e ÚNICA: texto, imagem, voz e transcrição
+ * saem todos por ela. `opencode` é OPCIONAL e só existe para quem quiser rotear
+ * o texto pelo OpenCode Zen; nenhum caminho do jogo depende dela.
  */
 export interface ProviderCredentials {
-	opencode: string;
-	openrouter?: string;
+	openrouter: string;
+	opencode?: string;
 }
 
 export interface TextRequest {
@@ -118,6 +128,12 @@ export interface SpeechResponse {
 	mimeType: string;
 	model: string;
 	provider: ProviderId;
+	/**
+	 * Direções pedidas que o provedor NÃO conseguiu aplicar (ex.: tom de voz numa
+	 * rota que não tem o campo). Presente só quando algo foi descartado — assim a
+	 * limitação fica visível para o chamador, e não só no log.
+	 */
+	unsupportedDirectives?: readonly string[];
 }
 
 export interface TranscriptionRequest {

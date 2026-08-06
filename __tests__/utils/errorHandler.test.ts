@@ -308,3 +308,81 @@ describe('errorHandler', () => {
     });
   });
 });
+
+describe('errorHandler — formatos dos provedores atuais', () => {
+  const { ProviderError } = require('../../services/providers/contracts');
+  const { parseOpenAIError, parseProviderFailure, isRecoverableError, isQuotaError } = require('../../utils/errorHandler');
+
+  describe('ProviderError (já classificado pela camada de provedores)', () => {
+    const make = (kind: string, retryable = false) =>
+      new ProviderError({ kind, message: `[opencode-zen] ${kind}`, provider: 'opencode-zen', retryable });
+
+    it.each([
+      ['invalid_key', 'invalid_key'],
+      ['insufficient_quota', 'insufficient_quota'],
+      ['rate_limit', 'rate_limit'],
+      ['network', 'network'],
+      ['timeout', 'network'],
+      ['aborted', 'generic'],
+      ['content_policy', 'generic'],
+      ['bad_response', 'generic'],
+      ['unsupported', 'generic'],
+      ['unknown', 'generic'],
+    ])('mapeia kind %s para errorType %s', (kind, expected) => {
+      expect(parseOpenAIError(make(kind)).errorType).toBe(expected);
+    });
+
+    it('usa o campo retryable do próprio erro em isRecoverableError', () => {
+      expect(isRecoverableError(make('rate_limit', true))).toBe(true);
+      expect(isRecoverableError(make('bad_response', false))).toBe(false);
+      // Mesmo um kind que a UI trata como genérico pode ser retentável.
+      expect(isRecoverableError(make('unknown', true))).toBe(true);
+    });
+  });
+
+  describe('formato do OpenCode Zen', () => {
+    it('reconhece AuthError como chave inválida', () => {
+      const error = { type: 'error', error: { type: 'AuthError', message: 'Invalid API key.' } };
+      expect(parseOpenAIError(error)).toEqual({ errorType: 'invalid_key', message: 'Invalid API key.' });
+    });
+
+    it('não confunde outro tipo de erro do Zen com chave inválida', () => {
+      const error = { type: 'error', error: { type: 'SomethingElse', message: 'algo' } };
+      expect(parseOpenAIError(error).errorType).toBe('generic');
+    });
+  });
+
+  describe('formato do OpenRouter (code numérico)', () => {
+    it('trata code 401 no corpo como chave inválida', () => {
+      const error = { error: { message: 'User not found.', code: 401 } };
+      expect(parseOpenAIError(error)).toEqual({ errorType: 'invalid_key', message: 'User not found.' });
+    });
+
+    it('trata code 402 como quota esgotada', () => {
+      const error = { error: { message: 'Insufficient credits', code: 402 } };
+      expect(parseOpenAIError(error).errorType).toBe('insufficient_quota');
+      expect(isQuotaError(error)).toBe(true);
+    });
+
+    it('trata code 429 como limite de taxa', () => {
+      const error = { error: { message: 'Too many requests', code: 429 } };
+      expect(parseOpenAIError(error).errorType).toBe('rate_limit');
+      expect(isRecoverableError(error)).toBe(true);
+    });
+
+    it('trata code 502 como rede', () => {
+      expect(parseOpenAIError({ error: { message: 'Bad gateway', code: 502 } }).errorType).toBe('network');
+    });
+
+    it('erro de validação Zod cai em generic', () => {
+      const error = { success: false, error: { name: 'ZodError', message: 'campo faltando' } };
+      expect(parseOpenAIError(error).errorType).toBe('generic');
+    });
+  });
+
+  describe('parseProviderFailure', () => {
+    it('é o mesmo classificador, com nome honesto', () => {
+      expect(parseProviderFailure).toBe(parseOpenAIError);
+    });
+  });
+});
