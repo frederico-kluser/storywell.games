@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Background: deep purple book-shaped rounded rect -->
+  <rect x="4" y="4" width="56" height="56" rx="8" ry="8" fill="#4C1D95"/>
+  <!-- Book pages (white rectangles with slight gap) -->
+  <rect x="14" y="16" width="28" height="36" rx="2" ry="2" fill="#F5F3FF"/>
+  <rect x="18" y="12" width="28" height="36" rx="2" ry="2" fill="#EDE9FE"/>
+  <!-- Book spine line -->
+  <line x1="20" y1="12" x2="20" y2="48" stroke="#8B5CF6" stroke-width="1.5"/>
+  <!-- Text lines on the page -->
+  <rect x="24" y="20" width="18" height="2" rx="1" fill="#A78BFA"/>
+  <rect x="24" y="26" width="14" height="2" rx="1" fill="#C4B5FD"/>
+  <rect x="24" y="32" width="16" height="2" rx="1" fill="#A78BFA"/>
+  <rect x="24" y="38" width="10" height="2" rx="1" fill="#C4B5FD"/>
+  <!-- Bookmark ribbon hanging from bottom -->
+  <path d="M28 48 L28 58 L32 54 L36 58 L36 48 Z" fill="#7C3AED"/>
+</svg>

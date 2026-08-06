@@ -4,6 +4,7 @@ import App from './App';
 import { ThemeColorsProvider } from './hooks/useThemeColors';
 import { ClickSoundProvider } from './hooks/useClickSound';
 import { ApiKeyProvider } from './contexts';
+import './src/index.css';
 import { version } from './package.json';
 
 // Set document title with version

@@ -1,6 +1,7 @@
 import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 /**
  * Agrupa dependencias de terceiros em chunks estaveis.
@@ -56,7 +57,7 @@ export default defineConfig({
 		// que e uma decisao consciente em vez de um default silencioso.
 		host: 'localhost',
 	},
-	plugins: [react()],
+	plugins: [react(), tailwindcss()],
 	resolve: {
 		alias: {
 			'@': path.resolve(__dirname, '.'),
