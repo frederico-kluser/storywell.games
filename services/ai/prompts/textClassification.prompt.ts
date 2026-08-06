@@ -32,7 +32,7 @@
 
 import { GameState, Language, Character, Location } from '../../../types';
 import { getLanguageName } from '../../../i18n/locales';
-import { getRecentMessagesForPrompt } from './helpers';
+import { getNarrativeWindow, SIDE_TASK_RECENT_MESSAGES } from './helpers';
 
 /**
  * Parâmetros necessários para construir o prompt de classificação de texto.
@@ -132,7 +132,7 @@ export function buildTextClassificationPrompt({
     gameState.characters[gameState.playerCharacterId];
   const currentLocation: Location | undefined =
     gameState.locations[gameState.currentLocationId];
-  const recentMessages = getRecentMessagesForPrompt(gameState.messages);
+  const recentMessages = getNarrativeWindow(gameState.messages, SIDE_TASK_RECENT_MESSAGES).ordered;
   const playerName = player?.name || 'The adventurer';
 
   // Formatar mensagens recentes para contexto

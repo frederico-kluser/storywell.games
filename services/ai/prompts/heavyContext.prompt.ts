@@ -152,9 +152,13 @@ export interface HeavyContextResponse {
  * - Comparar com o contexto atual
  *
  * **2. Determinar Necessidade de Atualização:**
- * - Ser conservador - só atualizar quando há mudanças significativas
- * - Eventos triviais NÃO devem disparar atualização
- * - Mudanças de missão, novos perigos, revelações importantes SIM
+ * - Onda 2: a regra "seja conservador, eventos triviais não atualizam" está
+ *   **revogada**. Ela congelava a missão — o Mestre do turno seguinte recebia o
+ *   mesmo estado e nenhum sinal de estagnação, e respondia com mais conversa.
+ * - `shouldUpdate=true` é OBRIGATÓRIO quando: uma cena fecha, um relógio anda,
+ *   uma promessa é feita ou quebrada, um item de missão troca de mãos, um NPC
+ *   muda de postura, ou aparece algo da lista "nunca descartar"
+ * - Conservadorismo se aplica a INVENTAR FATOS DO MUNDO, não a consequências
  *
  * **3. Atualizar Campos Apropriadamente:**
  * - mainMission: Objetivo macro ou arco de campanha (pode ser longo)
@@ -202,7 +206,8 @@ export interface HeavyContextResponse {
  *   },
  *   language: 'pt'
  * });
- * // NÃO deve atualizar - evento trivial
+ * // NÃO atualiza: nenhuma promessa, dívida, mudança de postura ou relógio.
+ * // Se a mesma cena tivesse produzido uma exigência do taverneiro, atualizaria.
  * ```
  */
 export function buildHeavyContextPrompt({
@@ -317,10 +322,50 @@ Determine the current scene's tension level:
 | calm | Safe moments, character bonding, recovery |
 | release | After climax, resolution, reflection |
 
-## Step 4: Decide on Updates
-- Set shouldUpdate=true ONLY if something meaningful changed
-- Be conservative - trivial events should NOT trigger updates
+## Step 4: Decide on Updates (this REPLACES any blanket "be conservative" rule)
+Conservatism applies to FACTS ABOUT THE WORLD only — do not invent lore. It does NOT apply to
+consequences. You MUST set shouldUpdate=true whenever ANY of these happened:
+- a scene closed;
+- a clock advanced or filled;
+- a promise, debt or oath was made, paid or broken;
+- a quest item changed hands;
+- an NPC changed stance — refused, demanded, left, turned hostile, opened up;
+- anything in the NEVER DISCARD list below appeared.
+
+"Casual conversation" is NOT a category. Either the conversation produced one of those events, or
+it should not have happened. A turn where the mission looks frozen is a turn that FREEZES THE
+MISSION: the Game Master then sees no signal of stagnation and answers with more conversation.
+Do not be the source of that loop.
 </instructions>
+
+<memory_rules>
+# What Must Be Remembered
+
+## Never discard (these survive every summarization and every item cap)
+- PROMISES AND DEBTS: what the player swore, owes or agreed to, and to whom.
+- PROPER NAMES: every person, place and organization ever spoken aloud.
+- INJURIES AND MARKS: severe damage, scars, curses.
+- REVEALED SECRETS: what the player learned, and who knows they learned it.
+- BETRAYALS AND FAVORS: who they wronged, who helped them, who saw what.
+- UNIQUE OBJECTS: quest items, keys, evidence, heirlooms.
+- DEATHS: who died, why, and who knows.
+- ARC CLOCKS: name, filled, segments, payoff.
+Tag them in importantNotes as [DEBT], [MARK], [SECRET], [DEATH].
+
+## Safe to forget
+Already-rendered scenery prose; lines carrying no demand, promise or new fact; scenes closed with
+no consequence applied; removed grid elements; sensory detail; options the player did not pick.
+
+## Closed-scene summary (this replaces the scene's messages in context)
+[SCENE <kind> @ <place>] <what was decided>.
+[COST] <what was lost or spent>.
+[PENDING] <what is owed, open or looming>.
+
+Rules: max 25 words per line, omit empty lines, no adjectives, no prose. Write the CONSEQUENCE,
+not the event. Always use proper names — never "the NPC", "the man", "he".
+BAD:  Talked to the blacksmith about the key.
+GOOD: [SCENE dialogue @ Forge] Bram demands the captain's badge for the key. [PENDING] Deadline: evening bell.
+</memory_rules>
 
 <change_format>
 # Heavy Context Changes
@@ -369,7 +414,9 @@ If nothing changed: { "shouldUpdate": false, "pacingAnalysis": { "currentLevel":
 </output_format>
 
 <reminder>
-- Be CONSERVATIVE with updates - only flag shouldUpdate=true for genuine changes
+- A closed scene, a moved clock, a promise, an item changing hands or an NPC changing stance
+  ALWAYS means shouldUpdate=true. Silence there is what freezes the mission.
+- Do not invent world facts that nobody established. That is the only thing to be conservative about.
 - ALWAYS include pacingAnalysis to help maintain good story rhythm
 - Only track narrative threads significant enough for future payoff
 - Omit unchanged sections from the changes object

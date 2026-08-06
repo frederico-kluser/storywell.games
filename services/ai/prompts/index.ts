@@ -102,7 +102,9 @@ export {
 export {
   buildGameMasterPrompt,
   gmResponseSchema,
+  deriveScenePressure,
   type GameMasterPromptParams,
+  type ScenePressure,
 } from './gameMaster.prompt';
 
 // =============================================================================
@@ -230,6 +232,7 @@ export {
   customActionAnalysisSchema,
   type CustomActionAnalysisParams,
   type CustomActionAnalysisResponse,
+  type CustomActionRuling,
 } from './customActionAnalysis.prompt';
 
 // =============================================================================
