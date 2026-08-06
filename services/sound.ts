@@ -7,6 +7,11 @@
  * - Interrupting previous sounds on rapid clicks
  * - Touch device support
  *
+ * The AudioContext is NOT created until the first user gesture
+ * (click, touchstart, or keydown), complying with browser
+ * autoplay policies. Call init() early to register the gesture
+ * listener; preload() calls enqueue until the context is live.
+ *
  * @module services/sound
  */
 
@@ -15,15 +20,26 @@ type SoundBuffer = {
 	lastSource: AudioBufferSourceNode | null;
 };
 
+type PendingPreload = {
+	name: string;
+	url: string;
+};
+
 class SoundService {
 	private audioContext: AudioContext | null = null;
 	private sounds: Map<string, SoundBuffer> = new Map();
 	private initialized = false;
 	private initPromise: Promise<void> | null = null;
+	private gestureListenerRegistered = false;
+	private gestureHandler: (() => void) | null = null;
+	private pendingPreloads: PendingPreload[] = [];
+	private contextCreationPromise: Promise<void> | null = null;
 
 	/**
-	 * Initialize the AudioContext.
-	 * Must be called after user interaction due to browser autoplay policies.
+	 * Schedule AudioContext creation for the first user gesture.
+	 * Safe to call any number of times — no-op once scheduled.
+	 * The actual AudioContext is only created inside a click /
+	 * touchstart / keydown handler.
 	 */
 	async init(): Promise<void> {
 		if (this.initialized) return;
@@ -38,8 +54,66 @@ class SoundService {
 
 	private async _doInit(): Promise<void> {
 		try {
-			// Create AudioContext (with webkit prefix fallback for Safari)
-			const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+			this._registerGestureListener();
+			this.initialized = true;
+			console.log('[SoundService] Init scheduled — waiting for user gesture to create AudioContext');
+		} catch (error) {
+			console.error('[SoundService] Failed to schedule init:', error);
+		}
+	}
+
+	/**
+	 * Register one-time listeners for the common first-interaction
+	 * events. The first one to fire creates the AudioContext and
+	 * tears down the other listeners.
+	 */
+	private _registerGestureListener(): void {
+		if (this.gestureListenerRegistered) return;
+		this.gestureListenerRegistered = true;
+
+		this.gestureHandler = () => {
+			this._removeGestureListeners();
+			this._createAudioContext();
+		};
+
+		const events: Array<keyof HTMLElementEventMap> = ['click', 'touchstart', 'keydown'];
+		events.forEach((event) => {
+			document.addEventListener(event, this.gestureHandler!, { once: true });
+		});
+	}
+
+	/**
+	 * Remove gesture listeners that haven't fired yet.
+	 * Called automatically after the first gesture, or by teardown().
+	 */
+	private _removeGestureListeners(): void {
+		if (this.gestureHandler) {
+			document.removeEventListener('click', this.gestureHandler);
+			document.removeEventListener('touchstart', this.gestureHandler);
+			document.removeEventListener('keydown', this.gestureHandler);
+			this.gestureHandler = null;
+		}
+		this.gestureListenerRegistered = false;
+	}
+
+	/**
+	 * Create the AudioContext, resume it if suspended, and process
+	 * any preloads that were enqueued before the context existed.
+	 * Idempotent — safe to call multiple times.
+	 */
+	private async _createAudioContext(): Promise<void> {
+		if (this.audioContext) return;
+		if (this.contextCreationPromise) return this.contextCreationPromise;
+
+		this.contextCreationPromise = this._doCreateAudioContext();
+		return this.contextCreationPromise;
+	}
+
+	private async _doCreateAudioContext(): Promise<void> {
+		try {
+			const AudioContextClass =
+				window.AudioContext ||
+				(window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
 
 			if (!AudioContextClass) {
 				console.warn('[SoundService] Web Audio API not supported');
@@ -48,32 +122,64 @@ class SoundService {
 
 			this.audioContext = new AudioContextClass();
 
-			// Resume context if suspended (required by some browsers)
 			if (this.audioContext.state === 'suspended') {
 				await this.audioContext.resume();
 			}
 
-			this.initialized = true;
-			console.log('[SoundService] Initialized successfully');
+			console.log('[SoundService] AudioContext created and resumed');
+
+			// Process any preloads that were queued before the context existed
+			const queued = this.pendingPreloads.splice(0);
+			for (const { name, url } of queued) {
+				await this._doPreload(name, url);
+			}
 		} catch (error) {
-			console.error('[SoundService] Failed to initialize:', error);
+			console.error('[SoundService] Failed to create AudioContext:', error);
+		} finally {
+			this.contextCreationPromise = null;
 		}
 	}
 
 	/**
+	 * Explicitly ensure the AudioContext exists.
+	 * Call this from within a user-gesture handler when you know
+	 * the gesture has already occurred (e.g. inside a click handler
+	 * that fires after the one registered by init()).
+	 */
+	async ensureContext(): Promise<void> {
+		await this._createAudioContext();
+	}
+
+	/**
 	 * Pre-load a sound file into memory for instant playback.
+	 *
+	 * If the AudioContext hasn't been created yet (no user gesture
+	 * has occurred), the preload is enqueued and will be processed
+	 * automatically once the context is created.
+	 *
 	 * @param name - Identifier for the sound
 	 * @param url - URL or path to the audio file
 	 */
 	async preload(name: string, url: string): Promise<void> {
 		if (!this.audioContext) {
-			await this.init();
-		}
+			// Enqueue for when the context becomes available
+			// Avoid duplicates by removing any previous entry for the same name
+			this.pendingPreloads = this.pendingPreloads.filter((p) => p.name !== name);
+			this.pendingPreloads.push({ name, url });
 
-		if (!this.audioContext) {
-			console.warn('[SoundService] Cannot preload - AudioContext not available');
+			// Make sure the gesture listener is registered
+			await this.init();
 			return;
 		}
+
+		await this._doPreload(name, url);
+	}
+
+	/**
+	 * Internal: execute the actual fetch + decode for a sound.
+	 */
+	private async _doPreload(name: string, url: string): Promise<void> {
+		if (!this.audioContext) return;
 
 		try {
 			const response = await fetch(url);
@@ -163,10 +269,15 @@ class SoundService {
 	}
 
 	/**
-	 * Resume AudioContext if it was suspended.
-	 * Call this on user interaction if sounds aren't playing.
+	 * Resume AudioContext, or create it on-demand if it hasn't been
+	 * created yet. Call this inside a user-gesture handler (e.g.
+	 * pointerdown / click) when you need sounds to play.
 	 */
 	async resume(): Promise<void> {
+		if (!this.audioContext) {
+			await this._createAudioContext();
+		}
+
 		if (this.audioContext?.state === 'suspended') {
 			await this.audioContext.resume();
 		}
@@ -187,8 +298,11 @@ class SoundService {
 	}
 
 	/**
-	 * Tears down the service: stops all active sources, clears buffers, and closes the AudioContext.
-	 * Call this when the app is unloading or the service is no longer needed.
+	 * Tears down the service: stops all active sources, clears
+	 * buffers and pending preloads, closes the AudioContext, and
+	 * removes any gesture listeners that haven't fired yet.
+	 * Call this when the app is unloading or the service is no
+	 * longer needed.
 	 */
 	async teardown(): Promise<void> {
 		this.sounds.forEach((sound) => {
@@ -202,6 +316,7 @@ class SoundService {
 			}
 		});
 		this.sounds.clear();
+		this.pendingPreloads = [];
 
 		if (this.audioContext) {
 			try {
@@ -214,6 +329,8 @@ class SoundService {
 
 		this.initialized = false;
 		this.initPromise = null;
+		this._removeGestureListeners();
+		this.contextCreationPromise = null;
 	}
 }
 
