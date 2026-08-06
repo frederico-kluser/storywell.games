@@ -481,14 +481,14 @@ ${schemaInstruction}`,
 			)
 		: Promise.resolve<GridSeedResponse | undefined>(undefined);
 
-	const avatarPromise = playerSheetPromise.then(async (player) => {
-		if (!generateAvatar) return undefined;
+	const avatarPromise = generateAvatar
+			? (async () => {
 		const start = Date.now();
 		try {
 			const avatar = await generateAvatar({
-				name: player.name || config.playerName,
-				description: player.avatarPrompt || player.description || config.playerDesc,
-				prompt: player.avatarPrompt,
+				name: config.playerName,
+				description: config.playerDesc,
+				prompt: config.playerDesc,
 			});
 			telemetry.push({ phase: 'avatar', model: IMAGE_MODEL_CHAIN[0], durationMs: Date.now() - start, success: true });
 			return avatar;
@@ -502,7 +502,8 @@ ${schemaInstruction}`,
 			});
 			return undefined;
 		}
-	});
+		})()
+	: Promise.resolve(undefined);
 
 	const [startingLocation, playerSheet, npcResponse, narration, questHooks, gridSeedRaw, avatarBase64] =
 		await Promise.all([
