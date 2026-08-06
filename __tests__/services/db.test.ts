@@ -495,7 +495,9 @@ describe('dbService', () => {
       const exported = await dbService.exportGame(gameState.id);
 
       expect(exported).toBeDefined();
-      expect(exported?.version).toBe(2);
+      // B4: EXPORT_VERSION 2 -> 3, quando o pacote passou a levar `memories` e
+      // `locationSnapshots`. Um export v2 continua importavel (ver dbMigration.test.ts).
+      expect(exported?.version).toBe(3);
       expect(exported?.exportedAt).toBeDefined();
       expect(exported?.game.id).toBe(gameState.id);
     });
