@@ -59,6 +59,13 @@ export const COMBAT_CLOCK_SEGMENTS = 4;
 /** `position` e `time` são as duas apostas sempre verdadeiras numa briga. */
 export const DEFAULT_STAKES: readonly [CombatStake, CombatStake] = ['position', 'time'];
 
+/**
+ * As cinco apostas válidas de `CombatStake` (§S2.2), como lista de runtime: o modelo
+ * responde `json_object` sem schema imposto (§0.4), então o valor declarado precisa
+ * ser verificado aqui — o tipo não sobrevive ao parse da resposta.
+ */
+const COMBAT_STAKE_VALUES: readonly CombatStake[] = ['position', 'resource', 'time', 'bond', 'objective'];
+
 export interface CombatDefaultLabels {
 	victoryConditions: [string, string];
 	defeatCondition: string;
@@ -298,6 +305,37 @@ export interface CreateCombatStateParams {
 	labels?: Partial<CombatDefaultLabels>;
 }
 
+/** Declaração de texto só vale se for string com conteúdo — whitespace é declaração ausente. */
+function declaredText(value: unknown): string | undefined {
+	if (typeof value !== 'string' || value.trim().length === 0) return undefined;
+	return value;
+}
+
+/** Aposta declarada só vale se estiver no enum de `CombatStake`; eixo inventado é declaração inválida. */
+function declaredStake(value: unknown): CombatStake | undefined {
+	return COMBAT_STAKE_VALUES.find((stake) => stake === value);
+}
+
+/**
+ * Repara uma declaração de DOIS slots vinda do modelo.
+ *
+ * O contrato de `CombatState` promete as duas entradas obrigatórias e nunca
+ * `undefined` (`types.ts` L1042-1073), porque o bloco `<combat>` de §S2.5 interpola
+ * `STAKES: ${stakeA} and ${stakeB}` / `WIN IF: ${victoryA} — or — ${victoryB}` sem
+ * guarda. Slots utilizáveis são preservados **como vieram** (valor válido não é
+ * normalizado); slot ausente (array curto), vazio, whitespace ou de tipo inválido cai
+ * no padrão do motor. A corrupção chega em runtime porque a resposta do Mestre é
+ * `response_format: json_object`, sem JSON Schema (§0.4).
+ */
+function repairDeclarations<T>(
+	declared: unknown,
+	fallback: readonly [T, T],
+	accept: (value: unknown) => T | undefined
+): [T, T] {
+	const slots: readonly unknown[] = Array.isArray(declared) ? declared : [];
+	return [accept(slots[0]) ?? fallback[0], accept(slots[1]) ?? fallback[1]];
+}
+
 /**
  * Cria o `CombatState` **já com apostas e condições preenchidas**. O motor jamais
  * bloqueia a abertura de um combate esperando uma declaração do modelo: sem
@@ -314,12 +352,9 @@ export function createCombatState(params: CreateCombatStateParams): CombatState 
 		lastHitId: params.lastHitId,
 	});
 
-	const stakes: [CombatStake, CombatStake] = params.stakes
-		? [params.stakes[0], params.stakes[1]]
-		: [DEFAULT_STAKES[0], DEFAULT_STAKES[1]];
-	const victoryConditions: [string, string] = params.victoryConditions
-		? [params.victoryConditions[0], params.victoryConditions[1]]
-		: [labels.victoryConditions[0], labels.victoryConditions[1]];
+	const stakes = repairDeclarations(params.stakes, DEFAULT_STAKES, declaredStake);
+	const victoryConditions = repairDeclarations(params.victoryConditions, labels.victoryConditions, declaredText);
+	const defeatCondition = declaredText(params.defeatCondition) ?? labels.defeatCondition;
 
 	return {
 		sceneId: params.sceneId,
@@ -332,7 +367,7 @@ export function createCombatState(params: CreateCombatStateParams): CombatState 
 		broken: computeBroken({ hostiles, escalation }),
 		stakes,
 		victoryConditions,
-		defeatCondition: params.defeatCondition ?? labels.defeatCondition,
+		defeatCondition,
 	};
 }
 

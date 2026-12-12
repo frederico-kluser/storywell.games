@@ -8,6 +8,7 @@
  */
 
 import type { CombatantSnapshot } from '../../../services/game/combat';
+import type { CombatStake } from '../../../types';
 import {
 	COMBAT_HARD_LIMIT,
 	DECISION_BEAT_OPTIONS,
@@ -220,6 +221,50 @@ describe('criação do estado de combate', () => {
 		});
 		expect(combat.stakes).toEqual(['bond', 'objective']);
 		expect(combat.defeatCondition).toBe('a carta queima');
+	});
+
+	it('preserva as duas declarações válidas exatamente como vieram', () => {
+		const combat = createCombatState({
+			sceneId: 's1',
+			hostileIds: ['a'],
+			stakes: ['bond', 'objective'],
+			victoryConditions: ['ele confessa', 'você foge com a carta'],
+		});
+		expect(combat.stakes).toEqual(['bond', 'objective']);
+		expect(combat.victoryConditions).toEqual(['ele confessa', 'você foge com a carta']);
+	});
+
+	it('repara declaração curta, vazia e de tipo inválido sem perder o valor do modelo', () => {
+		// O Mestre responde `json_object` sem JSON Schema imposto (§0.4), então o runtime
+		// não obedece ao tipo das tuplas — cada forma corrompida cai no padrão do motor.
+		const vazio = createCombatState({
+			sceneId: 's1',
+			hostileIds: ['a'],
+			stakes: [] as unknown as [CombatStake, CombatStake],
+			victoryConditions: [] as unknown as [string, string],
+			defeatCondition: '   ',
+		});
+		expect(vazio.stakes).toEqual([...DEFAULT_STAKES]);
+		expect(vazio.victoryConditions).toEqual([...DEFAULT_COMBAT_LABELS.victoryConditions]);
+		expect(vazio.defeatCondition).toBe(DEFAULT_COMBAT_LABELS.defeatCondition);
+
+		const invalida = createCombatState({
+			sceneId: 's1',
+			hostileIds: ['a'],
+			stakes: ['bond', 'dignidade'] as unknown as [CombatStake, CombatStake],
+			victoryConditions: ['  ', 'ele confessa'] as unknown as [string, string],
+		});
+		expect(invalida.stakes).toEqual(['bond', DEFAULT_STAKES[1]]);
+		expect(invalida.victoryConditions).toEqual([DEFAULT_COMBAT_LABELS.victoryConditions[0], 'ele confessa']);
+
+		const naoString = createCombatState({
+			sceneId: 's1',
+			hostileIds: ['a'],
+			stakes: [42, 'objective'] as unknown as [CombatStake, CombatStake],
+			victoryConditions: [null, 'ele foge'] as unknown as [string, string],
+		});
+		expect(naoString.stakes).toEqual([DEFAULT_STAKES[0], 'objective']);
+		expect(naoString.victoryConditions).toEqual([DEFAULT_COMBAT_LABELS.victoryConditions[0], 'ele foge']);
 	});
 
 	it('cria o orçamento 5/8 e o relógio obrigatório de 4 segmentos', () => {
