@@ -217,19 +217,19 @@ scripts/                verificação de provedor, sondagem, validação de i18n
 
 ## Qualidade: o que é medido
 
-Medido em **2026-08-06**, neste commit (`d46732a`, 2 commits antes de `c66fd26`):
+Medido em **2026-12-12**, no commit `7aa70eca` (base do lote de correções):
 
 | Comando                                    | Resultado                                     |
 | ------------------------------------------ | --------------------------------------------- |
-| `npm run build`                            | ✅ 1854 módulos transformados                  |
-| `npm test`                                 | ✅ 73 suítes · 1740 testes · 53 snapshots      |
-| `npm run test:coverage`                    | ✅ 73,65% statements · 60,37% branches         |
-| `npm run lint`                             | ✅ 0 erros · 99 avisos                         |
+| `npm run build`                            | ✅ 1859 módulos transformados                  |
+| `npm test`                                 | ✅ 91 suítes · 1877 testes · 53 snapshots      |
+| `npm run test:coverage`                    | ✅ 77,82% statements · 64,83% branches         |
+| `npm run lint`                             | ✅ 0 erros · 101 avisos                        |
 | `npm run format:check`                     | ✅                                             |
 | `npm run validate:translations`            | ✅                                             |
 | `npx tsc -p tsconfig.node.json --noEmit`   | ✅ 0 erros                                     |
-| `npx tsc -p tsconfig.json --noEmit`        | ⚠️ 25 erros (não bloqueante, medidos)          |
-| `npx tsc -p tsconfig.test.json --noEmit`   | ⚠️ 118 erros (não bloqueante, medidos)         |
+| `npx tsc -p tsconfig.json --noEmit`        | ⚠️ 10 erros (não bloqueante, medidos)          |
+| `npx tsc -p tsconfig.test.json --noEmit`   | ⚠️ 107 erros (não bloqueante, medidos)         |
 
 O que cada gate **não** mede — e a dívida por arquivo — está em [`docs/tooling.md`](docs/tooling.md).
 Um gate verde não quer dizer "está tudo certo": quer dizer "aquilo que ele olha está certo".
@@ -259,8 +259,10 @@ Registradas aqui porque escondê-las é pior do que tê-las.
    2,2–3,4× menor, e é declarada, não escondida.
 5. **A chave é gravada sob o nome legado `infinitum_api_key`**, embora a leitura prefira
    `storywell_openrouter_key` — nada no app escreve na chave nova. Ver a nota na seção da chave.
-6. **25 erros de tipo na aplicação e 118 nos testes**, medidos e visíveis no CI em modo não
-   bloqueante. **15 dos 25** estão em `utils/inventory.ts`.
+6. **10 erros de tipo na aplicação e 107 nos testes**, medidos e visíveis no CI em modo não
+   bloqueante. A medição por arquivo, com o comando que a produziu, está em
+   [`docs/tooling.md`](docs/tooling.md) §3. `utils/inventory.ts` — que concentrava 15 dos
+   25 — foi zerado no lote de correções (BUG-004).
 7. **Nenhum gate mede** acessibilidade, tamanho de bundle, licença de dependência, `npm audit` nem
    performance.
 
@@ -311,4 +313,4 @@ Estilo e nomenclatura: [`docs/coding-standards.md`](docs/coding-standards.md).
 
 ---
 
-*Licença: ver [`LICENSE`](LICENSE). Última revisão deste README: 2026-08-06.*
+*Licença: ver [`LICENSE`](LICENSE). Última revisão deste README: 2026-12-12.*
