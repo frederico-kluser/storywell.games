@@ -765,6 +765,51 @@ describe('useGameEngine', () => {
       });
     });
 
+    // BUG-007 (huu-20261212): o local do jogador é o mesmo fato que
+    // `currentLocationId`. A criação da história nasce com os dois iguais; quando
+    // o Mestre move o jogador, `locationChange` precisa arrastar o
+    // `Character.locationId` do próprio jogador junto — senão o personagem fica
+    // no local antigo e o contador do cabeçalho ("quem está aqui", sem o
+    // jogador) subtrai 1 de uma lista onde ele não está.
+    it('sincroniza o locationId do jogador quando o GM muda o local', async () => {
+      localStorageMock.setItem('infinitum_api_key', 'test-key');
+      const { dbService } = require('../../services/db');
+      const { generateGameTurn } = require('../../services/ai/openaiClient');
+      const mockStory = createMockGameState('story-1');
+      mockStory.locations['loc-2'] = {
+        id: 'loc-2',
+        name: 'Forest',
+        description: 'A dark forest',
+        connectedLocationIds: ['loc-1']
+      };
+      dbService.loadGames.mockResolvedValueOnce([mockStory]);
+      dbService.loadGame.mockResolvedValue(mockStory);
+      generateGameTurn.mockResolvedValueOnce({
+        messages: [{ type: 'narration', text: 'Você chega à floresta.', voiceTone: 'calm' }],
+        stateUpdates: { locationChange: 'loc-2', eventLog: 'Player moved to the forest' }
+      });
+
+      const { result } = renderHook(() => useGameEngine(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.stories.length).toBe(1);
+      });
+
+      act(() => {
+        result.current.setCurrentStoryId('story-1');
+      });
+
+      await act(async () => {
+        await result.current.handleSendMessage('Ir para a floresta');
+      });
+
+      await waitFor(() => {
+        const updatedStory = result.current.stories.find(s => s.id === 'story-1');
+        expect(updatedStory?.currentLocationId).toBe('loc-2');
+        expect(updatedStory?.characters['player-1'].locationId).toBe('loc-2');
+      });
+    });
+
     it('should block multilingual attempts to speak as the player', async () => {
       localStorageMock.setItem('infinitum_api_key', 'test-key');
       const { dbService } = require('../../services/db');

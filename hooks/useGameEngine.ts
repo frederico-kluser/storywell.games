@@ -1410,7 +1410,30 @@ export const useGameEngine = (): UseGameEngineReturn => {
 				}
 
 				if (response.stateUpdates.locationChange) {
-					next.currentLocationId = response.stateUpdates.locationChange;
+					const newLocationId = response.stateUpdates.locationChange;
+					next.currentLocationId = newLocationId;
+					/*
+					 * BUG-007 — o local do jogador é o MESMO fato que
+					 * `currentLocationId`, como a criação da história já garante
+					 * (`playerChar.locationId = initialLocation.id`). Sem sincronizar
+					 * os dois, o personagem do jogador ficava no local antigo e
+					 * consumidores que assumem a coerência davam resultado errado: o
+					 * contador do cabeçalho subtraía o jogador de uma lista onde ele
+					 * não estava (local vazio renderizava "-1") e `services/ai/grid.ts`
+					 * precisava empurrá-lo na mão para a lista do local.
+					 *
+					 * Cópia rasa em `characters` de propósito: `next` é um spread de
+					 * `prev`, então sobrescrever o mapa (em vez de mutar o personagem
+					 * compartilhado) evita vazar a mudança para o estado anterior.
+					 */
+					const playerId = next.playerCharacterId;
+					const playerCharacter = playerId ? next.characters[playerId] : undefined;
+					if (playerId && playerCharacter) {
+						next.characters = {
+							...next.characters,
+							[playerId]: { ...playerCharacter, locationId: newLocationId },
+						};
+					}
 				}
 
 				const playerCharacter = next.characters[next.playerCharacterId];
