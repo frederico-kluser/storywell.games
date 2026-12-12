@@ -459,7 +459,10 @@ export interface BondStepResult {
 	bonds: Record<string, Bond>;
 	ledger: BondTurnLedger;
 	acceptedEvents: BondEventInput[];
-	/** Eventos descartados pelos tetos de CONTAGEM. Não viram resíduo. */
+	/**
+	 * Eventos descartados na sanitização do input do modelo: `targetId` inválido,
+	 * rótulo desconhecido e excedente dos tetos de CONTAGEM. Não viram resíduo.
+	 */
 	discardedEvents: BondEventInput[];
 	applications: BondApplication[];
 	bandChanges: BondBandChange[];
@@ -513,6 +516,19 @@ export function selectEventsWithinCountCaps(events: readonly BondEventInput[]): 
 }
 
 /**
+ * A ponta que SENTE de uma aresta é sempre um NPC (`Bond.fromId`, types.ts) e o
+ * jogador é o `subjectId`, o `toId`. `targetId` vazio ou igual ao jogador não
+ * nomeia NPC nenhum: materializaria uma aresta `player->player` — fora do grafo
+ * de §S6.2 (jogador→NPC não é modelado, e self edge muito menos) e invisível
+ * para `pruneNpcEdges`, que trata toda chave cujo `toId === subjectId` como
+ * aresta do jogador. §0.4: o schema do modelo não é imposto, então o motor
+ * sanitiza `targetId` como já sanitiza o rótulo e as testemunhas.
+ */
+function isBondSourceValid(targetId: string, subjectId: string): boolean {
+	return targetId !== '' && targetId !== subjectId;
+}
+
+/**
  * O passo de vínculos de um turno, inteiro: dreno do resíduo, tetos de contagem,
  * soma por eixo, teto de magnitude com resíduo, testemunhas, clamp e faixas.
  *
@@ -535,7 +551,13 @@ export function applyBondStep(input: BondStepInput): BondStepResult {
 
 	const bonds = drain.bonds;
 	const bandChanges: BondBandChange[] = [...drain.bandChanges];
-	const { accepted, discarded } = selectEventsWithinCountCaps(events);
+	// O eixo "quem sente" é sanitizado ANTES dos tetos de contagem, do mesmo jeito
+	// que os rótulos desconhecidos: evento com alvo inválido não é evento de
+	// vínculo, então não gasta a cota de 4/2 eventos válidos do turno.
+	const invalidTargetEvents = events.filter((event) => !isBondSourceValid(event.targetId, subjectId));
+	const { accepted, discarded } = selectEventsWithinCountCaps(
+		events.filter((event) => isBondSourceValid(event.targetId, subjectId))
+	);
 
 	/** Soma nominal por vínculo, vinda de eventos e de deltas diretos. */
 	const nominalByTarget = new Map<string, BondDelta>();
@@ -643,7 +665,7 @@ export function applyBondStep(input: BondStepInput): BondStepResult {
 		bonds,
 		ledger,
 		acceptedEvents: accepted,
-		discardedEvents: discarded,
+		discardedEvents: [...invalidTargetEvents, ...discarded],
 		applications,
 		bandChanges,
 		betrayals,
