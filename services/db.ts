@@ -16,8 +16,9 @@
  * @module services/db
  */
 
-import { GameState, Character, Location, ChatMessage, GridSnapshot, MemoryItem, LocationSnapshot } from '../types';
+import { GameState, Character, Location, ChatMessage, GridSnapshot, MemoryItem, LocationSnapshot, Bond } from '../types';
 import { sanitizeMessages } from '../utils/messages';
+import { bondKey } from './game/bonds';
 
 const DB_NAME = 'InfinitumRPG_Core';
 
@@ -595,6 +596,23 @@ export const dbService = {
 			};
 		});
 
+		// S6 — grafo de vínculos. A chave É `bondKey(fromId, toId)` e `Bond.toId` é o
+		// id do jogador (types.ts L1315-1321), então sem este remapeamento toda
+		// aresta NPC→jogador continua apontando para o id ANTIGO do jogador. O motor
+		// consulta o vínculo pelo id ATUAL (`hooks/turnPipeline.ts` L100-102;
+		// `services/game/difficulty.ts` L198 via `bondKey`), então a aresta fica
+		// inalcançável e o jogo reimportado age como se todos os NPCs fossem
+		// neutros. Arestas NPC→NPC não citam o jogador: `remapCharacterId` as deixa
+		// intactas e a chave é reconstruída canonicamente.
+		const updatedBonds: Record<string, Bond> | undefined = game.bonds
+			? Object.fromEntries(
+					Object.values(game.bonds).map((bond) => {
+						const remappedBond: Bond = { ...bond, toId: remapCharacterId(bond.toId) };
+						return [bondKey(remappedBond.fromId, remappedBond.toId), remappedBond] as const;
+					})
+				)
+			: undefined;
+
 		// Update message senderIds if they reference old player ID
 		const finalMessages = updatedMessages.map((msg) => ({
 			...msg,
@@ -618,6 +636,7 @@ export const dbService = {
 			gridSnapshots: updatedGridSnapshots,
 			memories: updatedMemories,
 			locationSnapshots: updatedLocationSnapshots,
+			bonds: updatedBonds,
 			lastPlayed: Date.now(),
 		};
 
