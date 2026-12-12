@@ -110,6 +110,32 @@ describe('services/providers/json', () => {
 		});
 	});
 
+	describe('bordas — abertura desemparelhada na prosa e fragmento aninhado', () => {
+		it('recomeça na abertura seguinte quando a prosa tem um { que nunca fecha', () => {
+			expect(collectJsonCandidates('Use the opening { marker and reply with the JSON: {"a":1}')).toEqual({
+				candidates: ['{"a":1}'],
+				truncated: false,
+			});
+		});
+
+		it('prefere o objeto externo ao fragmento aninhado quando a prosa tem uma aspa ímpar', () => {
+			const raw = 'He said "here: {"a":"say \\"hi\\"","b":{"c":1}}';
+			const { candidates } = collectJsonCandidates(raw);
+			expect(candidates[0]).toBe('{"a":"say \\"hi\\"","b":{"c":1}}');
+			expect(candidates).toContain('{"c":1}');
+		});
+
+		it('ainda acusa truncamento quando a abertura desemparelhada esconde um JSON cortado', () => {
+			try {
+				parseJsonResponse('Use the opening { marker and the JSON: {"a":1');
+				throw new Error('deveria ter lançado');
+			} catch (error) {
+				expect(error).toBeInstanceOf(ProviderError);
+				expect((error as ProviderError).message).toContain('truncado');
+			}
+		});
+	});
+
 	describe('vírgula final', () => {
 		it('tolera vírgula final em objeto', () => {
 			expect(parseJsonResponse('{"a":1,"b":2,}')).toEqual({ a: 1, b: 2 });
