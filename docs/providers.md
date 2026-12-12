@@ -365,13 +365,41 @@ Use **sempre** `parseJsonResponse` para respostas de modelo. Ele resolve:
 | resposta cortada por limite de tokens  | `ProviderError('bad_response')` explícito |
 | `"O formato é {chave: valor}. Aqui: {\"a\":1}"` | tenta o candidato SEGUINTE |
 | aspa ímpar na prosa antes do JSON      | segunda varredura, ignorando strings |
+| abertura `{`/`[` solta na prosa        | recomeça na abertura seguinte; devolve o JSON íntegro |
+| aspa ímpar + aspas escapadas no JSON   | objeto externo vence o fragmento aninhado |
 
-As duas últimas linhas são o defeito D8: o scanner pegava o primeiro trecho
-balanceado e desistia se ele não parseasse. Modelos gostam de mostrar um formato
-de exemplo antes do JSON de verdade, e isso perdia a resposta inteira. Agora
-`collectJsonCandidates` junta **todos** os candidatos — os da varredura que
-respeita strings primeiro, depois os da varredura crua — e cada um leva as três
+As linhas do candidato SEGUINTE e da segunda varredura são o defeito D8: o scanner
+pegava o primeiro trecho balanceado e desistia se ele não parseasse. Modelos gostam de
+mostrar um formato de exemplo antes do JSON de verdade, e isso perdia a resposta
+inteira. Agora `collectJsonCandidates` junta **todos** os candidatos — os da varredura
+que respeita strings primeiro, depois os da varredura crua — e cada um leva as três
 tentativas de reparo.
+
+As duas últimas linhas da tabela foram implementadas no lote de correções de
+2026-12-12 (BUG-003 e BUG-012), em dois modos de falha que ainda escapavam:
+
+- **Abertura solta na prosa não condena o resto do texto (BUG-012).** `scanCandidates`
+  guarda o sinal de truncamento de uma varredura que terminou com a abertura aberta e
+  **recomeça na abertura seguinte**. Um `{` desemparelhado em texto como
+  `Use the opening { marker … {"a":1}` deixou de produzir erro falso de "JSON
+  truncado": o `{"a":1}` íntegro é devolvido. O erro de truncamento só aparece quando
+  **nenhum** candidato balanceado existe nas duas varreduras — ou seja, quando o próprio
+  JSON de verdade foi cortado.
+- **Fragmento aninhado não vence o objeto externo (BUG-003).** Com uma aspa ímpar na
+  prosa, a varredura que respeita strings começa com o estado invertido e pode fechar um
+  trecho **aninhado** dentro do objeto real. Como o fragmento também é JSON válido, ele
+  era devolvido em silêncio no lugar do objeto completo — corrupção de dados, não
+  recuperação. `collectJsonCandidates` ordena por contenção (`outermostFirst`): os
+  trechos que contêm outros vêm primeiro, então o objeto externo é tentado antes do
+  fragmento, que continua na lista mas nunca é devolvido no lugar dele.
+
+Prova (exit 0, 2 suites / 4 testes):
+
+```bash
+npx jest --maxWorkers=2 \
+  __tests__/regression/json-odd-quote-fragment.test.ts \
+  __tests__/regression/json-unmatched-prose-opener.test.ts
+```
 
 Existe `tryParseJsonResponse`, que devolve `null` em vez de lançar.
 

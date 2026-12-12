@@ -1,6 +1,6 @@
 # Guia de Padrões de Código · storywell.games
 
-_Atualizado em 6 de agosto de 2026_
+_Atualizado em 12 de dezembro de 2026_
 
 Este documento consolida os padrões do código atual (React 19 + TypeScript) e serve como referência para novas contribuições. A análise considerou os organismos (`components/ActionInput`, `StoryCard`, `GridMap`, `VoiceInput`), o design system (`components/atoms/**`, `components/molecules/**`, `constants/tokens.ts`), os hooks (`useGameEngine`, `turnPipeline`, `useCardNavigation`), os serviços (`services/providers/**`, `services/ai/**`, `services/game/**`, `services/db.ts`) e os utilitários (`utils/*.ts`).
 
@@ -107,6 +107,7 @@ render puro, e o `index.ts` é a porta pública do módulo.
 | `services/geminiService.ts` | **Removido.** Era um reexport de 1 linha de `openaiClient` com nome mentiroso — nunca houve Gemini no projeto. Os três consumidores (`components/VoiceInput.tsx`, o teste dele e `tests/unit.test.ts`) foram reapontados para `services/ai/openaiClient`. Prova em `docs/dead-code-removal.md`. |
 | `tests/unit.test.ts` | **Removido**, junto com `tests/core.test.ts` e o diretório `tests/`. Nenhum dos dois era executado (`testMatch` do Jest só casa `__tests__/**`) nem verificado por tsconfig algum. |
 | `components/VoiceInput.tsx` | **Parcialmente alinhado.** Importa de `services/ai/openaiClient` (`VoiceInput.tsx:4`) e não usa mais `alert()` para erro — o erro é visível na UI. Continua na quarentena nominal de `.prettierignore`, então a formatação ainda não convergiu; sair de lá é `npx prettier --write` + remover a linha, em commit `style:` isolado. |
+| `utils/inventory.ts` | **Dívida de tipos zerada.** Na medição de 2026-08-06 concentrava **15 dos 25** erros de tipo da aplicação; foi refatorado no lote de correções (BUG-004) e hoje não responde por nenhum erro. Medição por arquivo, com o comando, em [`docs/tooling.md`](tooling.md) §3.1. |
 
 ### 11.2 Abertas
 
@@ -114,7 +115,6 @@ render puro, e o `index.ts` é a porta pública do módulo.
 | --- | --- |
 | `services/ai/openaiClient.ts` | O nome está errado desde o pivô: o provedor é o **OpenRouter**, não a OpenAI. O arquivo hoje é uma fachada de 63 linhas que reexporta 13 módulos. Renomear exige tocar os chamadores e `__tests__/services/openaiClient.test.ts` — está registrado no cabeçalho do próprio arquivo. |
 | Chave no `localStorage` | `CREDENTIAL_STORAGE_KEYS.openrouter` (`storywell_openrouter_key`) é a primeira opção **na leitura** (`services/providers/index.ts`, `contexts/ApiKeyContext.tsx`), mas **nada escreve nela**: `hooks/useGameEngine.ts:1717,1729` grava em `infinitum_api_key`. Migrar exige escrever na nova e continuar lendo a velha. |
-| `utils/inventory.ts` | Concentra **15 dos 25** erros de tipo da aplicação. Ver `docs/tooling.md` §3.4. |
 | `eslint.config.js:203-222` | Override temporário que desliga `no-restricted-imports` para `utils/ai.ts`. O motivo dele acabou (`grep -rn "from 'openai'" utils/ services/` sai vazio); o próprio comentário manda apagá-lo. |
 
 Manter este documento versionado junto com o código garante que colaboradores novos tenham clareza sobre estilo e arquitetura antes de abrir PRs.

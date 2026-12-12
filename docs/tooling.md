@@ -4,11 +4,13 @@ Este arquivo é o registro do que a automação do projeto **mede** e — mais i
 do que ela **não mede**. Todo número aqui foi medido, não estimado. Onde houver
 dívida, ela aparece com nome, arquivo e contagem.
 
-**Data das medições: 2026-08-06, no commit `d46732a`** (remedidas do zero nesta data,
-nenhuma copiada de revisão anterior). Todas as contagens de erro de tipo usam
-`... 2>&1 | grep -c "error TS"`. Não use `wc -l`: o `tsc` quebra mensagens longas em
-várias linhas, e contar linhas infla o número (foi assim que uma revisão anterior
-reportou "33" onde havia 26 e "78" onde havia 61).
+**Data das medições: 2026-12-12, no commit `7aa70eca`** (remedidas do zero nesta data,
+nenhuma copiada de revisão anterior). Todas as contagens de erro de tipo saem de
+`npx tsc -p <tsconfig> --noEmit 2>&1` e contam só as linhas com `error TS` — no
+Linux/macOS com `grep -c "error TS"`, no Windows desta medição com
+`Select-String 'error TS' | Measure-Object`. Não use `wc -l`: o `tsc` quebra mensagens
+longas em várias linhas, e contar linhas infla o número (foi assim que uma revisão
+anterior reportou "33" onde havia 26 e "78" onde havia 61).
 
 Onde o texto diz "na Onda 1", é registro histórico e está marcado como tal. O número que
 vale é sempre o da tabela de §1.
@@ -19,16 +21,16 @@ vale é sempre o da tabela de §1.
 
 | Comando                         | O que roda                    | Bloqueia?        | Estado hoje              |
 | ------------------------------- | ----------------------------- | ---------------- | ------------------------ |
-| `npm run build`                 | `vite build`                  | sim              | verde (1854 módulos)     |
-| `npm test`                      | jest                          | sim              | 73 suites/1740/53 ✓      |
+| `npm run build`                 | `vite build`                  | sim              | verde (1859 módulos)     |
+| `npm test`                      | jest                          | sim              | 91 suites/1877/53 ✓      |
 | `npm run test:coverage`         | jest + limiar de cobertura    | sim              | verde                    |
-| `npm run lint`                  | eslint                        | sim              | 0 erros/**99** avisos    |
-| `npm run format:check`          | prettier                      | sim              | verde (**169** arquivos) |
+| `npm run lint`                  | eslint                        | sim              | 0 erros/**101** avisos   |
+| `npm run format:check`          | prettier                      | sim              | verde (**193** arquivos) |
 | `npm run validate:translations` | script próprio                | sim              | verde                    |
 | `npm run typecheck:node`        | `tsc -p tsconfig.node.json`   | sim              | 0 erros                  |
-| `npm run typecheck`             | `tsc -p tsconfig.json`        | **não**          | **25 erros**             |
-| `npm run typecheck:test`        | `tsc -p tsconfig.test.json`   | **não**          | **118 erros**            |
-| `npm run typecheck:strict`      | `tsc -p tsconfig.strict.json` | não (só medição) | **54 erros**             |
+| `npm run typecheck`             | `tsc -p tsconfig.json`        | **não**          | **10 erros**             |
+| `npm run typecheck:test`        | `tsc -p tsconfig.test.json`   | **não**          | **107 erros**            |
+| `npm run typecheck:strict`      | `tsc -p tsconfig.strict.json` | não (só medição) | **42 erros**             |
 
 > **Os comentários dentro de `.github/workflows/ci.yml`, `.husky/pre-commit` e
 > `jest.config.js` ainda citam os números da Onda 1** (24 suites/639/56, 32 e 121
@@ -76,15 +78,22 @@ eram executados por ninguém **nem** verificados por ninguém. **Os dois foram r
 
 ## 3. Dívida de tipos medida
 
-### 3.1 Aplicação — `npm run typecheck` — **25 erros**
+### 3.1 Aplicação — `npm run typecheck` — **10 erros**
 
 ```bash
+# contagem total (Linux/macOS)
+npx tsc -p tsconfig.json --noEmit 2>&1 | grep -c "error TS"
+# contagem total (Windows/PowerShell, usada nesta medição)
+((npx tsc -p tsconfig.json --noEmit 2>&1) | Select-String 'error TS' | Measure-Object).Count
+# quebra por arquivo (Windows/PowerShell, usada nesta medição)
+(npx tsc -p tsconfig.json --noEmit 2>&1) | Select-String 'error TS' |
+  ForEach-Object { ($_.Line -split '\(')[0].Trim() } | Group-Object | Sort-Object Count -Descending
+# quebra por arquivo (Linux/macOS)
 npx tsc -p tsconfig.json --noEmit 2>&1 | grep "error TS" | sed 's/(.*//' | sort | uniq -c | sort -rn
 ```
 
 | Arquivo                                                  | Erros |
 | -------------------------------------------------------- | ----- |
-| `utils/inventory.ts`                                     | 15    |
 | `services/ai/storyInitialization.ts`                     | 3     |
 | `components/GridMap/GridMap.tsx`                         | 3     |
 | `utils/migration.ts`                                     | 1     |
@@ -92,18 +101,29 @@ npx tsc -p tsconfig.json --noEmit 2>&1 | grep "error TS" | sed 's/(.*//' | sort 
 | `components/StoryCreationLoader/StoryCreationLoader.tsx` | 1     |
 | `components/StoryCard/StoryCard.view.tsx`                | 1     |
 
-Por código: `TS2339` (propriedade inexistente) 12, `TS2353` 4, `TS2551` 3,
-`TS2322` (tipo incompatível) 3, `TS2739` 2, `TS2561` 1.
+Por código: `TS2339` (propriedade inexistente) 5, `TS2322` (tipo incompatível) 2,
+`TS2739` 2, `TS2353` 1.
+
+**Saiu da lista neste lote:** `utils/inventory.ts` (15 → **0**), refatorado no lote de
+correções (BUG-004). É a maior queda isolada da dívida de tipos da aplicação; a maior
+dívida remanescente agora é `components/GridMap/GridMap.tsx` (3).
 
 **Saíram da lista desde a Onda 1:** `components/TutorialModal.tsx` (3 → 0) e
 `hooks/useThemeColors.tsx` (3 → 0), ambos zerados. `services/ai/openaiClient.ts` (2 → 0)
 zerou porque o arquivo virou fachada de 63 linhas; o erro remanescente daquele conjunto
 migrou para `services/ai/responseTransform.ts` (1).
 
-### 3.2 Testes — `npm run typecheck:test` — **118 erros**
+### 3.2 Testes — `npm run typecheck:test` — **107 erros**
 
-Os 25 acima aparecem de novo (os testes importam a aplicação). Os 93 restantes são dos
+Os 10 acima aparecem de novo (os testes importam a aplicação). Os 97 restantes são dos
 próprios testes:
+
+```bash
+# contagem total (Linux/macOS)
+npx tsc -p tsconfig.test.json --noEmit 2>&1 | grep -c "error TS"
+# contagem total (Windows/PowerShell, usada nesta medição)
+((npx tsc -p tsconfig.test.json --noEmit 2>&1) | Select-String 'error TS' | Measure-Object).Count
+```
 
 | Arquivo                                             | Erros |
 | --------------------------------------------------- | ----- |
@@ -114,12 +134,12 @@ próprios testes:
 | `__tests__/services/db.test.ts`                     | 7     |
 | `__tests__/services/openaiClient.test.ts`           | 4     |
 | `__tests__/hooks/turnPipeline.test.ts`              | 4     |
-| `__tests__/hooks/useGameEngine.test.ts`             | 3     |
 | `__tests__/components/ActionInput.test.tsx`         | 3     |
+| `__tests__/hooks/useGameEngine.test.ts`             | 3     |
 | `__tests__/services/scenes.test.ts`                 | 2     |
 | `__tests__/services/game/social.test.ts`            | 1     |
 
-### 3.3 `strict` — `npm run typecheck:strict` — **54 erros**
+### 3.3 `strict` — `npm run typecheck:strict` — **42 erros**
 
 Eram 77 na Onda 1. Migrar para `strict` continua sendo trabalho de onda própria; o número
 existe para não se decidir isso no escuro.
@@ -133,9 +153,7 @@ Ordem sugerida, do mais barato ao mais caro:
    ou o código lê um campo morto; decidir olhando `types.ts`.
 2. **`components/StoryCreationLoader` (1), `StoryCard.view` (1), `responseTransform` (1),
    `storyInitialization` (3), `migration` (1)** — avulsos, 7 no total.
-3. **`utils/inventory.ts` (15)** — **60% da dívida da aplicação num arquivo só**. Vale
-   uma PR dedicada, e é o único item que muda o número de forma perceptível.
-4. **Testes**: `NarrativeStyleModal` e `SettingsModal` somam 58 dos 93. São props de JSX
+3. **Testes**: `NarrativeStyleModal` e `SettingsModal` somam 58 dos 97. São props de JSX
    em massa — provavelmente o mesmo erro repetido.
 
 A cada arquivo zerado, atualize a tabela acima **com o comando na mão**. Quando
@@ -214,14 +232,14 @@ um arquivo que já existia e já falhava. A consequência é o ponto todo:
 
 > **Arquivo novo nasce verificado. Não há pasta onde se esconder.**
 
-**Números medidos em 2026-08-06** (via `prettier.getFileInfo` sobre `git ls-files`, que é
-a resolução que o próprio Prettier usa):
+**Números medidos em 2026-12-12, no commit `7aa70eca`** (via `prettier.getFileInfo` sobre
+`git ls-files`, que é a resolução que o próprio Prettier usa):
 
 | Métrica                                        | Valor   |
 | ---------------------------------------------- | ------- |
-| Arquivos rastreados                            | **339** |
-| Verificados por `npm run format:check`         | **169** |
-| Ignorados por `.prettierignore`                | **163** |
+| Arquivos rastreados                            | **364** |
+| Verificados por `npm run format:check`         | **193** |
+| Ignorados por `.prettierignore`                | **164** |
 | Sem parser (binário, `.wav`, `.png`, …)        | 7       |
 | Dos ignorados: código (`.ts/.tsx/.js/.jsx`)    | **80**  |
 | Dos ignorados: Markdown                        | **23**  |
@@ -238,7 +256,7 @@ for(const f of files){const n=await prettier.getFileInfo(f,{ignorePath:'.prettie
 console.log({verificados:c,ignorados:i,semParser:u});})();"
 ```
 
-A proporção subiu de 12/196 para **169/339** — e a razão principal é a regra de fronteira:
+A proporção subiu de 12/196 para **193/364** — e a razão principal é a regra de fronteira:
 todo arquivo escrito da Onda 1 em diante (átomos, moléculas, motor de jogo, provedores,
 testes novos) nasceu verificado.
 
@@ -259,9 +277,11 @@ npm run format:check   # -> [warn] components/__Prova.tsx   (antes: passava)
 rm components/__Prova.tsx
 ```
 
-**Markdown fica de fora**, e isso foi medido, não suposto. Medição de 2026-08-06:
-**22 dos 23** markdowns rastreados falham `prettier --check`. (Na Onda 1 eram 11 de 12 —
-a proporção não melhorou porque a documentação escrita desde então também não passa.)
+**Markdown fica de fora**, e isso foi medido, não suposto. Medição de 2026-12-12:
+**23 dos 23** markdowns rastreados falham `prettier --check` (no Windows, o
+`--ignore-path /dev/null` do comando abaixo vira `--ignore-path NUL`). (Na Onda 1 eram
+11 de 12 — a proporção não melhorou porque a documentação escrita desde então também
+não passa.)
 O Prettier reescreve tabela, lista e escape de Markdown num diff enorme sem relação com o
 que mudou — e `README.md` está entre os afetados, num projeto que acabou de tirar a
 reescrita automática de README do hook de pre-commit. Para reavaliar:
@@ -300,24 +320,39 @@ rodar `prettier --write .` de uma vez continua valendo: seriam 91 arquivos num d
 
 ### 5.2 ESLint — severidade
 
-`npm run lint` sai **0 erros / 99 avisos** (medido em 2026-08-06; eram 107 na Onda 1). O
-princípio está escrito no topo de `eslint.config.js`: uma regra que o código legado viola
-em massa entra como `warn`, nunca como `error` — senão a dívida de 2024 trava o trabalho
-de 2026. `error` fica para o que é bug de verdade **e** já está zerado na base.
+`npm run lint` sai **0 erros / 101 avisos** (medido em 2026-12-12, no commit `7aa70eca`;
+eram 107 na Onda 1). O princípio está escrito no topo de `eslint.config.js`: uma regra que
+o código legado viola em massa entra como `warn`, nunca como `error` — senão a dívida de
+2024 trava o trabalho de 2026. `error` fica para o que é bug de verdade **e** já está
+zerado na base.
 
 Avisos por regra:
 
-| Regra                               | Avisos |
-| ----------------------------------- | ------ |
-| `@typescript-eslint/no-unused-vars` | 35     |
-| `no-console`                        | 30     |
-| `no-useless-assignment`             | 8      |
-| `prefer-const`                      | 4      |
-| `react-hooks/exhaustive-deps`       | 3      |
-| `no-alert`                          | 3      |
-| `react-hooks/rules-of-hooks`        | 2      |
-| `eqeqeq`                            | 2      |
-| `preserve-caught-error`             | 1      |
+| Regra                                | Avisos |
+| ------------------------------------ | ------ |
+| `@typescript-eslint/no-unused-vars`  | 36     |
+| `no-console`                         | 31     |
+| diretiva `eslint-disable` sem efeito | 11     |
+| `no-useless-assignment`              | 8      |
+| `prefer-const`                       | 4      |
+| `react-hooks/exhaustive-deps`        | 3      |
+| `no-alert`                           | 3      |
+| `react-hooks/rules-of-hooks`         | 2      |
+| `eqeqeq`                             | 2      |
+| `preserve-caught-error`              | 1      |
+
+As 11 diretivas sem efeito são avisos do próprio ESLint, não de uma regra:
+`eslint-disable-next-line @typescript-eslint/no-explicit-any` em arquivo onde o `any` já
+não existe. A tabela anterior somava 88 dos 99 avisos justamente porque deixava essa
+linha de fora; agora a conta fecha.
+
+Contagem total e por regra (Windows/PowerShell, usada nesta medição):
+
+```bash
+(npm run lint 2>&1) | Select-String 'warning ' | Measure-Object          # 101
+(npm run lint 2>&1) | Where-Object { $_ -match '^\s+\d+:\d+' } |
+  ForEach-Object { ($_ -split '\s+')[-1] } | Group-Object | Sort-Object Count -Descending
+```
 
 `no-async-promise-executor` **saiu da lista**. A regra continua em `warn`
 (`eslint.config.js:107`), mas o código que a disparava mudou: `saveGame` não usa mais
@@ -339,23 +374,23 @@ Duas decisões que merecem registro:
 
 ### 5.3 Cobertura — a catraca
 
-Medido em 2026-08-06 com `npx jest --coverage --coverageReporters=text-summary`
-(76 suites / 1815 testes):
+Medido em 2026-12-12, no commit `7aa70eca`, com
+`npx jest --coverage --coverageReporters=text-summary` (91 suites / 1877 testes):
 
 | Métrica    | Real na Onda 1 | **Real hoje** | Piso em `jest.config.js` | Folga     |
 | ---------- | -------------- | ------------- | ------------------------ | --------- |
-| statements | 49.28          | **73.65**     | 46                       | +28,25 pt |
-| branches   | 37.49          | **60.37**     | 34                       | +27,11 pt |
-| functions  | 41.18          | **64.51**     | 38                       | +27,41 pt |
-| lines      | 49.74          | **73.87**     | 46                       | +28,44 pt |
+| statements | 49.28          | **77.82**     | 46                       | +31,82 pt |
+| branches   | 37.49          | **64.83**     | 34                       | +30,83 pt |
+| functions  | 41.18          | **68.67**     | 38                       | +30,67 pt |
+| lines      | 49.74          | **78.41**     | 46                       | +32,41 pt |
 
 O piso antigo era 70% e nunca reprovou nada, porque o CI rodava `npm test` sem
 `--coverage`. Agora o CI roda `npm run test:coverage`, então o número tem consequência.
 
 > ⚠️ **A catraca precisa ser reapertada.** A folga era de ~3 pontos por desenho; hoje é de
-> **~28**. Um piso 27 pontos abaixo do real não barra mais nada: um subsistema inteiro
+> **~31**. Um piso 31 pontos abaixo do real não barra mais nada: um subsistema inteiro
 > pode entrar sem um teste sequer e o gate continua verde. Realinhar `global` em
-> `jest.config.js` para ~71/58/62/71 é a próxima ação desta seção — e é mudança de
+> `jest.config.js` para ~75/62/66/75 é a próxima ação desta seção — e é mudança de
 > config, fora do escopo desta revisão de documentação.
 
 **Por que a folga é de ~3 pontos e não de ~1:** o piso é uma porcentagem _global_, e
@@ -382,13 +417,13 @@ significa "aquilo que ele olha está certo".
 
 | Gate                            | Mede                                                                      | **Não** mede                                                                                                                                                                                                                                                                                          |
 | ------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run build`                 | Que o bundle compila e as importações resolvem. 1854 módulos.              | Tipo. O Vite/esbuild transpila sem checar tipo — o build passa com os 25 erros de `typecheck` intactos.                                                                                                                                                                                               |
-| `npm test`                      | Comportamento: 1740 asserções e 53 snapshots, em 73 suites.               | **Tipo, também.** O ts-jest roda em modo transpile-only (por causa de `isolatedModules: true`). Prova: `__tests__/components/NarrativeStyleModal.test.tsx` tem 32 erros de tipo e seus testes passam verdes. Antes de `typecheck:test` entrar no CI, tipo de teste não era verificado por ninguém.     |
-| `npm run test:coverage`         | Que a cobertura global não caiu abaixo do piso.                           | Se os testes _valem alguma coisa_. Cobertura conta linha executada, não asserção feita. Também não mede cobertura por arquivo — um módulo novo sem teste nenhum passa se os outros compensarem. **E hoje o piso está ~28 pontos abaixo do real** (§5.3), então na prática ele não barra nada.           |
-| `npm run lint`                  | Erros (0 hoje) das regras marcadas `error`.                               | As 99 violações em `warn`. Elas **não** reprovam nada — são dívida visível, não gate.                                                                                                                                                                                                                 |
-| `npm run format:check`          | Formatação de 169 dos 339 arquivos rastreados, **mais todo arquivo novo**. | Os 80 arquivos de código em quarentena + os 23 Markdown. A garantia real aqui é de fronteira ("não piora"), não de estado ("está formatado").                                                                                                                                                        |
-| `npm run typecheck`             | 25 erros na aplicação.                                                    | Nada disso reprova: roda com `continue-on-error`. E é sem `strict` — com `strict` são 54.                                                                                                                                                                                                             |
-| `npm run typecheck:test`        | 118 erros na suite.                                                       | Idem, `continue-on-error`.                                                                                                                                                                                                                                                                            |
+| `npm run build`                 | Que o bundle compila e as importações resolvem. 1859 módulos.              | Tipo. O Vite/esbuild transpila sem checar tipo — o build passa com os 10 erros de `typecheck` intactos.                                                                                                                                                                                               |
+| `npm test`                      | Comportamento: 1877 asserções e 53 snapshots, em 91 suites.               | **Tipo, também.** O ts-jest roda em modo transpile-only (por causa de `isolatedModules: true`). Prova: `__tests__/components/NarrativeStyleModal.test.tsx` tem 32 erros de tipo e seus testes passam verdes. Antes de `typecheck:test` entrar no CI, tipo de teste não era verificado por ninguém.     |
+| `npm run test:coverage`         | Que a cobertura global não caiu abaixo do piso.                           | Se os testes _valem alguma coisa_. Cobertura conta linha executada, não asserção feita. Também não mede cobertura por arquivo — um módulo novo sem teste nenhum passa se os outros compensarem. **E hoje o piso está ~31 pontos abaixo do real** (§5.3), então na prática ele não barra nada.           |
+| `npm run lint`                  | Erros (0 hoje) das regras marcadas `error`.                               | As 101 violações em `warn`. Elas **não** reprovam nada — são dívida visível, não gate.                                                                                                                                                                                                                |
+| `npm run format:check`          | Formatação de 193 dos 364 arquivos rastreados, **mais todo arquivo novo**. | Os 80 arquivos de código em quarentena + os 23 Markdown. A garantia real aqui é de fronteira ("não piora"), não de estado ("está formatado").                                                                                                                                                        |
+| `npm run typecheck`             | 10 erros na aplicação.                                                    | Nada disso reprova: roda com `continue-on-error`. E é sem `strict` — com `strict` são 42.                                                                                                                                                                                                             |
+| `npm run typecheck:test`        | 107 erros na suite.                                                       | Idem, `continue-on-error`.                                                                                                                                                                                                                                                                            |
 | `npm run typecheck:node`        | Config de build e scripts, **com `strict`**, 0 erros.                     | Só os arquivos de `vite.config.ts`, `jest.config.js`, `eslint.config.js` e `scripts/`.                                                                                                                                                                                                                |
 | `npm run validate:translations` | Chaves de i18n faltando/sobrando nos 6 idiomas.                           | Se a tradução está _correta_. Precedente: `apiKeyPlaceholder` disse "ENTER OPENAI KEY" nos seis idiomas por duas ondas depois do pivô para o OpenRouter, com este gate verde o tempo inteiro. Só foi corrigido quando alguém leu a tela.                                                                |
 | `.husky/pre-commit`             | format + lint + testes.                                                   | Typecheck (travaria 100% dos commits hoje) e build.                                                                                                                                                                                                                                                   |
@@ -430,7 +465,7 @@ revisão de 2026-08-06.
 3. **9 linhas mortas na quarentena de `.prettierignore`** (§5.1) — apontam para arquivos
    removidos pela purga de código morto.
 
-4. **O piso de cobertura precisa ser reapertado** (§5.3): folga de ~28 pontos onde o
+4. **O piso de cobertura precisa ser reapertado** (§5.3): folga de ~31 pontos onde o
    desenho pedia ~3.
 
 5. **A chave canônica é lida, mas nunca escrita.** `CREDENTIAL_STORAGE_KEYS.openrouter`
