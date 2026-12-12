@@ -518,6 +518,77 @@ describe('ActionInput', () => {
       // E o texto do jogador volta para a caixa.
       expect(mockSetInputValue).toHaveBeenCalledWith('saco um rifle de plasma');
     });
+
+    it('manda o veto de rung 7 no payload e não entrega sorteio jogável', async () => {
+      const { analyzeCustomAction } = require('../../services/ai/openaiClient');
+      /*
+       * BUG-009/T3.5: o modelo respondeu `rung: 7` — degrau que não existe — e a
+       * análise já marcou o overflow e zerou as chances. O que este teste prende é
+       * a PONTE: o sinal tem de sair do componente dentro do `rungOverflow`, que é
+       * o campo que `turnPipeline`/`evaluateRuling` leem para forçar a recusa.
+       */
+      analyzeCustomAction.mockResolvedValueOnce({
+        goodChance: 0,
+        badChance: 0,
+        goodHint: '',
+        badHint: '',
+        reasoning: 'a parede não tem fresta',
+        ruling: { verdict: 'allow' },
+        rungOverflow: true,
+      });
+      mockOnSendMessage.mockResolvedValueOnce({
+        status: 'refused',
+        ruling: {
+          verdict: 'refuse',
+          reason: 'not_in_world',
+          inFiction: 'Nada neste mundo responde a isso.',
+          sideDoor: 'tente com o que existe aqui',
+        },
+        effect: { advancesTurn: false, skippedCalls: ['a', 'b', 'c', 'd'] },
+      });
+
+      renderWithTheme(<ActionInput {...defaultProps} inputValue="atravesso a parede com o corpo" />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Custom Action')).toBeInTheDocument();
+      }, { timeout: 3000 });
+
+      fireEvent.click(screen.getByText('Custom Action'));
+      await waitFor(() => {
+        expect(screen.getByTestId('send-icon')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByTestId('send-icon'));
+      await waitFor(() => {
+        expect(screen.getByTestId('check-icon')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByTestId('check-icon'));
+
+      // O sinal chega ao portão do turno — é ele que força o `refuse` de S4.
+      await waitFor(() => {
+        expect(mockOnSendMessage).toHaveBeenCalledWith(
+          'atravesso a parede com o corpo',
+          expect.objectContaining({
+            ruling: { verdict: 'allow' },
+            rungOverflow: true,
+            isTypedAction: true,
+          })
+        );
+      });
+
+      // Ação impossível não ganha odds jogáveis: 0/0 é o que chega ao sorteio.
+      expect(resolveAction).toHaveBeenCalledWith(
+        expect.objectContaining({ goodChance: 0, badChance: 0 }),
+        expect.anything()
+      );
+
+      // E o fluxo de recusa da UI continua coerente: turno intacto, texto de volta.
+      await waitFor(() => {
+        expect(screen.getByText(/Turn NOT spent/)).toBeInTheDocument();
+      });
+      expect(mockSetInputValue).toHaveBeenCalledWith('atravesso a parede com o corpo');
+    });
   });
 
 });
