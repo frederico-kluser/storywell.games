@@ -4,13 +4,15 @@
  * This module handles migration of legacy game saves to the new format:
  * - Converts string[] inventory to Item[]
  * - Ensures CharacterStats has required 'gold' field
+ * - Converts legacy Character.relationships into the S6 GameState.bonds graph
  * - Validates and normalizes game state structure
  *
  * @module utils/migration
  */
 
-import type { GameState, Character, CharacterStats, Item } from '../types';
+import type { GameState, Character, CharacterStats, Item, Bond } from '../types';
 import { DEFAULT_PLAYER_STATS, getStartingGold } from '../constants/economy';
+import { bondFromLegacyRelationship, bondKey } from '../services/game/bonds';
 import {
   migrateInventory,
   needsInventoryMigration,
@@ -30,6 +32,24 @@ export interface MigrationResult {
 }
 
 /**
+ * Detecta o standing legado que ainda não virou grafo S6: um NPC carrega
+ * `Character.relationships[playerCharacterId]` e `GameState.bonds` não existe.
+ *
+ * `bonds` presente — mesmo `{}` — marca a migração como já feita. A conversão é
+ * ÚNICA por jogo (types.ts L103-111), então nunca pode reescrever o grafo que o
+ * motor passou a manter. O `relationships` DO JOGADOR não entra: jogador→NPC não
+ * é modelado no S6 (types.ts L1315-1321).
+ */
+function needsBondMigration(gameState: GameState): boolean {
+  if (gameState.bonds) return false;
+  return Object.entries(gameState.characters).some(([id, character]) => {
+    if (id === gameState.playerCharacterId) return false;
+    const score = character.relationships?.[gameState.playerCharacterId];
+    return typeof score === 'number' && Number.isFinite(score);
+  });
+}
+
+/**
  * Check if a game state needs migration.
  * @param gameState - Game state to check
  * @returns True if migration is needed
@@ -45,6 +65,12 @@ export function needsMigration(gameState: GameState): boolean {
   // Check if player character is missing gold in stats
   const player = gameState.characters[gameState.playerCharacterId];
   if (player && typeof player.stats.gold !== 'number') {
+    return true;
+  }
+
+  // S6 — save pré-S6 sem `GameState.bonds`: o standing dos NPCs está só no campo
+  // legado `Character.relationships` e se perderia no primeiro turno do motor S6.
+  if (needsBondMigration(gameState)) {
     return true;
   }
 
@@ -107,6 +133,50 @@ export function migrateCharacter(
 }
 
 /**
+ * Converte o legado `Character.relationships` (0..100, 50 = neutro) no grafo S6
+ * `GameState.bonds`.
+ *
+ * Aresta NPC→jogador, exatamente como documentado em types.ts L103-111: chave
+ * `bondKey(npcId, playerCharacterId)`, `fromId = npcId`, `toId = playerCharacterId`
+ * e a aritmética de `bondFromLegacyRelationship` (bondFromLegacyRelationship é do
+ * motor puro; aqui só se GRAVA o resultado). `lastEventTurn` nasce no turno atual:
+ * com 0, a primeira decadência (`decayBonds`, a cada 10 turnos sem evento) comeria
+ * o vínculo recém-migrado em um save antigo de 25 turnos.
+ *
+ * Grafo S6 já existente não é tocado: a migração é única e o que o motor escreveu
+ * vence (types.ts L103-111).
+ */
+function migrateLegacyBonds(gameState: GameState): { bonds?: Record<string, Bond>; changes: string[] } {
+  if (gameState.bonds) {
+    return { changes: [] };
+  }
+
+  const playerId = gameState.playerCharacterId;
+  const bonds: Record<string, Bond> = {};
+
+  for (const [npcId, character] of Object.entries(gameState.characters)) {
+    if (npcId === playerId) continue;
+    const score = character.relationships?.[playerId];
+    if (typeof score !== 'number' || !Number.isFinite(score)) continue;
+    bonds[bondKey(npcId, playerId)] = {
+      fromId: npcId,
+      toId: playerId,
+      ...bondFromLegacyRelationship(score),
+      lastEventTurn: gameState.turnCount,
+    };
+  }
+
+  if (Object.keys(bonds).length === 0) {
+    return { changes: [] };
+  }
+
+  return {
+    bonds,
+    changes: [`Migrated ${Object.keys(bonds).length} legacy relationships to the S6 bond graph`],
+  };
+}
+
+/**
  * Migrate entire game state to new format.
  * This is the main migration function that should be called when loading games.
  *
@@ -145,13 +215,22 @@ export function migrateGameState(gameState: GameState): MigrationResult {
     changes.push(...result.changes);
   }
 
+  // S6 — standing legado não pode se perder no upgrade para o motor de vínculos.
+  const bondMigration = migrateLegacyBonds(gameState);
+  changes.push(...bondMigration.changes);
+
+  const migratedState: GameState = {
+    ...gameState,
+    characters: migratedCharacters,
+  };
+  if (bondMigration.bonds) {
+    migratedState.bonds = bondMigration.bonds;
+  }
+
   return {
     migrated: true,
     changes,
-    gameState: {
-      ...gameState,
-      characters: migratedCharacters,
-    },
+    gameState: migratedState,
   };
 }
 
