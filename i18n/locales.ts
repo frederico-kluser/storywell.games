@@ -304,7 +304,7 @@ export const translations: Record<Language, Translations> = {
 			errorModal_generic_title: 'SYSTEM ERROR',
 			errorModal_generic_desc: 'An unexpected error occurred. Please try again.',
 			errorModal_generic_action: 'DISMISS',
-			errorModal_creditTip: '',
+			errorModal_creditTip: 'TIP: OpenRouter requires a minimum purchase of $5 USD to add credits.',
 	},
 	pt: {
 		appTitle: 'storywell.games',
@@ -556,7 +556,7 @@ export const translations: Record<Language, Translations> = {
 			errorModal_generic_title: 'ERRO DO SISTEMA',
 			errorModal_generic_desc: 'Ocorreu um erro inesperado. Tente novamente.',
 			errorModal_generic_action: 'FECHAR',
-			errorModal_creditTip: '',
+			errorModal_creditTip: 'DICA: A OpenRouter exige uma compra mínima de US$ 5 para adicionar créditos.',
 	},
 	es: {
 		appTitle: 'storywell.games',
@@ -810,7 +810,7 @@ export const translations: Record<Language, Translations> = {
 			errorModal_generic_title: 'ERROR DEL SISTEMA',
 			errorModal_generic_desc: 'Ocurrió un error inesperado. Inténtalo de nuevo.',
 			errorModal_generic_action: 'CERRAR',
-			errorModal_creditTip: '',
+			errorModal_creditTip: 'CONSEJO: OpenRouter exige una compra mínima de 5 USD para añadir créditos.',
 	},
 	fr: {
 		appTitle: 'storywell.games',
@@ -1069,7 +1069,7 @@ export const translations: Record<Language, Translations> = {
 			errorModal_generic_title: 'ERREUR SYSTÈME',
 			errorModal_generic_desc: "Une erreur inattendue s'est produite. Veuillez réessayer.",
 			errorModal_generic_action: 'FERMER',
-			errorModal_creditTip: '',
+			errorModal_creditTip: 'ASTUCE : OpenRouter exige un achat minimum de 5 USD pour ajouter des crédits.',
 	},
 	ru: {
 		appTitle: 'storywell.games',
@@ -1325,7 +1325,7 @@ export const translations: Record<Language, Translations> = {
 			errorModal_generic_title: 'СИСТЕМНАЯ ОШИБКА',
 			errorModal_generic_desc: 'Произошла непредвиденная ошибка. Попробуйте снова.',
 			errorModal_generic_action: 'ЗАКРЫТЬ',
-			errorModal_creditTip: '',
+			errorModal_creditTip: 'СОВЕТ: OpenRouter требует минимальную покупку на 5 USD для пополнения кредитов.',
 	},
 	zh: {
 		appTitle: 'storywell.games',
@@ -1564,6 +1564,6 @@ export const translations: Record<Language, Translations> = {
 			errorModal_generic_title: '系统错误',
 			errorModal_generic_desc: '发生了意外错误。请重试。',
 			errorModal_generic_action: '关闭',
-			errorModal_creditTip: '',
+			errorModal_creditTip: '提示：OpenRouter 的最低充值金额为 5 USD。',
 	},
 };
