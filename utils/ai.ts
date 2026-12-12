@@ -423,16 +423,47 @@ export const generateSpeechWithTTS = async (
 
 /**
  * Toca um MP3 a partir de base64.
+ *
+ * `play()` devolve uma Promise que o navegador REJEITA quando recusa a
+ * reprodução — `NotAllowedError` da política de autoplay, formato não suportado.
+ * Essa rejeição precisa ser observada: sem isso a Promise externa nunca resolvia
+ * (não havia `onended`) nem rejeitava, e o `try/finally` de
+ * `VoiceSettings.handlePreview` travava em "previewing" para sempre (BUG-015).
+ * Navegadores antigos devolvem `undefined` em vez de Promise; nesse caso quem
+ * assenta a reprodução são os handlers de mídia.
+ *
  * @param base64Audio - Áudio MP3 em base64.
- * @returns Promise que resolve quando a reprodução termina.
+ * @returns Promise que resolve quando a reprodução termina e rejeita quando o
+ * navegador recusa ou erra a mídia.
  */
 export const playMP3Audio = (base64Audio: string): Promise<void> => {
 	return new Promise((resolve, reject) => {
 		try {
 			const audio = new Audio(`data:audio/mp3;base64,${base64Audio}`);
-			audio.onended = () => resolve();
-			audio.onerror = (e) => reject(e);
-			audio.play();
+			// Handlers são removidos ao assentar para o elemento não reter closures
+			// nem disparar um segundo desfecho depois que a Promise já foi resolvida.
+			const detach = (): void => {
+				audio.onended = null;
+				audio.onerror = null;
+			};
+			audio.onended = () => {
+				detach();
+				resolve();
+			};
+			audio.onerror = (event) => {
+				detach();
+				reject(event);
+			};
+			const playback = audio.play() as Promise<void> | undefined;
+			// `play()` pode não devolver Promise em navegador antigo; sem `catch` a
+			// rejeição (recusa do navegador) ficaria sem handler e a Promise externa
+			// pendente para sempre.
+			if (playback && typeof playback.catch === 'function') {
+				playback.catch((error: unknown) => {
+					detach();
+					reject(error);
+				});
+			}
 		} catch (e) {
 			reject(e);
 		}
