@@ -365,6 +365,14 @@ export function consolidateMemories(
 /**
  * Teto absoluto de 120 memórias VIVAS. Ao estourar, colapsa as 20 mais frias de
  * baixa importância — e nunca apaga nada.
+ *
+ * `consolidateMemories` só colapsa grupos com 2+ memórias do mesmo local. Isso é
+ * certo para a consolidação periódica, mas deixava o teto absoluto sem efeito
+ * numa campanha que viaja: com as 20 mais frias em 20 locais diferentes nenhum
+ * grupo se forma, `archivedIds` voltava vazio e as vivas continuavam crescendo.
+ * Como o teto é rígido (spec, "teto absoluto: 120 memórias por jogo"), as
+ * candidatas que não formam grupo são arquivadas sem resumo — elas continuam no
+ * save, só param de ser injetadas. Fixadas e importância alta seguem intocadas.
  */
 export function enforceMemoryCap(
 	memories: MemoryItem[],
@@ -382,19 +390,36 @@ export function enforceMemoryCap(
 		.slice(0, CONSOLIDATION_BATCH)
 		.map((m) => m.id);
 
-	if (coldest.length < 2) {
+	if (coldest.length === 0) {
 		return { memories, created: [], archivedIds: [] };
 	}
 
 	// `ignoreAge` é deliberado: o teto de 120 é rígido e precisa ceder mesmo numa
 	// campanha que produziu 120 memórias em 30 turnos. As candidatas continuam
 	// sendo só as frias e de baixa importância — o que muda é a exigência de idade.
-	return consolidateMemories(memories, currentTurn, {
+	const consolidated = consolidateMemories(memories, currentTurn, {
 		gameId: options.gameId,
 		generateId: options.generateId,
 		candidateIds: coldest,
 		ignoreAge: true,
 	});
+
+	const collapsed = new Set(consolidated.archivedIds);
+	const withoutGroup = coldest.filter((id) => !collapsed.has(id));
+	if (withoutGroup.length === 0) {
+		return consolidated;
+	}
+
+	const orphanIds = new Set(withoutGroup);
+	const next = consolidated.memories.map((memory) =>
+		orphanIds.has(memory.id) ? { ...memory, status: 'archived' as MemoryStatus, pinned: false } : memory
+	);
+
+	return {
+		memories: next,
+		created: consolidated.created,
+		archivedIds: [...consolidated.archivedIds, ...withoutGroup],
+	};
 }
 
 /** O relatório de uma manutenção completa de turno. */
