@@ -102,6 +102,42 @@ const contextFromGameState = (gameState: GameState, statKey?: string): Difficult
 	};
 };
 
+/** A avaliação de S3 MAIS o sinal de veto de S4. */
+export interface AssessedDifficulty {
+	/** O que a UI mostra: degrau final, modificadores e as duas chances. */
+	assessment: DifficultyAssessment;
+	/**
+	 * O modelo devolveu `rung >= 7`. **Degrau 7 não existe** (S3.7/T3.5): é
+	 * `verdict: 'refuse'` (S4), não dificuldade. Quem aplica a regra dura é
+	 * `evaluateRuling`; aqui o sinal só VIAJA — sem ele, a ação impossível era
+	 * sorteada como Heroica (bad 50 / good 8) e o turno era gasto.
+	 */
+	rungOverflow: boolean;
+}
+
+/**
+ * A avaliação de `assessDifficulty` com o `rungOverflow` que o motor calcula e
+ * a versão só-assessment descartava.
+ *
+ * O campo é exatamente o que `PlayerActionSubmission.rungOverflow` documenta
+ * (`hooks/turnPipeline.ts` L214-216) e o que `evaluateRuling` procura para forçar
+ * a recusa. Quem devolve análise para a UI tem de usar ESTA função: `rung: 7`
+ * chegando ao jogador com as odds da tabela é o BUG-009.
+ *
+ * @param signals - `rung`, `reason` e `statKey`, como vieram do modelo.
+ * @param gameState - Estado de onde saem os passos verificáveis.
+ * @returns A avaliação e o sinal de overflow, ambos do motor.
+ */
+export const assessDifficultyWithVeto = (signals: RawDifficultySignals, gameState: GameState): AssessedDifficulty => {
+	const derived = deriveDifficulty({
+		rung: signals.rung,
+		reason: (signals.reason || '').trim(),
+		statKey: signals.statKey,
+		context: contextFromGameState(gameState, signals.statKey),
+	});
+	return { assessment: derived.assessment, rungOverflow: derived.rungOverflow };
+};
+
 /**
  * Monta a avaliação completa de uma ação a partir do rótulo do modelo.
  *
@@ -110,12 +146,7 @@ const contextFromGameState = (gameState: GameState, statKey?: string): Difficult
  * @returns A avaliação, com `finalRung` e as duas chances já derivadas.
  */
 export const assessDifficulty = (signals: RawDifficultySignals, gameState: GameState): DifficultyAssessment =>
-	deriveDifficulty({
-		rung: signals.rung,
-		reason: (signals.reason || '').trim(),
-		statKey: signals.statKey,
-		context: contextFromGameState(gameState, signals.statKey),
-	}).assessment;
+	assessDifficultyWithVeto(signals, gameState).assessment;
 
 /**
  * Escreve `difficulty`, `goodChance` e `badChance` numa opção — o passo que

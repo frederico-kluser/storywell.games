@@ -329,11 +329,17 @@ export const ActionInput: React.FC<ActionInputProps> = ({
 		 * Ação DIGITADA: esta é a única que passa pelo veto de S4. O `ruling` do
 		 * modelo vai junto; quem aplica a regra dura — 'refuse' não consome turno,
 		 * orçamento, relógio, paciência nem sorteio — é o motor de turno.
+		 *
+		 * `rungOverflow` é o mesmo veto pelo outro lado: o modelo devolveu um
+		 * degrau que não existe (`rung >= 7`), a análise já o marcou (BUG-009) e
+		 * `turnPipeline`/`evaluateRuling` o transforma em `refuse`. Sem esta linha
+		 * o sinal morria aqui e a ação impossível era sorteada como Heroica.
 		 */
 		const result = await onSendMessage(actionToSend, {
 			fateResult: toFateResult(customOption, outcome),
 			outcome,
 			ruling,
+			rungOverflow: customActionAnalysis.rungOverflow,
 			isTypedAction: true,
 		});
 

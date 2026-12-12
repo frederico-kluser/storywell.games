@@ -32,7 +32,7 @@ import { formatRecentMessagesForPrompt } from '../../utils/messages';
 import { queryLLM, type LLMMessage } from '../../utils/ai';
 import { cleanJsonString } from '../../utils/helpers';
 import { transformRawResponse } from './responseTransform';
-import { applyDifficultyToOption, assessDifficulty, clampChances } from './difficulty';
+import { applyDifficultyToOption, assessDifficultyWithVeto, clampChances } from './difficulty';
 
 /**
  * Cinco opções por turno. Nenhum teto é imposto pelo provedor — `utils/ai.ts`
@@ -229,6 +229,14 @@ export interface CustomActionAnalysisResult {
 	 * regra dura é o motor de turno, não este módulo.
 	 */
 	ruling?: ActionRuling;
+	/**
+	 * S4 — o modelo devolveu `rung >= 7`: **impossível, não difícil** (T3.5).
+	 * Não existe degrau 7; `evaluateRuling` transforma este sinal em
+	 * `verdict: 'refuse'`. É o que a UI precisa repassar em
+	 * `PlayerActionSubmission.rungOverflow` — quem aplica a regra dura é o portão
+	 * do turno, não esta camada.
+	 */
+	rungOverflow?: boolean;
 	/** Degrau cru devolvido pelo modelo, antes dos passos do motor. */
 	rung?: DifficultyRung;
 	/** `finalRung` depois dos passos, para `resolveAction` e para a UI. */
@@ -323,10 +331,30 @@ export const analyzeCustomAction = async (
 		// enquanto o prompt novo não estiver mesclado —, os números do modelo
 		// valem, só re-clampados.
 		if (typeof parsed.rung === 'number') {
-			const difficulty = assessDifficulty(
+			const { assessment: difficulty, rungOverflow } = assessDifficultyWithVeto(
 				{ rung: parsed.rung, reason: parsed.reasoning, statKey: parsed.statKey },
 				gameState
 			);
+
+			/*
+			 * T3.5 — `rung >= 7` não é dificuldade, é impossível: o sinal vira
+			 * `verdict: 'refuse'` em S4. A ação impossível **não recebe odds
+			 * jogáveis** (good/bad 0) porque nada aqui vai ser sorteado; entregar
+			 * as odds do degrau normalizado 6 punha o jogador a apostar 8/50 numa
+			 * parede. `finalRung` também não vai: não há degrau a exibir.
+			 */
+			if (rungOverflow) {
+				return {
+					goodChance: 0,
+					badChance: 0,
+					goodHint: parsed.goodHint || '',
+					badHint: parsed.badHint || '',
+					reasoning: difficulty.reason,
+					...(ruling && { ruling }),
+					rungOverflow: true,
+				};
+			}
+
 			return {
 				goodChance: difficulty.goodChance,
 				badChance: difficulty.badChance,
@@ -336,6 +364,7 @@ export const analyzeCustomAction = async (
 				...(ruling && { ruling }),
 				rung: difficulty.rung,
 				finalRung: difficulty.finalRung,
+				rungOverflow: false,
 			};
 		}
 
