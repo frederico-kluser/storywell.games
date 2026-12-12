@@ -1,0 +1,224 @@
+{
+	"_doc": "Fontes do material do projeto para `coala.py sync`. rules: mode markdown|text|whole|pdf · type episodic|semantic|procedural · origin owner|agent|untrusted|system · tags aceitam {stem} {name} {dir} {rule}; a primeira regra que apanha um ficheiro ganha (específicas antes das genéricas). code: o catálogo de código (símbolos por ficheiro) é automático — `include`/`exclude` são globs, `enabled: false` desliga. Objetivo desta configuração (2026-12-12): TODO o conhecimento versionado do projeto fica pesquisável — documentos com o estatuto certo (canónico, contrato, decisão, diagnóstico, histórico, terceiros, pesquisa), procedimentos (CI, hooks, scripts npm), manifestos e configuração. Fora, de propósito: snapshots do Jest (gerados), package-lock.json (resolução de dependências), placeholders base64 de áudio (14 bytes cada) e binários (wav, svg). Mapa e consultas-tipo: references/acervo.md.",
+	"version": 2,
+	"key_prefix": "proj",
+	"path_prefix": "",
+	"exclude": ["AGENTS.md", "CLAUDE.md", "package-lock.json", "**/__snapshots__/**", "assets/audio/base64/**"],
+	"rules": [
+		{
+			"name": "readme",
+			"include": ["README.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,readme,canonico"
+		},
+		{
+			"name": "docs-canonicos",
+			"include": [
+				"docs/architecture.md",
+				"docs/providers.md",
+				"docs/database_structure.md",
+				"docs/coding-standards.md",
+				"docs/tooling.md"
+			],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,canonico,{stem}"
+		},
+		{
+			"name": "contrato-design",
+			"include": ["docs/rpg-design-guidelines.md", "docs/game-mechanics-spec.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,contrato,mecanicas,{stem}"
+		},
+		{
+			"name": "decisoes",
+			"include": ["docs/image-model-selection.md", "docs/openrouter-capabilities.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,decisao,openrouter,{stem}"
+		},
+		{
+			"name": "biblioteca-audio",
+			"include": ["docs/ambient-soundtrack-library.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,audio,prompts,{stem}"
+		},
+		{
+			"name": "historico-analises",
+			"include": [
+				"definitive-analize.md",
+				"story-initialization-refactor-plan.md",
+				"docs/analise-sistemas-probabilidades.md",
+				"docs/review-logica-memoria.md",
+				"docs/game-mechanics-types.ts.md"
+			],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,historico,datado,{stem}"
+		},
+		{
+			"name": "historico-registos",
+			"include": ["docs/dead-code-removal.md", "docs/openrouter-migration.md"],
+			"mode": "markdown",
+			"type": "episodic",
+			"origin": "agent",
+			"tags": "docs,historico,registo,{stem}"
+		},
+		{
+			"name": "explainer",
+			"include": ["EXPLAINER.html"],
+			"mode": "text",
+			"type": "episodic",
+			"origin": "agent",
+			"tags": "historico,registo,explainer,onda-6"
+		},
+		{
+			"name": "terceiros",
+			"include": ["docs/gpt-4.1.md", "docs/openai_models_2025.md", "docs/bypass.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "untrusted",
+			"tags": "docs,terceiros,referencia,{stem}"
+		},
+		{
+			"name": "pesquisa",
+			"include": ["docs/rpg-research-sources.md", "docs/game-mechanics-sources.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "untrusted",
+			"tags": "docs,pesquisa,fontes,{stem}"
+		},
+		{
+			"name": "analise-tecnica",
+			"include": ["docs/analise-tecnica-completa.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,analise,diagnostico,{stem}"
+		},
+		{
+			"name": "docs",
+			"include": ["docs/**/*.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,{stem}"
+		},
+		{
+			"name": "docs-pdf",
+			"include": ["docs/**/*.pdf"],
+			"mode": "pdf",
+			"type": "semantic",
+			"origin": "untrusted",
+			"tags": "docs,pdf,doc:{stem}"
+		},
+		{
+			"name": "markdown-raiz",
+			"include": ["*.md"],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,{stem}"
+		},
+		{
+			"name": "markdown-pastas",
+			"include": [
+				"components/**/*.md",
+				"services/**/*.md",
+				"hooks/**/*.md",
+				"utils/**/*.md",
+				"constants/**/*.md",
+				"contexts/**/*.md",
+				"i18n/**/*.md",
+				"types/**/*.md",
+				"src/**/*.md",
+				"scripts/**/*.md",
+				"__tests__/**/*.md",
+				"__mocks__/**/*.md",
+				"public/**/*.md",
+				"assets/**/*.md",
+				".github/**/*.md"
+			],
+			"mode": "markdown",
+			"type": "semantic",
+			"origin": "agent",
+			"tags": "docs,{dir},{stem}"
+		},
+		{
+			"name": "ci-cd",
+			"include": [".github/workflows/*.yml", ".github/workflows/*.yaml"],
+			"mode": "whole",
+			"type": "procedural",
+			"origin": "agent",
+			"tags": "ci,github-actions,procedimento,{stem}"
+		},
+		{
+			"name": "git-hooks",
+			"include": [".husky/*"],
+			"mode": "whole",
+			"type": "procedural",
+			"origin": "agent",
+			"tags": "husky,hooks,gates,procedimento,{name}"
+		},
+		{
+			"name": "npm-scripts",
+			"include": ["package.json"],
+			"mode": "whole",
+			"type": "procedural",
+			"origin": "system",
+			"tags": "manifesto,npm,scripts,dependencias,procedimento"
+		},
+		{
+			"name": "config",
+			"include": [
+				"tsconfig*.json",
+				"metadata.json",
+				".editorconfig",
+				".prettierrc",
+				".prettierignore",
+				".gitignore",
+				"CNAME",
+				"public/CNAME",
+				"LICENSE"
+			],
+			"mode": "whole",
+			"type": "semantic",
+			"origin": "system",
+			"tags": "config,{name}"
+		},
+		{
+			"name": "web-shell",
+			"include": ["index.html", "src/*.css", "src/**/*.css"],
+			"mode": "whole",
+			"type": "semantic",
+			"origin": "system",
+			"tags": "web,shell,estilos,{name}"
+		},
+		{
+			"name": "tipos-ambiente",
+			"include": ["types/*.d.ts", "types/**/*.d.ts"],
+			"mode": "whole",
+			"type": "semantic",
+			"origin": "system",
+			"tags": "tipos,ambiente,{name}"
+		}
+	],
+	"code": {
+		"enabled": true,
+		"include": [],
+		"exclude": []
+	},
+	"graph": {
+		"entities": [],
+		"edges": []
+	}
+}

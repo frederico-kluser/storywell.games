@@ -1,0 +1,22 @@
+{
+	"coala_manifest": 1,
+	"project": "storywell-games",
+	"skill": "storywell-games-coala-agent-skill",
+	"db": "memory/coala.sqlite",
+	"engine": {
+		"file": "scripts/coala.py",
+		"version": "3.0.0",
+		"sha256": "0377e1e18553ec7d910e6cb54918992cbaf674ea207696aaa9c3da3d318a4d12"
+	},
+	"schema_version": 4,
+	"git_policy": "ignore",
+	"installer": "coala-agent-skill/scripts/coala-install.py",
+	"installed_at": "2026-12-12T22:17:31+00:00",
+	"updated_at": "2026-12-12T22:55:29+00:00",
+	"managed": {
+		"SKILL.md": "86672a6eb2e3e40ed30cdc6ab8be7d542cc4b561f4e3a5c5b06b6bc7c6f605ca",
+		"memory/.gitignore": "5941079484623004d0493eda784610b14f22d89d4a7473df50f514a8a3b044d4",
+		"references/schema.md": "b9160e5d205a47cf3987e58e402a4f4b3fa41f187573aae4a23a9ec398c22cc1",
+		"scripts/coala.py": "0377e1e18553ec7d910e6cb54918992cbaf674ea207696aaa9c3da3d318a4d12"
+	}
+}
