@@ -543,8 +543,13 @@ export function applySocialTurn(input: SocialTurnInput): SocialTurnResult {
 		state.lastInteractionTurn = turnCount;
 
 		if (!isTerminalStatus(state.status)) state.status = deriveStanceStatus(state.patience);
+		// `refusing` é a projeção da faixa ATUAL de afeto (`types.ts` L951-957), não
+		// bandeira de mão única: o portão de S6.2 roda o tempo todo e também LIBERA
+		// quem saiu de `nemesis` (vínculo reparado por saved_life/defended_them/
+		// kept_promise…). Antes só havia o caminho de entrada, então um único beat
+		// hostil parqueava o NPC fora de toda cena de diálogo para sempre.
 		const npcAffection = affection[state.characterId];
-		if (npcAffection !== undefined && npcAffection <= REFUSING_AFFECTION) state.status = 'refusing';
+		if (npcAffection !== undefined) state.status = applyAffectionGate(state, npcAffection).status;
 
 		states[state.characterId] = state;
 		charges.push({
@@ -675,6 +680,10 @@ export function pendingRegen(state: NpcSocialState, turnCount: number): number {
  */
 export function canReengage(state: NpcSocialState, turnCount: number, affection = 0): boolean {
 	if (!isTerminalStatus(state.status)) return true;
+	// `refusing` não é reaberto por regeneração de paciência: quem o libera é o
+	// portão de afeto (S6.2), aplicado ANTES desta checagem pelos donos do status
+	// — por isso aqui ele aparece como `stillOut` só quando a faixa ainda é
+	// `nemesis`.
 	if (state.status === 'refusing') return false;
 	if (affection <= REFUSING_AFFECTION) return false;
 	return pendingRegen(state, turnCount) >= REENGAGE_MIN_REGEN;
@@ -719,8 +728,15 @@ export function openSceneSocial(input: OpenSceneInput): OpenSceneResult {
 		const current = states[id];
 		if (!current) continue;
 		const npcAffection = affection[id] ?? 0;
+		// S6.2: `refusing` É o portão de afeto, e o portão vale para a faixa ATUAL.
+		// Aplicá-lo ANTES de `canReengage` libera quem saiu de `nemesis`; sem isso
+		// `canReengage` devolve false para `refusing` para sempre, o NPC fica
+		// parqueado em `stillOutIds` e o status nunca é recomputado. A liberação não
+		// exige regeneração (isso é a regra de `silent`/`withdrawn`, S1.2): ela
+		// re-deriva a postura da paciência corrente, como `applyAffectionGate` faz.
+		const gated = applyAffectionGate(current, npcAffection);
 		const wasTerminal = isTerminalStatus(current.status);
-		const reengages = canReengage(current, turnCount, npcAffection);
+		const reengages = canReengage(gated, turnCount, npcAffection);
 
 		if (wasTerminal && !reengages) {
 			stillOutIds.push(id);
