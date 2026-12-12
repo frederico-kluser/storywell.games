@@ -1,8 +1,8 @@
 /**
  * @fileoverview Grid tático 10x10: fusão delta de posições e elementos.
  *
- * O modelo devolve APENAS o que mudou. Este módulo parte do último snapshot,
- * aplica as mudanças, garante que todo personagem presente tem casa, resolve
+ * O modelo devolve APENAS o que mudou. Este módulo parte do último snapshot do
+ * local corrente, aplica as mudanças, garante que todo personagem presente tem casa, resolve
  * colisão de símbolo e trava toda coordenada em [0, 9] — nada do que vem do
  * modelo entra sem passar por `clampCoordinate`.
  *
@@ -54,11 +54,19 @@ export const updateGridPositions = async (
 	language: Language,
 	currentMessageNumber: number
 ): Promise<GridUpdateResult> => {
-	// Get current grid positions and elements from most recent snapshot
-	const latestSnapshot =
-		gameState.gridSnapshots && gameState.gridSnapshots.length > 0
-			? gameState.gridSnapshots[gameState.gridSnapshots.length - 1]
-			: undefined;
+	/*
+	 * O grid é POR LOCAL: `types.ts` documenta `GridSnapshot.locationId` como "Location ID
+	 * this grid represents", e o resto do app só lê o snapshot do local corrente
+	 * (`latestGridForLocation` em `hooks/turnPipeline.ts`; `useGameEngine` força snapshot novo
+	 * quando `lastSnapshot.locationId !== currentLocationId`). Logo o merge delta — e o
+	 * `currentElements` que vai no prompt — só podem partir do snapshot mais recente do MESMO
+	 * local; sem ele o grid nasce vazio. Antes de BUG-008 a base era
+	 * `gridSnapshots[length - 1]` sem filtro: ao entrar num local nunca visitado, o primeiro
+	 * grid da sala nova herdava os móveis da anterior e os carimbava como se fossem daqui.
+	 */
+	const latestSnapshot = [...(gameState.gridSnapshots || [])]
+		.reverse()
+		.find((snapshot) => snapshot.locationId === gameState.currentLocationId);
 	const currentGridPositions = latestSnapshot?.characterPositions;
 	const currentElements = latestSnapshot?.elements;
 
