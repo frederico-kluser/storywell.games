@@ -12,26 +12,47 @@
  * @module utils/inventory
  */
 
-import type { Item, ItemCategory, CharacterStats, Character } from '../types';
+import type { Item, ItemCategory, ItemEffect, CharacterStats, Character } from '../types';
 import { ECONOMY, calculateSellPrice, calculateBuyPrice, getPriceRange } from '../constants/economy';
 
 // ============================================================================
 // TYPE GUARDS
 // ============================================================================
 
+/** Categorias válidas do `Item` canônico (`types.ts` L16-24). */
+const ITEM_CATEGORIES: readonly ItemCategory[] = [
+  'weapon',
+  'armor',
+  'consumable',
+  'material',
+  'quest',
+  'valuable',
+  'currency',
+  'misc',
+];
+
+/**
+ * Estreita um valor arbitrário de save/resposta de IA para `ItemCategory`.
+ * @param value - Valor a validar
+ * @returns True se value é uma categoria canônica
+ */
+const isItemCategory = (value: unknown): value is ItemCategory =>
+  typeof value === 'string' && (ITEM_CATEGORIES as readonly string[]).includes(value);
+
 /**
  * Type guard to check if a value is an Item object.
+ *
+ * O contrato de `Item` (`types.ts` L42-72) exige `name` e `category`, e NÃO tem
+ * `id`. Exigir `id` aqui era o BUG-004: o inventário inicial, no shape que o
+ * próprio prompt da ficha pede, virava `'Unknown Item'` em `normalizeInventory`.
+ *
  * @param item - Value to check
  * @returns True if item is a valid Item object
  */
 export function isItem(item: unknown): item is Item {
   if (typeof item !== 'object' || item === null) return false;
   const obj = item as Record<string, unknown>;
-  return (
-    typeof obj.id === 'string' &&
-    typeof obj.name === 'string' &&
-    typeof obj.category === 'string'
-  );
+  return typeof obj.name === 'string' && obj.name.trim() !== '' && isItemCategory(obj.category);
 }
 
 /**
@@ -218,30 +239,50 @@ export function generateItemId(): string {
 
 /**
  * Create a new Item from basic parameters.
+ *
+ * Devolve o `Item` CANÔNICO de `types.ts` — sem `id`/`isStackable`/`isEquipped`,
+ * que não existem no contrato. `stackable`/`consumable` derivam da categoria
+ * (consumível empilha por padrão), a mesma heurística que a migração legada usava.
+ *
  * @param name - Item name
  * @param options - Optional item properties
  * @returns New Item object
  */
 export function createItem(
   name: string,
-  options: Partial<Omit<Item, 'id' | 'name'>> = {}
+  options: Partial<Omit<Item, 'name'>> = {}
 ): Item {
   const category = options.category || detectItemCategory(name);
   const priceRange = getPriceRange(category);
-  const baseValue = options.baseValue ?? Math.round((priceRange.min + priceRange.max) / 2);
 
-  return {
-    id: generateItemId(),
+  const item: Item = {
     name,
     category,
-    description: options.description || '',
-    baseValue,
+    description: options.description ?? '',
+    baseValue: options.baseValue ?? Math.round((priceRange.min + priceRange.max) / 2),
     quantity: options.quantity ?? 1,
-    isStackable: options.isStackable ?? (category === 'consumable' || category === 'material'),
-    effects: options.effects,
-    isEquipped: options.isEquipped ?? false,
+    stackable: options.stackable ?? (category === 'consumable' || category === 'material'),
+    consumable: options.consumable ?? category === 'consumable',
   };
+  if (options.effects !== undefined) item.effects = options.effects;
+  if (options.canSell !== undefined) item.canSell = options.canSell;
+  if (options.canDrop !== undefined) item.canDrop = options.canDrop;
+
+  return item;
 }
+
+/**
+ * O `Item` canônico não tem `id` (`types.ts` L42-72), mas saves antigos e itens
+ * emitidos pelo schema legado do Mestre ainda carregam o campo. Esta leitura NÃO
+ * o promove a contrato: só evita quebrar quem já opera sobre ids existentes.
+ * @param item - Item a inspecionar
+ * @returns Id legado, quando presente
+ */
+const readLegacyItemId = (item: Item): string | undefined => (item as Item & { id?: string }).id;
+
+/** `isEquipped` também é campo legado (fora do `Item`); lido só para exibição de saves antigos. */
+const isLegacyEquipped = (item: Item): boolean =>
+  (item as Item & { isEquipped?: boolean }).isEquipped === true;
 
 /**
  * Find an item in inventory by ID.
@@ -250,7 +291,7 @@ export function createItem(
  * @returns Found item or undefined
  */
 export function findItemById(inventory: Item[], itemId: string): Item | undefined {
-  return inventory.find((item) => item.id === itemId);
+  return inventory.find((item) => readLegacyItemId(item) === itemId);
 }
 
 /**
@@ -282,9 +323,9 @@ export function findItemsByCategory(inventory: Item[], category: ItemCategory): 
  */
 export function addItemToInventory(inventory: Item[], item: Item): Item[] {
   // Try to stack with existing item
-  if (item.isStackable) {
+  if (item.stackable) {
     const existingIndex = inventory.findIndex(
-      (inv) => inv.name === item.name && inv.category === item.category && inv.isStackable
+      (inv) => inv.name === item.name && inv.category === item.category && inv.stackable
     );
 
     if (existingIndex !== -1) {
@@ -300,8 +341,8 @@ export function addItemToInventory(inventory: Item[], item: Item): Item[] {
     }
   }
 
-  // Add as new item
-  return [...inventory, { ...item, id: item.id || generateItemId() }];
+  // Add as new item — o Item canônico não carrega id sintético.
+  return [...inventory, item];
 }
 
 /**
@@ -316,7 +357,7 @@ export function removeItemFromInventory(
   itemId: string,
   quantity: number = Infinity
 ): Item[] {
-  const index = inventory.findIndex((item) => item.id === itemId);
+  const index = inventory.findIndex((item) => readLegacyItemId(item) === itemId);
   if (index === -1) return inventory;
 
   const item = inventory[index];
@@ -491,7 +532,7 @@ export function formatInventoryForPrompt(inventory: Item[]): string {
   const lines = inventory.map((item) => {
     const qty = item.quantity && item.quantity > 1 ? ` x${item.quantity}` : '';
     const value = item.baseValue ? ` (${item.baseValue}g)` : '';
-    const equipped = item.isEquipped ? ' [EQUIPPED]' : '';
+    const equipped = isLegacyEquipped(item) ? ' [EQUIPPED]' : '';
     return `  - ${item.name}${qty}${value} [${item.category}]${equipped}`;
   });
 
@@ -524,18 +565,21 @@ export function formatNPCsForPrompt(npcs: Character[]): string {
   const lines = npcs.map((npc) => {
     let text = `- ${npc.name} (${npc.state}): ${npc.description}`;
 
-    // Add inventory if present and it's Item[]
-    if (npc.inventory && Array.isArray(npc.inventory) && npc.inventory.length > 0) {
-      if (isItemInventory(npc.inventory)) {
-        const items = npc.inventory
+    // O tipo de `npc.inventory` já é `Item[]`, mas saves antigos podem guardar
+    // `string[]`. A cópia para `unknown` é o que deixa os dois guards estreitarem
+    // de verdade (sem ela o ramo dos legados fica `never`).
+    const inventory: unknown = npc.inventory;
+    if (Array.isArray(inventory) && inventory.length > 0) {
+      if (isItemInventory(inventory)) {
+        const items = inventory
           .map((item) => {
             const qty = item.quantity && item.quantity > 1 ? ` x${item.quantity}` : '';
             return `${item.name}${qty}`;
           })
           .join(', ');
         text += `\n    Inventory: ${items}`;
-      } else if (isLegacyInventory(npc.inventory)) {
-        text += `\n    Inventory: ${npc.inventory.join(', ')}`;
+      } else if (isLegacyInventory(inventory)) {
+        text += `\n    Inventory: ${inventory.join(', ')}`;
       }
     }
 
@@ -555,19 +599,7 @@ export function formatNPCsForPrompt(npcs: Character[]): string {
  * @returns New Item object
  */
 export function migrateInventoryItem(itemString: string): Item {
-  const category = detectItemCategory(itemString);
-  const priceRange = getPriceRange(category);
-
-  return {
-    id: generateItemId(),
-    name: itemString,
-    category,
-    description: '',
-    baseValue: Math.round((priceRange.min + priceRange.max) / 2),
-    quantity: 1,
-    isStackable: category === 'consumable' || category === 'material',
-    isEquipped: false,
-  };
+  return createItem(itemString);
 }
 
 /**
@@ -591,9 +623,103 @@ export function migrateInventory(inventory: string[] | Item[] | undefined): Item
   return [];
 }
 
+// ============================================================================
+// ITEM NORMALIZATION (fronteira de dados: IA, saves antigos e arrays mistos)
+// ============================================================================
+
+/** Alias legado de nome, aceito por `processAIInventoryResponse` (resposta antiga do Mestre). */
+const readItemName = (record: Record<string, unknown>): string | undefined => {
+  const raw = typeof record.name === 'string' ? record.name : record.itemName;
+  if (typeof raw !== 'string') return undefined;
+  const name = raw.trim();
+  return name === '' ? undefined : name;
+};
+
+/** Lê um número finito; qualquer outra coisa é ausência de campo. */
+const readFiniteNumber = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/** Lê um booleano; qualquer outra coisa é ausência de campo. */
+const readBoolean = (value: unknown): boolean | undefined =>
+  typeof value === 'boolean' ? value : undefined;
+
+/** Mantém só efeitos bem formados (`ItemEffect`): efeito inválido não entra no save. */
+const readEffects = (value: unknown): ItemEffect[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const effects = value.filter((entry): entry is ItemEffect => {
+    if (typeof entry !== 'object' || entry === null) return false;
+    const effect = entry as Record<string, unknown>;
+    const duration = effect.duration;
+    return (
+      typeof effect.stat === 'string' &&
+      readFiniteNumber(effect.value) !== undefined &&
+      (duration === undefined || readFiniteNumber(duration) !== undefined)
+    );
+  });
+  return effects.length > 0 ? effects : undefined;
+};
+
+/**
+ * Converte um registro bruto de item para o `Item` CANÔNICO de `types.ts`.
+ *
+ * A entrada pode ser o shape canônico (sem `id`), um parcial vindo da IA ou o
+ * formato antigo com `id`/`isStackable`/`isEquipped`. Os campos canônicos são
+ * PRESERVADOS; aliases legados são traduzidos (`isStackable` → `stackable`) e o
+ * que falta recebe o default de `createItem`. Campos fora do contrato não são
+ * copiados — `normalizeInventory` promete `Item[]` de verdade.
+ *
+ * @param record - Objeto bruto (save antigo ou resposta de IA)
+ * @param name - Nome já validado por `readItemName`
+ * @returns Item canônico
+ */
+const itemFromRecord = (record: Record<string, unknown>, name: string): Item => {
+  const legacyStackable = readBoolean(record.isStackable);
+  return createItem(name, {
+    category: isItemCategory(record.category) ? record.category : undefined,
+    description: typeof record.description === 'string' ? record.description : undefined,
+    baseValue: readFiniteNumber(record.baseValue),
+    quantity: readFiniteNumber(record.quantity),
+    stackable: readBoolean(record.stackable) ?? legacyStackable,
+    consumable: readBoolean(record.consumable),
+    effects: readEffects(record.effects),
+    canSell: readBoolean(record.canSell),
+    canDrop: readBoolean(record.canDrop),
+  });
+};
+
+/**
+ * Normaliza UMA entrada de inventário.
+ *
+ * - string → formato legado `string[]`, migrado com detecção de categoria;
+ * - objeto com nome → `Item` canônico (completo ou parcial, campos preservados);
+ * - qualquer outra coisa → placeholder, como antes: não é para aceitar qualquer objeto.
+ *
+ * @param entry - Entrada bruta de inventário
+ * @returns Item canônico
+ */
+const normalizeInventoryEntry = (entry: unknown): Item => {
+  if (typeof entry === 'string') {
+    return migrateInventoryItem(entry);
+  }
+  if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)) {
+    const record = entry as Record<string, unknown>;
+    const name = readItemName(record);
+    if (name) return itemFromRecord(record, name);
+  }
+  return createItem('Unknown Item');
+};
+
 /**
  * Normalize inventory - ensures it's always Item[].
  * Handles mixed arrays and edge cases.
+ *
+ * BUG-004: o fallback antigo era `createItem('Unknown Item')` para TODO objeto sem
+ * `id`, então o inventário da ficha inicial (shape canônico, sem id) era destruído
+ * e os campos do contrato (name/category/description/baseValue/quantity/stackable/
+ * consumable) desapareciam do `GameState` salvo. Agora objeto com nome é
+ * normalizado preservando esses campos; o placeholder fica só para entrada que
+ * não é item.
+ *
  * @param inventory - Any inventory format
  * @returns Normalized Item array
  */
@@ -602,16 +728,7 @@ export function normalizeInventory(inventory: unknown): Item[] {
     return [];
   }
 
-  return inventory.map((entry) => {
-    if (isItem(entry)) {
-      return entry;
-    }
-    if (typeof entry === 'string') {
-      return migrateInventoryItem(entry);
-    }
-    // Unknown format - create placeholder
-    return createItem('Unknown Item');
-  });
+  return inventory.map(normalizeInventoryEntry);
 }
 
 /**
@@ -633,40 +750,9 @@ export function needsInventoryMigration(character: Character): boolean {
  * @returns Properly formatted Item array
  */
 export function processAIInventoryResponse(items: unknown[]): Item[] {
-  if (!items || !Array.isArray(items)) {
-    return [];
-  }
-
-  return items.map((raw) => {
-    // Already a proper Item
-    if (isItem(raw)) {
-      return {
-        ...raw,
-        id: raw.id || generateItemId(),
-      };
-    }
-
-    // String item
-    if (typeof raw === 'string') {
-      return migrateInventoryItem(raw);
-    }
-
-    // Partial item object from AI
-    if (typeof raw === 'object' && raw !== null) {
-      const obj = raw as Record<string, unknown>;
-      const name = String(obj.name || obj.itemName || 'Unknown Item');
-      const category = (obj.category as ItemCategory) || detectItemCategory(name);
-
-      return createItem(name, {
-        category,
-        description: obj.description as string,
-        baseValue: typeof obj.baseValue === 'number' ? obj.baseValue : undefined,
-        quantity: typeof obj.quantity === 'number' ? obj.quantity : 1,
-        isStackable: typeof obj.isStackable === 'boolean' ? obj.isStackable : undefined,
-        effects: obj.effects as Item['effects'],
-      });
-    }
-
-    return createItem('Unknown Item');
-  });
+  // Compartilha a normalização com `normalizeInventory`: os formatos que este
+  // caminho já tratava (string legada, objeto parcial, alias `itemName`,
+  // `isStackable` antigo) passam pelo mesmo conversor, então os dois caminhos não
+  // divergem sobre o que é um `Item`.
+  return normalizeInventory(items);
 }
