@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 
+/**
+ * Sentido da navegação. O consumidor precisa distinguir AVANÇAR de VOLTAR:
+ * avançar consome um card novo, voltar não. (BUG-013)
+ */
+export type CardNavigationDirection = 'forward' | 'backward';
+
 interface UseCardNavigationProps {
 	totalCards: number;
 	enabled?: boolean;
 	onIndexChange?: (index: number) => void;
-	onNavigate?: () => void; // Callback when any navigation action occurs
+	onNavigate?: (direction: CardNavigationDirection) => void; // Callback when any navigation action occurs
 }
 
 interface UseCardNavigationReturn {
@@ -140,7 +146,7 @@ export const useCardNavigation = ({
 			const newIndex = currentIndex + 1;
 			setCurrentIndexState(newIndex);
 			onIndexChange?.(newIndex);
-			onNavigate?.(); // Notify navigation occurred
+			onNavigate?.('forward'); // Notify navigation occurred
 			setSwipeDirection('left');
 			scheduleSwipeClear();
 		}
@@ -151,7 +157,7 @@ export const useCardNavigation = ({
 			const newIndex = currentIndex - 1;
 			setCurrentIndexState(newIndex);
 			onIndexChange?.(newIndex);
-			onNavigate?.(); // Notify navigation occurred
+			onNavigate?.('backward'); // Notify navigation occurred
 			setSwipeDirection('right');
 			scheduleSwipeClear();
 		}
@@ -160,14 +166,14 @@ export const useCardNavigation = ({
 	const goToFirst = useCallback(() => {
 		setCurrentIndexState(0);
 		onIndexChange?.(0);
-		onNavigate?.(); // Notify navigation occurred
+		onNavigate?.('backward'); // Notify navigation occurred
 	}, [onIndexChange, onNavigate]);
 
 	const goToLast = useCallback(() => {
 		const lastIndex = Math.max(0, totalCards - 1);
 		setCurrentIndexState(lastIndex);
 		onIndexChange?.(lastIndex);
-		onNavigate?.(); // Notify navigation occurred
+		onNavigate?.('forward'); // Notify navigation occurred
 	}, [totalCards, onIndexChange, onNavigate]);
 
 	// Keyboard navigation

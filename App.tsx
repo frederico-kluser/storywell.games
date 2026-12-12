@@ -17,7 +17,7 @@ import { useGameEngine } from './hooks/useGameEngine';
 import { useApiKeySync } from './contexts';
 import { dbService } from './services/db';
 import { useMessageQueue } from './hooks/useMessageQueue';
-import { useCardNavigation } from './hooks/useCardNavigation';
+import { useCardNavigation, type CardNavigationDirection } from './hooks/useCardNavigation';
 import { useThemeColors } from './hooks/useThemeColors';
 import { Item, NarrativeStyleMode, GridSnapshot } from './types';
 import {
@@ -187,6 +187,27 @@ const App: React.FC = () => {
 		'';
 	const narrativeGenre = activeStory?.narrativeConfig?.genre || activeStory?.config?.genre;
 
+	/*
+	 * BUG-007 — o jogador está onde o `currentLocationId` diz, não onde
+	 * `player.locationId` ficou. O cabeçalho mostra quem está no local SEM contar
+	 * o próprio jogador; enquanto os dois campos podiam divergir (o Mestre mudava
+	 * o local e só `currentLocationId` acompanhava), subtrair 1 do total de
+	 * personagens no local renderizava "-1" num local vazio. A defesa aqui é
+	 * excluir o jogador pelo id — ele só é descontado se estiver mesmo na lista —
+	 * e nunca descer de zero; a causa raiz é corrigida em
+	 * `hooks/useGameEngine.ts` (mantendo `player.locationId ===
+	 * currentLocationId`, como a criação da história já faz).
+	 */
+	const charactersAtCurrentLocation = activeStory
+		? Object.keys(activeStory.characters).filter(
+				(id) => activeStory.characters[id].locationId === activeStory.currentLocationId,
+		  )
+		: [];
+	const otherCharactersAtCurrentLocation = Math.max(
+		0,
+		charactersAtCurrentLocation.filter((id) => id !== activeStory?.playerCharacterId).length,
+	);
+
 	const [showWizard, setShowWizard] = useState(false);
 	const [showStatus, setShowStatus] = useState(false);
 	const [showVoiceSettings, setShowVoiceSettings] = useState(false);
@@ -232,7 +253,16 @@ const App: React.FC = () => {
 	const [actionsCount, setActionsCount] = useState(0);
 
 	// Callback to stop pulse animation and decrement new cards count when user navigates
-	const handleNavigate = useCallback(() => {
+	const handleNavigate = useCallback((direction: CardNavigationDirection) => {
+		/*
+		 * BUG-013 — "navegar" não é a mesma coisa que "avançar". `useCardNavigation`
+		 * chamava este callback também em `goToPrevious`, então VOLTAR uma carta
+		 * apagava o pulso do botão Next e decrementava `newCardsCount`, embora os
+		 * cards novos continuassem à frente. Só avançar consome um card novo.
+		 */
+		if (direction === 'backward') {
+			return;
+		}
 		setShowNextPulse(false);
 		// Decrement new cards count when navigating forward
 		setNewCardsCount((prev) => Math.max(0, prev - 1));
@@ -257,6 +287,13 @@ const App: React.FC = () => {
 	});
 
 	const pendingCardIndexRef = useRef<number | null>(null);
+	/*
+	 * BUG-006 — guarda se a história aberta tem posição de leitura salva. O
+	 * efeito de auto-avanço lê este ref para não confundir "primeira carga de uma
+	 * história nova" (vai para a última carta) com "primeira carga de uma
+	 * história com posição persistida" (a restauração é dona do índice).
+	 */
+	const hasPersistedCardIndexRef = useRef(false);
 	const previousLengthRef = useRef(0);
 	const userJustSentRef = useRef(false);
 	const [newCardsCount, setNewCardsCount] = useState(0);
@@ -270,12 +307,14 @@ const App: React.FC = () => {
 	useEffect(() => {
 		if (!currentStoryId) {
 			pendingCardIndexRef.current = null;
+			hasPersistedCardIndexRef.current = false;
 			setCurrentCardIndex(0);
 			return;
 		}
 
 		const storedIndex = getStoredCardIndex(currentStoryId);
 		pendingCardIndexRef.current = storedIndex ?? 0;
+		hasPersistedCardIndexRef.current = storedIndex !== null;
 		setCurrentCardIndex(0);
 	}, [currentStoryId, setCurrentCardIndex]);
 
@@ -332,7 +371,7 @@ const App: React.FC = () => {
 					setNewCardsCount(cardsAhead);
 					setShowNextPulse(true); // Show pulse animation when new content is available
 				}
-			} else {
+			} else if (!hasPersistedCardIndexRef.current) {
 				// First load - go to last card
 				setCurrentCardIndex(Math.max(0, totalCards - 1));
 			}
@@ -602,9 +641,8 @@ const App: React.FC = () => {
 									</span>
 									<span className="flex items-center gap-1">
 										<Users className="w-3 h-3 flex-shrink-0" />{' '}
-										{Object.keys(activeStory.characters).filter(
-											(k) => activeStory.characters[k].locationId === activeStory.currentLocationId,
-										).length - 1}
+										{/* BUG-007: jogador excluído pelo id; nunca negativo. */}
+										{otherCharactersAtCurrentLocation}
 									</span>
 								</div>
 							</div>
