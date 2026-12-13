@@ -286,6 +286,16 @@ export interface GameState {
 	 * (`locationSnapshots`). Mesma regra dos dois pontos de desestruturação de S5.
 	 */
 	locationSnapshots?: Record<string, LocationSnapshot>;
+
+	// ========================================================================
+	// S9 — EDIÇÃO OFFLINE (aditivo; o site não usa)
+	// ========================================================================
+	/**
+	 * Estado do diretor narrativo local (atos/beats/dívidas de recompensa e
+	 * exploração). Opaco aqui de propósito: o tipo mora em
+	 * `services/offline/narrative` e `services/offline` valida o que lê.
+	 */
+	offlineNarrative?: unknown;
 }
 
 /**
@@ -409,6 +419,10 @@ export interface GMResponse {
 		/** Só quando o motor concedeu DRIFT ALLOWANCE > 0. Exatamente um. ≤ 15 palavras. */
 		driftFact?: string;
 	};
+
+	// --- S9 — edição offline (aditivo) ---
+	/** Estado do diretor narrativo local para o save (o site ignora). */
+	offlineNarrative?: unknown;
 }
 
 // Probability system for action options

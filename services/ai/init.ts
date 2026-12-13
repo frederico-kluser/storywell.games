@@ -10,6 +10,8 @@
 
 import { GMResponse, HeavyContext, Language, NarrativeStyleMode } from '../../types';
 import { validateOpenAIKey } from '../../utils/ai';
+import { createDesktopTextProvider, isOfflineDesktop } from '../offline/desktop';
+import type { OfflineWorldConfig } from '../offline/world/createWorld';
 import { generateCharacterAvatar } from './imageGeneration';
 import { generateUniverseContext } from './context';
 import {
@@ -25,6 +27,8 @@ import {
  * @returns True if valid, false otherwise.
  */
 export const validateApiKey = async (apiKey: string): Promise<boolean> => {
+	// No desktop offline não existe chave para validar: o motor local responde.
+	if (isOfflineDesktop()) return true;
 	return validateOpenAIKey(apiKey);
 };
 
@@ -59,6 +63,48 @@ export const initializeStory = async (
 	language: Language,
 	onPhaseChange?: (phase: StoryInitializationPhase, timing: { elapsedMs: number; model: string }) => void
 ): Promise<StoryInitializationResult> => {
+	/*
+	 * Desktop offline: três micro-prompts locais substituem o pipeline de sete
+	 * chamadas da nuvem. Sem avatar local nesta fase (a imagem entra depois).
+	 */
+	if (isOfflineDesktop()) {
+		const text = createDesktopTextProvider();
+		if (!text) throw new Error('OFFLINE_BRIDGE_MISSING: preload do Electron não expôs a IA local');
+		// Import dinâmico: o catálogo de prompts/mundo + jsonrepair só existem no
+		// bundle do desktop; o site não paga por eles.
+		const { initializeOfflineWorld } = await import('../offline/world/createWorld');
+		const offlineConfig: OfflineWorldConfig = {
+			universeName: config.universeName ?? 'Unnamed universe',
+			universeType: config.universeType === 'existing' ? 'existing' : 'original',
+			playerName: config.playerName ?? 'Traveler',
+			playerDesc: config.playerDesc ?? config.background ?? '',
+			startSituation: config.startSituation ?? '',
+			background: config.background,
+			memories: config.memories,
+			genre: config.genre,
+			visualStyle: config.visualStyle,
+			combatStyle: config.combatStyle,
+		};
+		const result = await initializeOfflineWorld({
+			config: offlineConfig,
+			language,
+			text,
+			onPhase: (phase) => onPhaseChange?.(phase, { elapsedMs: 0, model: 'local/lfm3-1.7b' }),
+		});
+		return {
+			gmResponse: result.gmResponse,
+			universeContext: result.universeContext,
+			gridSeed: result.gridSeed,
+			telemetry: result.telemetry.map((entry) => ({
+				phase: entry.phase,
+				model: entry.model,
+				durationMs: entry.durationMs,
+				success: entry.success,
+				...(entry.error ? { error: entry.error } : {}),
+			})),
+		};
+	}
+
 	const storyStyleMode: NarrativeStyleMode = config.narrativeStyleMode ?? 'auto';
 	const customNarrativeStyle = storyStyleMode === 'custom' ? config.customNarrativeStyle?.trim() : undefined;
 	const genreForUniverse = storyStyleMode === 'custom' ? undefined : config.genre;

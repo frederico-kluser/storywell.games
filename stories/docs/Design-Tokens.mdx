@@ -1,0 +1,171 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import {
+  SPACING,
+  RADIUS,
+  RETRO_SHADOW_OFFSET,
+  ICON_SIZE_PX,
+  AVATAR_SIZE_CLASS,
+  CONTROL_SIZE_CLASS,
+  Z_INDEX,
+  DURATION_MS,
+  ANIMATION_CLASS,
+} from '../../constants/tokens';
+
+<Meta title="Fundamentos/Design tokens" />
+
+# Design tokens
+
+A fonte de verdade é **`constants/tokens.ts`**. As tabelas abaixo são geradas do próprio módulo —
+se um valor mudar no código, esta página muda junto.
+
+Os tokens estáticos (espaçamento, raio, sombra, tamanho, camada, duração) nunca mudam em runtime.
+As **cores** e a **fonte**, ao contrário, são geradas por história pela IA: elas não são tokens
+estáticos, são propriedades `--theme-*` escritas por `useThemeColors()` (ver
+[Temas](/docs/fundamentos-temas--docs)).
+
+## Espaçamento
+
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th>Valor</th>
+      <th>Uso típico</th>
+    </tr>
+  </thead>
+  <tbody>
+    {Object.entries(SPACING).map(([token, value]) => (
+      <tr key={token}>
+        <td><code>{token}</code></td>
+        <td><code>{value}</code></td>
+        <td>gap e padding de {token}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+## Raio
+
+O padrão do app é `none`: a estética retrô é quadrada. `full` fica para pílulas, avatares e toggles.
+
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th>Valor</th>
+    </tr>
+  </thead>
+  <tbody>
+    {Object.entries(RADIUS).map(([token, value]) => (
+      <tr key={token}>
+        <td><code>{token}</code></td>
+        <td><code>{value}</code></td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+## Sombra retrô
+
+São deslocamentos duros (`x y 0`), sem blur. A cor vem de `colors.shadow`.
+
+<div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', padding: '8px 4px 20px' }}>
+  {Object.entries(RETRO_SHADOW_OFFSET).map(([token, offset]) => (
+    <div
+      key={token}
+      style={{
+        width: 120,
+        height: 64,
+        display: 'grid',
+        placeItems: 'center',
+        background: '#ffffff',
+        border: '2px solid #1c1917',
+        boxShadow: offset ? `${offset} #1c1917` : 'none',
+        fontSize: 13,
+      }}
+    >
+      {token}
+    </div>
+  ))}
+</div>
+
+## Ícones, avatares e controles
+
+<table>
+  <thead>
+    <tr>
+      <th>Grupo</th>
+      <th>Tokens</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ícone (px)</td>
+      <td><code>{Object.entries(ICON_SIZE_PX).map(([k, v]) => `${k}=${v}px`).join(' · ')}</code></td>
+    </tr>
+    <tr>
+      <td>Avatar (classe)</td>
+      <td><code>{Object.entries(AVATAR_SIZE_CLASS).map(([k, v]) => `${k}=${v}`).join(' · ')}</code></td>
+    </tr>
+    <tr>
+      <td>Controle (classe)</td>
+      <td><code>{Object.entries(CONTROL_SIZE_CLASS).map(([k, v]) => `${k}=${v}`).join(' · ')}</code></td>
+    </tr>
+  </tbody>
+</table>
+
+## Camadas (z-index)
+
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th>Valor</th>
+    </tr>
+  </thead>
+  <tbody>
+    {Object.entries(Z_INDEX).map(([token, value]) => (
+      <tr key={token}>
+        <td><code>{token}</code></td>
+        <td><code>{value}</code></td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+## Movimento
+
+Durações em milissegundos:
+
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th>ms</th>
+    </tr>
+  </thead>
+  <tbody>
+    {Object.entries(DURATION_MS).map(([token, ms]) => (
+      <tr key={token}>
+        <td><code>{token}</code></td>
+        <td>{ms}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+Classes de animação exportadas em `ANIMATION_CLASS`:
+
+{Object.entries(ANIMATION_CLASS).map(([name, className]) => (
+  <code key={name} style={{ marginRight: 12 }}>
+    {className}
+  </code>
+))}
+
+## Regras de uso
+
+- Componente novo **não** escreve `4px 4px 0`, `z-50` nem `w-4` literal: usa
+  `retroShadow(colors.shadow, 'sm')`, `Z_INDEX_CLASS.modal`, `ICON_SIZE_CLASS.md`.
+- Toda cor vem de `useThemeColors()` ou de `var(--theme-*)` via `themeVar()`. Um `bg-stone-900`
+  hardcoded ignora o tema gerado e é considerado regressão visual.
+- Ao criar um token novo, exporte o valor e o tipo (`as const` + `keyof typeof`) no mesmo commit.

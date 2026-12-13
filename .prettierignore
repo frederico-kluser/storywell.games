@@ -48,6 +48,11 @@ assets
 # JSON de dados volumosos (trilhas em base64) — reformatar nao agrega e infla diffs.
 i18n/**/*.json
 
+# MDX nao tem parser no Prettier 3 sem plugin dedicado. As paginas de docs do
+# Storybook (`stories/docs/*.mdx`) sao formatadas a mao, como o Markdown do repo.
+*.mdx
+storybook-static
+
 # --- QUARENTENA: Markdown ----------------------------------------------------
 # Medido, nao suposto: 11 dos 12 markdowns rastreados falham `prettier --check`, e
 # 7 de 7 markdowns novos das branches irmas da Onda 1 tambem falham. O Prettier

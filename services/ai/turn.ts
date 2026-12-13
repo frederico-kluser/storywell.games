@@ -33,6 +33,7 @@ import { queryLLM, type LLMMessage } from '../../utils/ai';
 import { cleanJsonString } from '../../utils/helpers';
 import { transformRawResponse } from './responseTransform';
 import { applyDifficultyToOption, assessDifficultyWithVeto, clampChances } from './difficulty';
+import { createDesktopDecisionProvider, createDesktopTextProvider, isOfflineDesktop } from '../offline/desktop';
 
 /**
  * Cinco opções por turno. Nenhum teto é imposto pelo provedor — `utils/ai.ts`
@@ -76,6 +77,28 @@ export const generateGameTurn = async (
 	useTone: boolean = true,
 	outcome?: ActionOutcome
 ): Promise<GMResponse> => {
+	/*
+	 * Desktop offline: um turno local completo (diretor + d1 + micro-prompt +
+	 * LFM3 + auditoria). O `outcome` que a UI calculou é ignorado de propósito —
+	 * o motor local resolve de novo com o d1 e o resultado auditável viaja no
+	 * save (`offlineNarrative`).
+	 */
+	if (isOfflineDesktop()) {
+		const decision = createDesktopDecisionProvider();
+		const text = createDesktopTextProvider();
+		if (!decision || !text) throw new Error('OFFLINE_BRIDGE_MISSING: preload do Electron incompleto');
+		const { runOfflineTurn } = await import('../offline/turn/orchestrator');
+		const result = await runOfflineTurn(
+			{ story: gameState, language, action: { text: input, kind: 'custom' } },
+			{ decision, text }
+		);
+		return {
+			messages: [{ type: 'narration', text: result.narration }],
+			stateUpdates: { eventLog: result.narration.replace(/\s+/g, ' ').slice(0, 240) },
+			offlineNarrative: result.narrativeState,
+		};
+	}
+
 	const runtimeNarrative = resolveNarrativeSettings(gameState);
 	const configNarrativeMode: NarrativeStyleMode = runtimeNarrative.mode;
 	const customStyle = configNarrativeMode === 'custom' ? runtimeNarrative.customStyle?.trim() : undefined;
@@ -149,6 +172,14 @@ export const generateActionOptions = async (
 	gameState: GameState,
 	language: Language
 ): Promise<ActionOption[]> => {
+	if (isOfflineDesktop()) {
+		const decision = createDesktopDecisionProvider();
+		const text = createDesktopTextProvider();
+		if (!decision || !text) throw new Error('OFFLINE_BRIDGE_MISSING: preload do Electron incompleto');
+		const { generateOfflineOptions } = await import('../offline/actions/options');
+		return generateOfflineOptions({ story: gameState, language, decision, text });
+	}
+
 	const contextPrompt = buildActionOptionsPrompt({ gameState, language });
 
 	const messages: LLMMessage[] = [
@@ -268,6 +299,14 @@ export const analyzeCustomAction = async (
 	gameState: GameState,
 	language: Language
 ): Promise<CustomActionAnalysisResult> => {
+	if (isOfflineDesktop()) {
+		const decision = createDesktopDecisionProvider();
+		if (!decision) throw new Error('OFFLINE_BRIDGE_MISSING: preload do Electron incompleto');
+		const { analyzeOfflineAction } = await import('../offline/actions/customAction');
+		const result = await analyzeOfflineAction({ story: gameState, action: customAction, language, decision });
+		return result;
+	}
+
 	const prompt = buildCustomActionAnalysisPrompt({
 		gameState,
 		customAction,

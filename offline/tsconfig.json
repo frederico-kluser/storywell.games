@@ -1,0 +1,33 @@
+{
+	// Tipagem do runtime/Electron da edicao offline. Separado do tsconfig da
+	// aplicacao: estes arquivos NAO entram no bundle web (so o `services/offline`
+	// puro entra). Roda com `npm run offline:typecheck`.
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022", "DOM"],
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"moduleDetection": "force",
+		"isolatedModules": true,
+		"noEmit": true,
+		"jsx": "react-jsx",
+		"esModuleInterop": true,
+		"allowSyntheticDefaultImports": true,
+		"skipLibCheck": true,
+		"resolveJsonModule": true,
+		"types": ["node"],
+		"baseUrl": "..",
+		"paths": {
+			"@/*": ["*"]
+		}
+	},
+	"include": [
+		"runtime/**/*.ts",
+		"scripts/**/*.ts",
+		"electron/**/*.ts",
+		"../services/offline/**/*.ts",
+		"../types.ts",
+		"../types/**/*.d.ts"
+	],
+	"exclude": ["node_modules", "electron-dist", "../node_modules"]
+}

@@ -1,0 +1,111 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { THEME_CSS_VARS } from '../../constants/tokens';
+import { THEME_PRESETS } from '../themes';
+
+<Meta title="Fundamentos/Temas" />
+
+# Temas de runtime
+
+O app **não tem tema de build**. Cores, família de fonte e multiplicador de tamanho são gerados por
+história (`themeColors` em `services/ai/prompts/themeColors.prompt.ts`) e salvos junto com o save.
+Por isso todo componente lê `useThemeColors()` — e por isso o Storybook precisa simular a paleta.
+
+## O caminho da cor
+
+```text
+ThemeColors (objeto)                useThemeColors()
+        │                                  │
+        ├── style={{ color: colors.text }} ─┤ inline, quando a cor é dinâmica
+        │                                  │
+        └── --theme-* no <html> ───────────┴─ CSS: .retro-btn, .theme-bg, var(--theme-text)
+```
+
+`useThemeColors()` escreve as custom properties em `document.documentElement` e expõe o objeto
+completo. O mapa dos nomes vive em `constants/tokens.ts` (`THEME_CSS_VARS`) — nenhum componente
+deve escrever `--theme-…` como string literal.
+
+<table>
+  <thead>
+    <tr>
+      <th>Campo de <code>ThemeColors</code></th>
+      <th>Custom property</th>
+    </tr>
+  </thead>
+  <tbody>
+    {Object.entries(THEME_CSS_VARS).map(([field, cssVar]) => (
+      <tr key={field}>
+        <td><code>{field}</code></td>
+        <td><code>{cssVar}</code></td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+## Paletas da toolbar
+
+Use **Toolbar › Tema** para trocar. Cada preset é uma `ThemeColors` completa em `stories/themes.ts`
+(só fixtures — o app gera as suas). A paleta padrão é a mesma de `DEFAULT_THEME_COLORS`.
+
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, margin: '20px 0' }}>
+  {Object.entries(THEME_PRESETS).map(([key, preset]) => (
+    <div key={key} style={{ border: '1px solid #d6d3d1', padding: 12 }}>
+      <strong style={{ fontSize: 13 }}>{preset.label}</strong>
+      <div style={{ display: 'flex', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
+        {Object.entries(preset.colors)
+          .filter(([field]) => field !== 'fontFamily' && field !== 'fontSize')
+          .map(([field, value]) => (
+            <span
+              key={field}
+              title={`${field}: ${value}`}
+              style={{
+                width: 22,
+                height: 22,
+                background: value,
+                border: '1px solid rgba(0,0,0,0.25)',
+              }}
+            />
+          ))}
+      </div>
+      <div style={{ marginTop: 8, fontSize: 12, color: '#44403c' }}>
+        fonte <code>{preset.colors.fontFamily}</code> · escala <code>{preset.colors.fontSize}×</code>
+      </div>
+    </div>
+  ))}
+</div>
+
+## Trocar de tema numa story
+
+O decorator global remonta o provider quando o global muda:
+
+```tsx
+<ThemeColorsProvider key={presetName} initialColors={preset.colors}>
+  <ApiKeyProvider initialApiKey={…}>
+    <Story />
+  </ApiKeyProvider>
+</ThemeColorsProvider>
+```
+
+O `key` é necessário porque `initialColors` só é lida na montagem. Sem ele, a toolbar mudaria o
+global e a tela ficaria na paleta anterior.
+
+## Tema por story
+
+Para uma story específica, sobrescreva o decorator com o seu próprio provider:
+
+```tsx
+export const TemaEscuro: Story = {
+  decorators: [
+    (Story) => (
+      <ThemeColorsProvider initialColors={{ ...DEFAULT_THEME_COLORS, background: '#0a0908' }}>
+        <Story />
+      </ThemeColorsProvider>
+    ),
+  ],
+};
+```
+
+## Alto contraste
+
+O preset **Alto contraste** existe para checar o requisito de WCAG 2.2 AA sem depender de tema
+gerado: preto sobre branco, azul `#0033cc` para acento e escala de fonte 1.1×. Rode a aba
+**Accessibility** nesse preset antes de aprovar um componente novo.

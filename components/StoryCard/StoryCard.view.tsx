@@ -174,8 +174,11 @@ export const StoryCardView: React.FC<StoryCardProps> = ({
 			return () => observer.disconnect();
 		}
 
-		window.addEventListener('resize', updateScrollMetrics);
-		return () => window.removeEventListener('resize', updateScrollMetrics);
+		// `globalThis`, e nao `window`: o `if ('ResizeObserver' in window)` acima
+		// estreita `window` para `never` neste ponto (ResizeObserver e propriedade
+		// conhecida de Window), e o compilador recusava o `addEventListener`.
+		globalThis.addEventListener('resize', updateScrollMetrics);
+		return () => globalThis.removeEventListener('resize', updateScrollMetrics);
 	}, [updateScrollMetrics]);
 
 	const scrollBy = useCallback(

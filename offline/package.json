@@ -1,0 +1,22 @@
+{
+	"name": "storywell-offline",
+	"private": true,
+	"version": "0.1.0",
+	"description": "storywell.games — edição desktop 100% offline (Electron + LFM3 + d1-2B)",
+	"type": "module",
+	"main": "electron-dist/main.cjs",
+	"scripts": {
+		"build": "node scripts/build-electron.mjs",
+		"start": "electron .",
+		"smoke": "node scripts/build-electron.mjs && node scripts/run-electron-smoke.mjs",
+		"smoke:engines": "node scripts/build-electron.mjs && node scripts/run-electron-smoke.mjs --engines",
+		"e2e": "node scripts/build-electron.mjs && node scripts/e2e-electron.mjs",
+		"e2e:create": "node scripts/build-electron.mjs && node scripts/e2e-create-electron.mjs",
+		"dist": "node scripts/build-electron.mjs && electron-builder --win portable"
+	},
+	"devDependencies": {
+		"electron": "^37.0.0",
+		"esbuild": "^0.28.2",
+		"playwright-core": "^1.66.0"
+	}
+}

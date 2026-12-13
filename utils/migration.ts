@@ -119,7 +119,7 @@ export function migrateCharacter(
   // Migrate inventory from string[] to Item[]
   if (needsInventoryMigration(character)) {
     const legacyCount = character.inventory.length;
-    migrated.inventory = migrateInventory(character.inventory as unknown as string[]) as unknown as string[];
+    migrated.inventory = migrateInventory(character.inventory as unknown as string[]);
     changes.push(`${character.name}: Migrated ${legacyCount} inventory items to Item format`);
   }
 

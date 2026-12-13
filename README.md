@@ -18,9 +18,12 @@
 6. [Um turno, do começo ao fim](#um-turno-do-começo-ao-fim)
 7. [Estrutura do repositório](#estrutura-do-repositório)
 8. [Qualidade: o que é medido](#qualidade-o-que-é-medido)
-9. [Limitações conhecidas](#limitações-conhecidas)
-10. [Contribuindo](#contribuindo)
-11. [Documentação](#documentação)
+9. [Edição offline (Electron + LFM3 + d1-2B)](#edição-offline-electron--lfm3--d1-2b)
+10. [Entregue nesta rodada](#entregue-nesta-rodada-2026-12-12)
+11. [Limitações conhecidas](#limitações-conhecidas)
+12. [O que falta ser feito](#o-que-falta-ser-feito)
+13. [Contribuindo](#contribuindo)
+14. [Documentação](#documentação)
 
 ---
 
@@ -78,13 +81,124 @@ npm run lint                   # eslint
 npm run format:check           # prettier
 npm run validate:translations  # chaves de i18n sincronizadas entre os 6 idiomas
 npm run typecheck              # tsc da aplicação
-npm run typecheck:all          # aplicação + testes + configs de build
+npm run typecheck:all          # aplicação + testes + configs + Storybook
+npm run storybook              # catálogo de componentes em http://localhost:6006
+npm run build-storybook        # build estático do catálogo (storybook-static/)
+npm run typecheck:storybook    # tsc das stories e da config do Storybook
 ```
 
 Os hooks do Husky rodam sozinhos (`prepare`). Para pular num commit pontual: `HUSKY=0 git commit`.
 Ao instalar dependências em worktree ou CI, use `HUSKY=0 npm ci` — o script `prepare` grava
 `core.hooksPath` no diretório `.git`, que numa worktree é **compartilhado** com o repositório
 principal.
+
+---
+
+## Storybook: o catálogo da interface
+
+O app tem um Storybook próprio, com **42 componentes**, **199 stories** e **49 páginas de
+documentação** — inclui autodocs gerados das props TypeScript e uma visão do jogo montada de ponta a
+ponta em `Fluxos/Gameplay`.
+
+```bash
+npm run storybook        # dev server, http://localhost:6006
+npm run build-storybook  # artefato estático em storybook-static/ (ignorado pelo git)
+```
+
+O que ele acrescenta ao Jest:
+
+- **Estados visuais** que teste unitário não vê: variantes, tamanhos, carregando, vazio, erro,
+  desabilitado.
+- **Aba Accessibility** (`@storybook/addon-a11y`), que roda axe no iframe de cada story.
+- **Toolbar de tema** com 7 paletas de runtime (pedra, cyberpunk, fantasia, terror, sci-fi, alto
+  contraste, pixel 8-bit) e um interruptor **Com chave / Sem chave** para os estados de
+  `ApiKeyContext`.
+- **Docs vivos** (`Fundamentos/Design tokens` e `Fundamentos/Temas` são gerados a partir de
+  `constants/tokens.ts` e dos presets de tema — não de uma cópia que envelhece).
+
+Convenções:
+
+- Stories vivem em `stories/`, **fora de `components/`**: o Jest mede cobertura sobre
+  `components/**` e o `tsconfig.json` do bundle não inclui `stories/`. A tipagem delas roda em
+  `tsconfig.storybook.json`.
+- Story **não chama rede**. Estados que dependem de IA (opções de ação, cores geradas, áudio
+  sintetizado) aparecem no estado inicial ou desabilitado, e a story diz isso.
+- O CSS é o **mesmo do app**: `src/styles/app.css` (extraído do `index.html` nesta mudança) é
+  importado pelo `index.html` e pelo `.storybook/preview.tsx`; o Tailwind entra depois, na mesma
+  ordem de produção.
+- `npm run typecheck:storybook` e `npm run build-storybook` são gates bloqueantes no CI.
+
+---
+
+## Edição offline (Electron + LFM3 + d1-2B)
+
+O repositório agora também constrói uma **edição desktop 100% offline**, sem
+chave de API: Electron carregando o mesmo React + um `llama-server` sidecar com
+dois modelos pequenos.
+
+| Peça | Modelo | Papel |
+| --- | --- | --- |
+| Prosa | **LFM3-1.7B Q4_K_M** (1,10 GB) | narração a partir de micro-prompts |
+| Decisão | **d1-2B Q4_K_M** (1,10 GB) | `noul`/`choice`/`score` em um forward pass |
+| Motor | llama.cpp **b11960** Vulkan | `/v1/chat/completions` + `/v1/systemone` |
+
+```bash
+npm run offline:models          # baixa/verifica os GGUF (sha256)
+npm run offline:test            # gate real: opções → ação → turno
+npm run offline:create          # criação de campanha em 3 chamadas
+npm run offline:demo            # 3 turnos com o diretor narrativo
+npm run offline:e2e             # Playwright: turno completo na janela
+npm run offline:e2e:create      # Playwright: onboarding + criação + jogo
+npm run offline:desktop:build   # renderer + main/preload
+npm --prefix offline start      # abre o app Electron
+```
+
+O que mudou em relação ao modo nuvem:
+
+- **24 micro-prompts + 6 blocos de grau** por funcionalidade, cada um com o
+  contexto narrativo da cena (personagens, `want`, faixas de paciência/vínculo/HP,
+  relógios, memórias, fatos verificáveis). O prompt monolítico de ~1.900 linhas
+  não é usado no offline.
+- **O d1-2B escolhe; o motor calcula.** Dificuldade, posição, efeito, modo de
+  cena, veredito, alvos, relógios, vínculos e memória viram perguntas tipadas; as
+  porcentagens saem de `RUNG_TABLE`/`outcomeBands`, nunca do modelo.
+- **Estrutura narrativa** com 5 atos, 7 beats, dívidas de recompensa e exploração
+  e curva de tensão (`services/offline/narrative`).
+- **Cores por presets**: 9 paletas fechadas; o d1 só escolhe preset e tamanho de
+  fonte (`services/offline/theme`). Nenhum hexadecimal vem do modelo.
+- **Onboarding determinístico**: 6 perguntas fixas; a criação usa 3 prompts de
+  mundo em vez de 7 chamadas.
+
+Arquitetura, medições e limites: [`offline/docs/OFFLINE-ARCHITECTURE.md`](offline/docs/OFFLINE-ARCHITECTURE.md)
+e [`offline/docs/PROMPT-LIBRARY.md`](offline/docs/PROMPT-LIBRARY.md).
+
+Limites desta entrega: imagem e voz locais (sd-server/Kokoro-Chatterbox) ficam
+para a próxima fase; o onboarding determinístico está localizado em pt/en (as
+outras línguas usam o roteiro em inglês).
+
+---
+
+## Entregue nesta rodada (2026-12-12)
+
+- **Storybook completo** em `stories/` + `.storybook/`: **199 stories e 49 docs**
+  no build (`storybook-static/index.json`), tema, a11y, toolbar de paletas e
+  fluxo de gameplay; `typecheck:storybook` e `build-storybook` bloqueantes no CI.
+- **Edição offline** integrada ao app sem quebrar o modo web: `isOfflineDesktop()`
+  desvia chave, criação, turno, opções, ação digitada, tema e entrada do jogador.
+- **24 micro-prompts + 6 blocos de grau** (`services/offline/prompts`), contexto de
+  cena em faixas, diretor narrativo de 5 atos/7 beats, decisão d1 em lote e
+  motor dono de todas as porcentagens.
+- **Cores por presets** (`services/offline/theme`): 9 paletas; o d1 só escolhe
+  preset e tamanho de fonte.
+- **Criação offline**: onboarding determinístico de 6 perguntas + 3 chamadas ao
+  LFM3; `jsonrepair` e teto de 700 tokens protegem o JSON do modelo.
+- **Runtime Electron**: `llama-server` b11960 Vulkan em `127.0.0.1`, chave
+  aleatória por spawn, CSP local, modelos verificados por sha256 e engine local.
+- **E2E Playwright** do turno (`CICLO: 2`) e da criação completa, com fixture
+  versionada em `offline/scripts/fixtures/`.
+- **Medições desta rodada**: 97 suítes/2040 testes/53 snapshots, 0 erros de tipo
+  (app, node, storybook e offline), 0 erros de ESLint, build web de 1888 módulos,
+  cobertura 78,33% statements/64,39% branches.
 
 ---
 
@@ -207,6 +321,8 @@ contexts/                ApiKeyContext — a chave do OpenRouter para a árvore 
 components/atoms/        14 átomos
 components/molecules/    12 moléculas
 components/             16 organismos
+stories/                catálogo Storybook (átomos, moléculas, organismos, telas, fluxos)
+.storybook/             config do Storybook (docs, a11y, tema, CSS compartilhado)
 i18n/locales.ts          6 idiomas
 __tests__/              suíte Jest espelhando a árvore
 docs/                   arquitetura, provedores, mecânicas, tooling
@@ -221,15 +337,17 @@ Medido em **2026-12-12**, no commit `7aa70eca` (base do lote de correções):
 
 | Comando                                    | Resultado                                     |
 | ------------------------------------------ | --------------------------------------------- |
-| `npm run build`                            | ✅ 1859 módulos transformados                  |
-| `npm test`                                 | ✅ 91 suítes · 1877 testes · 53 snapshots      |
-| `npm run test:coverage`                    | ✅ 77,82% statements · 64,83% branches         |
+| `npm run build`                            | ✅ 1888 módulos transformados                  |
+| `npm test`                                 | ✅ 97 suítes · 2040 testes · 53 snapshots      |
+| `npm run test:coverage`                    | ✅ 78,33% statements · 64,39% branches         |
 | `npm run lint`                             | ✅ 0 erros · 101 avisos                        |
 | `npm run format:check`                     | ✅                                             |
 | `npm run validate:translations`            | ✅                                             |
 | `npx tsc -p tsconfig.node.json --noEmit`   | ✅ 0 erros                                     |
-| `npx tsc -p tsconfig.json --noEmit`        | ⚠️ 10 erros (não bloqueante, medidos)          |
-| `npx tsc -p tsconfig.test.json --noEmit`   | ⚠️ 107 erros (não bloqueante, medidos)         |
+| `npx tsc -p tsconfig.json --noEmit`        | ✅ 0 erros (bloqueante desde 2026-12-12)       |
+| `npx tsc -p tsconfig.test.json --noEmit`   | ⚠️ 97 erros (não bloqueante, medidos)          |
+| `npm run typecheck:storybook`              | ✅ 0 erros                                     |
+| `npm run build-storybook`                  | ✅ 199 stories · 49 docs                       |
 
 O que cada gate **não** mede — e a dívida por arquivo — está em [`docs/tooling.md`](docs/tooling.md).
 Um gate verde não quer dizer "está tudo certo": quer dizer "aquilo que ele olha está certo".
@@ -259,12 +377,63 @@ Registradas aqui porque escondê-las é pior do que tê-las.
    2,2–3,4× menor, e é declarada, não escondida.
 5. **A chave é gravada sob o nome legado `infinitum_api_key`**, embora a leitura prefira
    `storywell_openrouter_key` — nada no app escreve na chave nova. Ver a nota na seção da chave.
-6. **10 erros de tipo na aplicação e 107 nos testes**, medidos e visíveis no CI em modo não
+6. **0 erros de tipo na aplicação e 97 nos testes**, medidos e visíveis no CI — o da aplicação é
+   bloqueante desde 2026-12-12; o dos testes segue em modo não
    bloqueante. A medição por arquivo, com o comando que a produziu, está em
    [`docs/tooling.md`](docs/tooling.md) §3. `utils/inventory.ts` — que concentrava 15 dos
    25 — foi zerado no lote de correções (BUG-004).
-7. **Nenhum gate mede** acessibilidade, tamanho de bundle, licença de dependência, `npm audit` nem
+7. **O Storybook não cobre estados que dependem da rede.** Opções de ação (`generateActionOptions`),
+   cores geradas por IA e áudio sintetizado só aparecem no estado inicial/desabilitado; para vê-los
+   de verdade é preciso a API e uma chave.
+8. **Nenhum gate mede** acessibilidade, tamanho de bundle, licença de dependência, `npm audit` nem
    performance.
+
+---
+
+## O que falta ser feito
+
+Estado em 2026-12-12. Nada aqui bloqueia rodar o jogo hoje; são as próximas
+frentes, em ordem de impacto.
+
+### Offline / desktop
+
+- [ ] **Empacotar de verdade** (`offline/package.json` só tem o script `dist`;
+  falta `electron-builder` configurado): `appId`, ícone, assinatura de código,
+  auto-update e incluir `offline/models/` + `offline/engine/` no instalador
+  (~2,3 GB) ou baixá-los no primeiro uso com retomada e verificação.
+- [ ] **Downloader na UI**: `offline:models:ensure` e o progresso já existem no
+  IPC, mas hoje o fluxo é por CLI (`npm run offline:models`); falta tela de
+  primeira execução com tamanho, hash, progresso e pausa.
+- [ ] **Imagem local** (sd-server) e **voz local** (Kokoro/Chatterbox): os prompts
+  `IMAGE_*` existem e a UI já tem os pontos de integração, mas
+  `services/ai/imageGeneration.ts` devolve `undefined` offline e não há TTS local.
+- [ ] **Onboarding determinístico em es/fr/ru/zh**: hoje o roteiro de 6 perguntas
+  está localizado em pt/en; as outras línguas usam o texto em inglês.
+- [ ] **Calibrar o d1**: medir taxa de reparo de grau/agência/idioma por modo,
+  comparar prompts A/B e reduzir os reparos de `degree` observados em turnos reais;
+  o prompt de prosa está em 775–800 tokens (teto adotado: 800).
+- [ ] **Latência e streaming**: turno de 6–10 s em 8 GB; falta streaming de prosa
+  no renderer, cache de KV entre turnos e orçamento de contexto por modo.
+- [ ] **Versionar `offlineNarrative`**: o campo novo de `GameState` é persistido,
+  mas export/import v3 e `utils/migration.ts` ainda não têm um caso de migração
+  explícito para saves antigos.
+- [ ] **CI offline**: os testes puros rodam no `npm test`, mas typecheck/E2E do
+  runtime exigem `offline/node_modules`, modelos e engine; falta um job de build
+  + typecheck offline (sem GPU) e um E2E noturno com cache de modelos.
+- [ ] **Segurança e distribuição**: revisar a superfície do preload/IPC, rodar
+  `npm audit` nos dois `package.json`, avisos de licença do llama.cpp/LFM3 no
+  instalador e política de atualização.
+
+### Web / qualidade
+
+- [ ] **97 erros de `typecheck:test`** seguem não bloqueantes; zerar por arquivo
+  (NarrativeStyleModal 32, SettingsModal 26, systemPrompts 8, db 7, types 7).
+- [ ] **Storybook de estados de rede**: opções, cores e áudio reais ainda só
+  aparecem no estado inicial/desabilitado (ver Limitações #7).
+- [ ] **Gates ausentes**: acessibilidade, tamanho de bundle, licenças, `npm audit`
+  e performance (ver Limitações #8).
+- [ ] **Cobertura**: 78,33% statements/64,39% branches; definir metas por pasta e
+  incluir `services/offline` no relatório de forma explícita.
 
 ---
 
@@ -273,7 +442,7 @@ Registradas aqui porque escondê-las é pior do que tê-las.
 1. Abra uma issue descrevendo a mudança.
 2. Crie o branch a partir de `main`.
 3. Antes do PR, rode: `npm run build`, `npm test`, `npm run lint`, `npm run format:check`,
-   `npm run validate:translations`.
+   `npm run validate:translations`, `npm run typecheck`, `npm run typecheck:storybook`.
 4. No PR, diga quais prompts, tarefas ou sistemas foram afetados e se há impacto em custo por turno.
 
 Regras que valem para toda contribuição:

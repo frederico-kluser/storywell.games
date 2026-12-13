@@ -1,0 +1,13 @@
+{
+	// Tipagem das stories e da configuracao do Storybook.
+	//
+	// Separado do `tsconfig.json` porque `stories/**` NAO faz parte do bundle de
+	// producao e o codigo do app continua sem os tipos de Node/Storybook. Roda com
+	// `npm run typecheck:storybook` e entra no `typecheck:all`.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": ["node"]
+	},
+	"include": [".storybook/**/*.ts", ".storybook/**/*.tsx", "stories/**/*.ts", "stories/**/*.tsx", "types/**/*.d.ts"],
+	"exclude": ["node_modules", "dist", "storybook-static", "coverage", "__tests__"]
+}

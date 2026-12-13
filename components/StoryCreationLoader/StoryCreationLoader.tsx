@@ -333,9 +333,12 @@ export const StoryCreationLoader: React.FC<StoryCreationLoaderProps> = ({
                         ? colors.buttonPrimary
                         : colors.border,
                     color: isCompleted || isCurrent ? 'white' : colors.textSecondary,
-                    ringColor: colors.buttonPrimary,
-                    ringOffsetColor: colors.backgroundSecondary
-                  }}
+                    // `ring-2` do Tailwind le estas duas variaveis; `ringColor`/
+                    // `ringOffsetColor` nao existem em CSSProperties e eram
+                    // descartados antes de chegar ao DOM.
+                    '--tw-ring-color': colors.buttonPrimary,
+                    '--tw-ring-offset-color': colors.backgroundSecondary
+                  } as React.CSSProperties}
                 >
                   <StepIcon className={`w-4 h-4 md:w-5 md:h-5 ${isCurrent ? 'animate-pulse' : ''}`} />
                 </div>

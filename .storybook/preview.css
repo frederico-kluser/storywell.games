@@ -1,0 +1,49 @@
+/**
+ * Ajustes do iframe do Storybook. Nada aqui e estilo de componente: e so o
+ * "chao" onde a story e montada. As classes/variaveis do app vem de
+ * `src/styles/app.css`, importado no `preview.tsx`.
+ */
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+}
+
+/* O root da story ocupa a viewport para que telas cheias (LandingPage,
+   StoryCreator, modais `fixed`) tenham o mesmo contexto do app. */
+.storybook-app-root {
+	min-height: 100vh;
+	width: 100%;
+	background: var(--theme-bg);
+	color: var(--theme-text);
+	font-family: var(--theme-font);
+	font-size: calc(20px * var(--theme-font-size, 1));
+	transition:
+		background-color 0.3s ease,
+		color 0.3s ease;
+}
+
+/* Atomos e moleculas: centrados, com respiro. */
+.storybook-app-root--component {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2rem;
+}
+
+/* Telas/fluxos: largura total, sem padding — a propria tela decide. */
+.storybook-app-root--screen {
+	padding: 0;
+}
+
+/* Storybook injeta padding no palco por padrao; a story decide o dela. */
+.sb-show-main.sb-main-fullscreen,
+.sb-show-main.sb-main-padded {
+	padding: 0 !important;
+}
+
+/* Paginas de documentacao: respiro para o conteudo nao colar na borda. */
+.sbdocs-wrapper {
+	padding: 2rem 1rem !important;
+}

@@ -1,0 +1,117 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Introdução/Primeiros passos" />
+
+# Primeiros passos
+
+## Pré-requisitos
+
+- Node.js 24 (o projeto usa `type: module` e Vite 6)
+- `npm install` na raiz do repositório
+
+O Storybook 10 é um `devDependency`; nada dele entra no bundle do app.
+
+## Scripts
+
+<table>
+  <thead>
+    <tr>
+      <th>Comando</th>
+      <th>O que faz</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>npm run storybook</code></td>
+      <td>Sobe o dev server em <code>http://localhost:6006</code></td>
+    </tr>
+    <tr>
+      <td><code>npm run build-storybook</code></td>
+      <td>Gera <code>storybook-static/</code> para publicar</td>
+    </tr>
+    <tr>
+      <td><code>npm run typecheck:storybook</code></td>
+      <td><code>tsc</code> nas stories e em <code>.storybook/</code></td>
+    </tr>
+    <tr>
+      <td><code>npm run typecheck:all</code></td>
+      <td>App + Node + testes + Storybook</td>
+    </tr>
+  </tbody>
+</table>
+
+## Estrutura
+
+```text
+.storybook/
+  main.ts            # stories, addons, docgen, staticDirs
+  preview.tsx        # providers globais + toolbar de tema/chave + CSS do app
+  preview.css        # só o "chão" do iframe (não é estilo de componente)
+  preview-head.html  # fontes do app e favicon
+stories/
+  docs/*.mdx         # estas páginas
+  fixtures.ts        # ChatMessage/GameState/GridSnapshot tipados
+  themes.ts          # paletas da toolbar
+  atoms/ molecules/ organisms/ screens/ flows/
+```
+
+## Adicionar uma story
+
+```tsx
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
+import { Button } from '../../components/atoms';
+
+const meta = {
+  title: 'Átomos/Button',
+  component: Button,
+  tags: ['autodocs'],           // gera a aba Docs com a tabela de props
+  args: { children: 'Continuar', onClick: fn() },
+} satisfies Meta<typeof Button>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Padrao: Story = {};
+export const Carregando: Story = { args: { loading: true } };
+```
+
+Regras que o catálogo segue:
+
+- **`tags: ['autodocs']`** em todo meta — é o que cria a página de documentação.
+- **`fn()`** (`storybook/test`) nas callbacks — elas aparecem no painel Actions.
+- **`satisfies Meta<typeof X>`** — o compilador cobra props obrigatórias.
+- **Nada de `jest.mock`** aqui. Para estados que dependem de rede, use o estado inicial ou
+  desabilitado.
+
+## Por que as stories não ficam em `components/`
+
+Dois gates do repositório seriam afetados:
+
+1. `jest.config.js` mede cobertura com `collectCoverageFrom: ['components/**', …]`. Story não é
+   teste: ela diluiria o piso de cobertura global.
+2. `tsconfig.json` lista explicitamente o código que vai para o bundle. `stories/` tem o seu
+   `tsconfig.storybook.json`, com `types: ["node"]`, e o build de produção nunca a vê.
+
+## Tema e providers
+
+O `preview.tsx` monta, para toda story:
+
+```tsx
+<ThemeColorsProvider initialColors={THEME_PRESETS[tema].colors} key={tema}>
+  <ApiKeyProvider initialApiKey={…}>
+    <Story />
+  </ApiKeyProvider>
+</ThemeColorsProvider>
+```
+
+Componentes do app leem cores e fonte de `useThemeColors()` e alguns leem `useApiKey()`. Sem esses
+dois providers a story renderizaria com `var(--theme-*)` vazio.
+
+## CSS e fontes
+
+- `src/styles/app.css` é a folha global do app (body, `.retro-btn`, `.retro-input`, `--theme-*`,
+  animações). O `index.html` e o `preview.tsx` carregam **a mesma** folha.
+- `src/index.css` (Tailwind 4) é importado depois, preservando a cascata de produção.
+- As fontes do Google vêm de `.storybook/preview-head.html`, copiadas do `index.html`.
+- `staticDirs: ['../public']` serve `favicon.svg` e os SFX de UI usados por `ClickSound`.

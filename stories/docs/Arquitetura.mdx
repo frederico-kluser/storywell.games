@@ -1,0 +1,108 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Fundamentos/Arquitetura da UI" />
+
+# Arquitetura da UI
+
+O app é uma camada React (Vite) em cima de um motor de jogo em TypeScript. O Storybook cobre a
+**camada de UI** — não o motor, que tem os seus 1.877 testes no Jest.
+
+## Camadas
+
+```text
+Telas        LandingPage · StoryCreator · SettingsModal · ThemeColorsModal · TutorialModal
+             NarrativeStyleModal · VoiceSettings · CharacterZoomModal · ErrorModal
+                 │ compõem
+Organismos   StoryCard · ActionInput · GridMap · VoiceInput · FateToast
+             ProcessingIndicator · StoryCreationLoader
+                 │ compõem
+Moléculas    Modal (+Header/Body/Footer) · ConfirmDialog · Toast · OptionCard
+             FormField · StatBar · ToggleRow · EmptyState · AudioPlayButton
+                 │ compõem
+Átomos       Button · Input · TextArea · Heading · Text · Badge · Avatar · Surface
+             Divider · Spinner · ProgressBar · IconButton · CloseButton · VisuallyHidden
+                 │ leem
+Tokens       constants/tokens.ts (escalas) + useThemeColors() (cores/fonte de runtime)
+```
+
+Regra de dependência: **para baixo sim, para cima não**. Um átomo nunca importa uma molécula; uma
+molécula nunca importa um organismo; organismo não importa tela. A única coisa que todos importam é
+`constants/tokens` e `hooks/useThemeColors`.
+
+## Providers
+
+<table>
+  <thead>
+    <tr>
+      <th>Provider</th>
+      <th>Quem usa</th>
+      <th>No Storybook</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>ThemeColorsProvider</code></td>
+      <td>Todo componente com cor</td>
+      <td><code>preview.tsx</code>, com a paleta da toolbar</td>
+    </tr>
+    <tr>
+      <td><code>ApiKeyProvider</code></td>
+      <td><code>StoryCard</code>, <code>ActionInput</code>, <code>VoiceInput</code>, <code>StoryCreator</code>, <code>VoiceSettings</code>, <code>NarrativeStyleModal</code></td>
+      <td>Chave demo; a toolbar permite desligar</td>
+    </tr>
+    <tr>
+      <td><code>ClickSoundProvider</code></td>
+      <td><code>App</code> (som de clique global)</td>
+      <td>Não montado: a story não deve tocar áudio sozinha</td>
+    </tr>
+  </tbody>
+</table>
+
+## O turno, de ponta a ponta
+
+```text
+ActionInput ──jogada──▶ useGameEngine ──resolveAction (motor)──▶ ActionOutcome
+     ▲                        │                                   │
+     │                        ├── prompt + contexto ──▶ provedor  │
+     │                        │                                   ▼
+     └── opções ◀─────────────┴──────────────────── StoryCard (narração)
+                                                         │
+                                                   GridMap (posições)
+```
+
+O que a UI faz: mostra opções, coleta a jogada, exibe o `outcome` já resolvido e navega entre os
+cards. O que a UI **não** faz: decidir se a ação deu certo. Essa é a separação de poderes descrita
+em `docs/rpg-design-guidelines.md` — o modelo narra, o motor resolve.
+
+## O que uma story pode e não pode assumir
+
+<table>
+  <thead>
+    <tr>
+      <th>Pode</th>
+      <th>Não pode</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Receber um <code>GameState</code>/<code>ChatMessage</code> de fixture</td>
+      <td>Chamar <code>generateActionOptions</code>, TTS ou imagem</td>
+    </tr>
+    <tr>
+      <td>Renderizar modais abertos com <code>isOpen</code></td>
+      <td>Depender de <code>localStorage</code>/IndexedDB reais</td>
+    </tr>
+    <tr>
+      <td>Usar <code>fn()</code> para registrar callbacks</td>
+      <td>Ter <code>jest.mock</code> ou depender do runner do Jest</td>
+    </tr>
+    <tr>
+      <td>Mostrar estados de erro <strong>passados por props</strong></td>
+      <td>Simular uma falha de rede sem o provedor</td>
+    </tr>
+  </tbody>
+</table>
+
+É por isso que `ActionInput` usa um `GameState` sem mensagens: o componente só dispara a geração de
+opções quando há turno. A story fica determinística e o build do Storybook não faz uma requisição
+para a OpenRouter.

@@ -49,6 +49,14 @@ import { DEFAULT_PLAYER_STATS, getStartingGold } from '../constants/economy';
 import { useThemeColors } from './useThemeColors';
 import type { StoryInitializationPhase } from '../services/ai/storyInitialization';
 import { savePipelineTiming, UI_PHASE_PIPELINE_PHASES } from '../utils/etaTracking';
+import { isOfflineDesktop } from '../services/offline/desktop';
+
+/**
+ * Sentinela da edição desktop offline. Não é uma credencial: existe para os
+ * componentes que exibem "tem chave" continuarem funcionando sem pedir uma
+ * chave que o motor local não usa.
+ */
+const OFFLINE_API_KEY = 'offline-local';
 
 // Creation phase type for progress tracking
 export type CreationPhase = 'initializing' | 'colors' | 'world' | 'characters' | 'avatar' | 'finalizing' | null;
@@ -320,9 +328,18 @@ export const useGameEngine = (): UseGameEngineReturn => {
 			const detected = getBrowserLanguage();
 			setLanguage(detected);
 
-			const savedApiKey = localStorage.getItem('infinitum_api_key');
-			if (savedApiKey) setApiKey(savedApiKey);
-			else setShowApiKeyModal(true);
+			/*
+			 * Desktop offline: não existe chave de API. O motor local responde e a
+			 * tela de chave não aparece. No site, o comportamento continua igual.
+			 */
+			if (isOfflineDesktop()) {
+				setApiKey(OFFLINE_API_KEY);
+				setShowApiKeyModal(false);
+			} else {
+				const savedApiKey = localStorage.getItem('infinitum_api_key');
+				if (savedApiKey) setApiKey(savedApiKey);
+				else setShowApiKeyModal(true);
+			}
 
 			// Load voice preference
 			const savedVoice = localStorage.getItem('infinitum_tts_voice') as TTSVoice | null;
@@ -1340,6 +1357,11 @@ export const useGameEngine = (): UseGameEngineReturn => {
 			safeUpdateStory((prev) => {
 				const next = { ...prev };
 				next.turnCount += 1;
+				// S9 — o diretor narrativo offline persiste junto com o save. No site
+				// o campo não existe e o spread simplesmente mantém o valor anterior.
+				if (response.offlineNarrative !== undefined) {
+					next.offlineNarrative = response.offlineNarrative;
+				}
 				/*
 				 * §8.7 — `spent` sobe no MESMO e ÚNICO ponto em que `turnCount` sobe.
 				 * A regra "recusa não consome" depende disto ter uma só fonte de
@@ -1761,6 +1783,11 @@ export const useGameEngine = (): UseGameEngineReturn => {
 	};
 
 	const handleSaveApiKey = async (key: string) => {
+		if (isOfflineDesktop()) {
+			setApiKey(OFFLINE_API_KEY);
+			setShowApiKeyModal(false);
+			return;
+		}
 		setValidating(true);
 		setKeyError('');
 
@@ -1792,6 +1819,12 @@ export const useGameEngine = (): UseGameEngineReturn => {
 	};
 
 	const handleLogout = () => {
+		if (isOfflineDesktop()) {
+			// Offline não tem credencial para apagar: o motor local continua válido.
+			setApiKey(OFFLINE_API_KEY);
+			setShowApiKeyModal(false);
+			return;
+		}
 		setApiKey('');
 		localStorage.removeItem('infinitum_api_key');
 		setShowApiKeyModal(true);

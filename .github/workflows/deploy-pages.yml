@@ -51,17 +51,13 @@ jobs:
       - name: Tests
         run: npm test
 
-      # NAO bloqueantes: MEDEM a divida herdada de tipagem, nao reprovam. Fazer
-      # qualquer um dos dois travar hoje impediria todo deploy de producao. REMOVA o
-      # `continue-on-error` de cada um assim que o numero dele zerar — ver a secao
-      # "Divida tecnica medida" em docs/tooling.md.
-      #
-      # 32 erros na aplicacao (`tsc -p tsconfig.json`), 121 na suite de testes
-      # (`tsc -p tsconfig.test.json`), contados com `grep -c "error TS"` em 2026-08-06.
+      # Aplicacao: 0 erros desde 2026-12-12 — passou a ser bloqueante.
       - name: Typecheck (aplicacao)
         run: npm run typecheck
-        continue-on-error: true
 
+      # NAO bloqueante: MEDE a divida herdada dos testes (97 erros em
+      # `tsc -p tsconfig.test.json`), nao reprova. REMOVA o `continue-on-error`
+      # quando zerar — ver "Divida tecnica medida" em docs/tooling.md.
       - name: Typecheck (testes)
         run: npm run typecheck:test
         continue-on-error: true

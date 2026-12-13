@@ -29,6 +29,16 @@ import { resolveAvatarSrc } from '../atoms';
  */
 const getAvatarSrc = (avatarBase64?: string): string | undefined => resolveAvatarSrc(avatarBase64) ?? undefined;
 
+/**
+ * Personagem do grid com o retrato JA resolvido em `characterAvatars`.
+ *
+ * `GridCharacterPosition` (types.ts) nao carrega blob de proposito — o snapshot
+ * guardaria a mesma imagem em cada turno. Quem injeta o avatar e o memo
+ * `characters` abaixo, e este tipo local e o que torna a propriedade visivel ao
+ * compilador sem alargar o contrato congelado do snapshot.
+ */
+type GridCharacterWithAvatar = GridCharacterPosition & { avatarBase64?: string };
+
 interface GridMapProps {
   /** Array of all grid snapshots for the story */
   gridSnapshots: GridSnapshot[];
@@ -82,7 +92,7 @@ function getGridForMessage(
 const GridCell: React.FC<{
   x: number;
   y: number;
-  characters: GridCharacterPosition[];
+  characters: GridCharacterWithAvatar[];
   elements: GridElement[];
   colors: ThemeColors;
   onElementClick: (element: GridElement) => void;
@@ -340,7 +350,7 @@ export const GridMap: React.FC<GridMapProps> = ({
   }, []);
 
   // Characters from current grid snapshot with avatar resolved from characterAvatars at render time
-  const characters = useMemo(() => {
+  const characters = useMemo<GridCharacterWithAvatar[]>(() => {
     const positions = currentGrid?.characterPositions || [];
     if (characterAvatars) {
       return positions.map((char) => ({

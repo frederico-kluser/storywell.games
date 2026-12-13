@@ -42,7 +42,21 @@ dist-ssr
 coverage
 *.lcov
 
+# Build estatico do Storybook (`npm run build-storybook`)
+storybook-static
+debug-storybook.log
+
 # Caches de ferramentas
 .eslintcache
 .cache
 .vite
+
+# Area de trabalho local (materiais de verificacao/screenshots). Nunca versionar.
+.tmp/
+
+# Edicao offline: binarios do llama.cpp e pesos GGUF (baixados por script).
+offline/models/
+offline/engine/
+offline/.cache/
+offline/electron-dist/
+dist-desktop/

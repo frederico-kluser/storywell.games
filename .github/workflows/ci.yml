@@ -80,6 +80,13 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Aplicacao: 0 erros desde 2026-12-12. Os 11 erros de tipo que existiam
+      # (GridMap.avatarBase64, StoryCard.addEventListener, stats de Character,
+      # StoryConfig.combatStyle, migrateInventory) foram corrigidos junto com o
+      # Storybook; por isso este passo deixou de ser `continue-on-error`.
+      - name: Typecheck (aplicacao)
+        run: npm run typecheck
+
       # 28 dos 196 arquivos rastreados sao verificados hoje; os demais estao na
       # quarentena NOMINAL de `.prettierignore` (arquivo a arquivo, nunca por pasta).
       # O que este passo protege e a fronteira: arquivo NOVO nasce verificado, mesmo
@@ -90,19 +97,21 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Stories e config do Storybook sao codigo: uma prop renomeada quebra a
+      # story em silencio se ninguem compilar. Os dois passos abaixo compilam de
+      # verdade (tsc + Vite) e sao bloqueantes.
+      - name: Typecheck (Storybook)
+        run: npm run typecheck:storybook
+
+      - name: Build Storybook
+        run: npm run build-storybook
+
       # --- Ainda nao bloqueante ----------------------------------------------
-      # Os dois passos abaixo MEDEM divida herdada; nao reprovam. Sem eles o numero
+      # O passo abaixo MEDE divida herdada; nao reprova. Sem ele o numero
       # some do radar e a divida cresce sem ninguem ver — que era o estado anterior.
       # Ver "Divida tecnica medida" em docs/tooling.md antes de mexer.
 
-      # 32 erros (`tsc -p tsconfig.json`), contados com `grep -c "error TS"`.
-      # Concentrados em utils/inventory.ts (15), GridMap, TutorialModal e
-      # useThemeColors. Remova o `continue-on-error` quando zerar.
-      - name: Typecheck (aplicacao)
-        run: npm run typecheck
-        continue-on-error: true
-
-      # 121 erros (`tsc -p tsconfig.test.json`). Este passo NAO existia, e a ausencia
+      # 97 erros (`tsc -p tsconfig.test.json`). Este passo NAO existia, e a ausencia
       # dele era um buraco real: o ts-jest roda em modo transpile-only (o
       # `isolatedModules: true` do tsconfig), entao `npm test` compila os testes SEM
       # verificar tipo nenhum. Prova: `__tests__/components/NarrativeStyleModal.test.tsx`

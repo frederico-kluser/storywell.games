@@ -21,26 +21,25 @@ vale é sempre o da tabela de §1.
 
 | Comando                         | O que roda                    | Bloqueia?        | Estado hoje              |
 | ------------------------------- | ----------------------------- | ---------------- | ------------------------ |
-| `npm run build`                 | `vite build`                  | sim              | verde (1859 módulos)     |
-| `npm test`                      | jest                          | sim              | 91 suites/1877/53 ✓      |
+| `npm run build`                 | `vite build`                  | sim              | verde (1888 módulos)     |
+| `npm test`                      | jest                          | sim              | 97 suites/2040/53 ✓      |
 | `npm run test:coverage`         | jest + limiar de cobertura    | sim              | verde                    |
 | `npm run lint`                  | eslint                        | sim              | 0 erros/**101** avisos   |
 | `npm run format:check`          | prettier                      | sim              | verde (**193** arquivos) |
 | `npm run validate:translations` | script próprio                | sim              | verde                    |
 | `npm run typecheck:node`        | `tsc -p tsconfig.node.json`   | sim              | 0 erros                  |
-| `npm run typecheck`             | `tsc -p tsconfig.json`        | **não**          | **10 erros**             |
-| `npm run typecheck:test`        | `tsc -p tsconfig.test.json`   | **não**          | **107 erros**            |
-| `npm run typecheck:strict`      | `tsc -p tsconfig.strict.json` | não (só medição) | **42 erros**             |
+| `npm run typecheck`             | `tsc -p tsconfig.json`        | **sim**          | **0 erros**              |
+| `npm run typecheck:test`        | `tsc -p tsconfig.test.json`   | **não**          | **97 erros**             |
+| `npm run typecheck:strict`      | `tsc -p tsconfig.strict.json` | não (só medição) | **32 erros**             |
+| `npm run typecheck:storybook`   | `tsc -p tsconfig.storybook.json` | sim          | 0 erros                  |
 
-> **Os comentários dentro de `.github/workflows/ci.yml`, `.husky/pre-commit` e
-> `jest.config.js` ainda citam os números da Onda 1** (24 suites/639/56, 32 e 121
-> erros de tipo, 107 avisos, 28 de 196 arquivos formatados). Eles não alteram o
-> comportamento de gate nenhum — são comentários — mas estão errados. Corrigi-los
-> exige tocar em arquivo de configuração, o que estava fora do escopo desta
-> revisão de documentação. **A tabela acima é a medida.**
+> **A aplicação zerou em 2026-12-12** (lote do Storybook): os 10 erros de tipo
+> que restavam foram corrigidos e o step "Typecheck (aplicacao)" saiu de
+> `continue-on-error` nos dois workflows. O CI agora também compila as stories
+> (`typecheck:storybook` + `build-storybook`), bloqueantes.
 
-Os dois `typecheck` não-bloqueantes rodam no CI com `continue-on-error: true`. Eles
-existem para o número ficar **visível**. Um gate pode ser tolerante; não pode ser cego.
+O `typecheck:test` continua não-bloqueante no CI (`continue-on-error: true`). Ele
+existe para o número ficar **visível**. Um gate pode ser tolerante; não pode ser cego.
 
 ---
 
@@ -78,7 +77,7 @@ eram executados por ninguém **nem** verificados por ninguém. **Os dois foram r
 
 ## 3. Dívida de tipos medida
 
-### 3.1 Aplicação — `npm run typecheck` — **10 erros**
+### 3.1 Aplicação — `npm run typecheck` — **0 erros**
 
 ```bash
 # contagem total (Linux/macOS)
@@ -92,31 +91,24 @@ npx tsc -p tsconfig.json --noEmit 2>&1 | grep -c "error TS"
 npx tsc -p tsconfig.json --noEmit 2>&1 | grep "error TS" | sed 's/(.*//' | sort | uniq -c | sort -rn
 ```
 
-| Arquivo                                                  | Erros |
-| -------------------------------------------------------- | ----- |
-| `services/ai/storyInitialization.ts`                     | 3     |
-| `components/GridMap/GridMap.tsx`                         | 3     |
-| `utils/migration.ts`                                     | 1     |
-| `services/ai/responseTransform.ts`                       | 1     |
-| `components/StoryCreationLoader/StoryCreationLoader.tsx` | 1     |
-| `components/StoryCard/StoryCard.view.tsx`                | 1     |
+Os 10 erros que existiam foram corrigidos em 2026-12-12, junto com a extração do CSS
+e o Storybook. Nenhum era cosmético:
 
-Por código: `TS2339` (propriedade inexistente) 5, `TS2322` (tipo incompatível) 2,
-`TS2739` 2, `TS2353` 1.
+| Arquivo | Correção |
+| --- | --- |
+| `components/GridMap/GridMap.tsx` (3) | tipo local `GridCharacterWithAvatar` para o retrato injetado pelo memo `characters`; o contrato de `GridCharacterPosition` não foi alargado |
+| `services/ai/storyInitialization.ts` (3) | `ensureStats` passou a devolver `Character['stats']`; `StoryConfig` ganhou `combatStyle?:` (opcional, lido pelo pipeline) |
+| `services/ai/responseTransform.ts` (1) | `transformStats` devolve `Character['stats']` e preenche `hp`/`maxHp`/`gold` ausentes com `DEFAULT_PLAYER_STATS` |
+| `components/StoryCreationLoader` (1) | `ringColor`/`ringOffsetColor` viraram `--tw-ring-color`/`--tw-ring-offset-color` (as chaves antigas não chegavam ao DOM) |
+| `components/StoryCard/StoryCard.view.tsx` (1) | listener de resize em `globalThis` (o `in` de `ResizeObserver` estreitava `window` para `never`) |
+| `utils/migration.ts` (1) | removido o duplo cast `Item[] → string[] → Item[]` |
 
-**Saiu da lista neste lote:** `utils/inventory.ts` (15 → **0**), refatorado no lote de
-correções (BUG-004). É a maior queda isolada da dívida de tipos da aplicação; a maior
-dívida remanescente agora é `components/GridMap/GridMap.tsx` (3).
+**Histórico:** `utils/inventory.ts` caiu 15 → 0 (BUG-004); `TutorialModal` 3 → 0 e
+`useThemeColors` 3 → 0 desde a Onda 1.
 
-**Saíram da lista desde a Onda 1:** `components/TutorialModal.tsx` (3 → 0) e
-`hooks/useThemeColors.tsx` (3 → 0), ambos zerados. `services/ai/openaiClient.ts` (2 → 0)
-zerou porque o arquivo virou fachada de 63 linhas; o erro remanescente daquele conjunto
-migrou para `services/ai/responseTransform.ts` (1).
+### 3.2 Testes — `npm run typecheck:test` — **97 erros**
 
-### 3.2 Testes — `npm run typecheck:test` — **107 erros**
-
-Os 10 acima aparecem de novo (os testes importam a aplicação). Os 97 restantes são dos
-próprios testes:
+Com a aplicação zerada, os 97 erros são todos dos próprios testes:
 
 ```bash
 # contagem total (Linux/macOS)
@@ -139,27 +131,24 @@ npx tsc -p tsconfig.test.json --noEmit 2>&1 | grep -c "error TS"
 | `__tests__/services/scenes.test.ts`                 | 2     |
 | `__tests__/services/game/social.test.ts`            | 1     |
 
-### 3.3 `strict` — `npm run typecheck:strict` — **42 erros**
+### 3.3 `strict` — `npm run typecheck:strict` — **32 erros**
 
 Eram 77 na Onda 1. Migrar para `strict` continua sendo trabalho de onda própria; o número
 existe para não se decidir isso no escuro.
 
 ### 3.4 Plano de zeragem
 
-Ordem sugerida, do mais barato ao mais caro:
+O que resta:
 
-1. **`components/GridMap/GridMap.tsx` (3)** — usa `avatarBase64` em
-   `GridCharacterPosition`, campo que não existe no tipo. Ou o tipo está desatualizado
-   ou o código lê um campo morto; decidir olhando `types.ts`.
-2. **`components/StoryCreationLoader` (1), `StoryCard.view` (1), `responseTransform` (1),
-   `storyInitialization` (3), `migration` (1)** — avulsos, 7 no total.
-3. **Testes**: `NarrativeStyleModal` e `SettingsModal` somam 58 dos 97. São props de JSX
-   em massa — provavelmente o mesmo erro repetido.
+1. **Testes**: `NarrativeStyleModal` e `SettingsModal` somam 58 dos 97. São props de JSX
+   em massa — provavelmente o mesmo erro repetido. Zerar esse bloco é o próximo passo
+   para remover o `continue-on-error` do step "Typecheck (testes)".
+2. **`strict`**: 32 erros. Migrar para `strict` continua sendo trabalho de onda própria;
+   o número existe para a decisão não ser tomada no escuro.
 
 A cada arquivo zerado, atualize a tabela acima **com o comando na mão**. Quando
-`npm run typecheck` sair 0, remova o `continue-on-error` do step "Typecheck (aplicação)"
-em `.github/workflows/ci.yml` e em `.github/workflows/deploy-pages.yml`, e acrescente
-`npm run typecheck` ao `.husky/pre-commit`.
+`npm run typecheck:test` sair 0, remova o `continue-on-error` do step correspondente em
+`.github/workflows/ci.yml` e em `.github/workflows/deploy-pages.yml`.
 
 ---
 
@@ -375,7 +364,7 @@ Duas decisões que merecem registro:
 ### 5.3 Cobertura — a catraca
 
 Medido em 2026-12-12, no commit `7aa70eca`, com
-`npx jest --coverage --coverageReporters=text-summary` (91 suites / 1877 testes):
+`npx jest --coverage --coverageReporters=text-summary` (97 suites / 2040 testes):
 
 | Métrica    | Real na Onda 1 | **Real hoje** | Piso em `jest.config.js` | Folga     |
 | ---------- | -------------- | ------------- | ------------------------ | --------- |
@@ -417,8 +406,8 @@ significa "aquilo que ele olha está certo".
 
 | Gate                            | Mede                                                                      | **Não** mede                                                                                                                                                                                                                                                                                          |
 | ------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run build`                 | Que o bundle compila e as importações resolvem. 1859 módulos.              | Tipo. O Vite/esbuild transpila sem checar tipo — o build passa com os 10 erros de `typecheck` intactos.                                                                                                                                                                                               |
-| `npm test`                      | Comportamento: 1877 asserções e 53 snapshots, em 91 suites.               | **Tipo, também.** O ts-jest roda em modo transpile-only (por causa de `isolatedModules: true`). Prova: `__tests__/components/NarrativeStyleModal.test.tsx` tem 32 erros de tipo e seus testes passam verdes. Antes de `typecheck:test` entrar no CI, tipo de teste não era verificado por ninguém.     |
+| `npm run build`                 | Que o bundle compila e as importações resolvem. 1888 módulos.              | Tipo. O Vite/esbuild transpila sem checar tipo; o `typecheck` da aplicação é um gate separado (hoje 0 erros).                                                                                                                                                                                               |
+| `npm test`                      | Comportamento: 2040 asserções e 53 snapshots, em 97 suites.               | **Tipo, também.** O ts-jest roda em modo transpile-only (por causa de `isolatedModules: true`). Prova: `__tests__/components/NarrativeStyleModal.test.tsx` tem 32 erros de tipo e seus testes passam verdes. Antes de `typecheck:test` entrar no CI, tipo de teste não era verificado por ninguém.     |
 | `npm run test:coverage`         | Que a cobertura global não caiu abaixo do piso.                           | Se os testes _valem alguma coisa_. Cobertura conta linha executada, não asserção feita. Também não mede cobertura por arquivo — um módulo novo sem teste nenhum passa se os outros compensarem. **E hoje o piso está ~31 pontos abaixo do real** (§5.3), então na prática ele não barra nada.           |
 | `npm run lint`                  | Erros (0 hoje) das regras marcadas `error`.                               | As 101 violações em `warn`. Elas **não** reprovam nada — são dívida visível, não gate.                                                                                                                                                                                                                |
 | `npm run format:check`          | Formatação de 193 dos 364 arquivos rastreados, **mais todo arquivo novo**. | Os 80 arquivos de código em quarentena + os 23 Markdown. A garantia real aqui é de fronteira ("não piora"), não de estado ("está formatado").                                                                                                                                                        |

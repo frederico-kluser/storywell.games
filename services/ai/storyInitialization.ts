@@ -150,7 +150,7 @@ const sanitizeList = (list?: string[]): string[] => {
 	return result.slice(0, 5);
 };
 
-const ensureStats = (raw: PlayerSheetDetail['stats'], startingGold: number): Record<string, number> => {
+const ensureStats = (raw: PlayerSheetDetail['stats'], startingGold: number): Character['stats'] => {
 	let stats: Record<string, number> = {};
 	if (Array.isArray(raw)) {
 		stats = toRecordFromArray(raw);
@@ -163,7 +163,9 @@ const ensureStats = (raw: PlayerSheetDetail['stats'], startingGold: number): Rec
 	if (typeof stats.hp !== 'number') stats.hp = DEFAULT_PLAYER_STATS.hp;
 	if (typeof stats.maxHp !== 'number') stats.maxHp = DEFAULT_PLAYER_STATS.maxHp;
 	if (typeof stats.gold !== 'number') stats.gold = startingGold;
-	return stats;
+	// As tres chaves obrigatorias de `CharacterStats` foram garantidas acima; o
+	// cast e o que traduz o mapa aberto para o contrato fechado.
+	return stats as Character['stats'];
 };
 
 const mapRelationships = (entries?: { targetId: string; score: number }[]): Record<string, number> => {

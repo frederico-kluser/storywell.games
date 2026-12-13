@@ -12,6 +12,7 @@
 import { GameState, Language } from '../../types';
 import { buildPlayerMessageProcessingPrompt, buildTextClassificationPrompt } from './prompts';
 import { queryLLM, type LLMMessage } from '../../utils/ai';
+import { isOfflineDesktop } from '../offline/desktop';
 import { cleanJsonString } from '../../utils/helpers';
 
 /**
@@ -38,6 +39,7 @@ export const processPlayerMessage = async (
 	gameState: GameState,
 	language: Language
 ): Promise<ProcessedPlayerMessage> => {
+	if (isOfflineDesktop()) return { text: rawInput.trim(), voiceTone: 'neutral' };
 	const systemPrompt = buildPlayerMessageProcessingPrompt({
 		gameState,
 		rawInput,
@@ -118,6 +120,47 @@ export interface ClassifiedPlayerInput {
 }
 
 /**
+ * Separação determinística de ação × fala para a edição offline.
+ *
+ * O classificador de nuvem reescrevia a ação em terceira pessoa com o LFM3 —
+ * uma chamada extra por turno e uma reescrita que não acrescenta nada quando o
+ * próprio Mestre local vai narrar o desfecho. Aqui: trechos entre aspas (ou
+ * depois de um travessão) são fala; o resto é ação crua do jogador.
+ */
+function splitOfflineSegments(rawInput: string): ProcessedSegment[] {
+	const input = rawInput.trim();
+	if (!input) return [{ type: 'action', originalText: '', processedText: '' }];
+
+	const segments: ProcessedSegment[] = [];
+	const quotePattern = /["“”]([^"“”]{1,500})["“”]/g;
+	let cursor = 0;
+	let match: RegExpExecArray | null;
+	while ((match = quotePattern.exec(input))) {
+		const before = input.slice(cursor, match.index).replace(/^[\s—–-]+|[\s—–-]+$/g, '');
+		if (before) segments.push({ type: 'action', originalText: before, processedText: before });
+		const speech = match[1]!.trim();
+		if (speech) segments.push({ type: 'speech', originalText: speech, processedText: speech });
+		cursor = quotePattern.lastIndex;
+	}
+	const after = input.slice(cursor).replace(/^[\s—–-]+|[\s—–-]+$/g, '');
+	if (after) segments.push({ type: 'action', originalText: after, processedText: after });
+	if (segments.length === 0) segments.push({ type: 'action', originalText: input, processedText: input });
+	return segments;
+}
+
+export function offlineClassifyPlayerInput(rawInput: string): ClassifiedPlayerInput {
+	const segments = splitOfflineSegments(rawInput);
+	const first = segments[0]!;
+	return {
+		segments,
+		hasMultipleSegments: segments.length > 1,
+		type: first.type,
+		processedText: segments.map((segment) => segment.processedText).join(' '),
+		wasProcessed: false,
+	};
+}
+
+/**
  * Helper to clean text (remove surrounding quotes)
  */
 const cleanSegmentText = (text: string): string => {
@@ -157,6 +200,7 @@ export const classifyAndProcessPlayerInput = async (
 	gameState: GameState,
 	language: Language
 ): Promise<ClassifiedPlayerInput> => {
+	if (isOfflineDesktop()) return offlineClassifyPlayerInput(rawInput);
 	const systemPrompt = buildTextClassificationPrompt({
 		gameState,
 		rawInput,

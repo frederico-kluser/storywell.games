@@ -113,6 +113,17 @@ export default tseslint.config(
 			'node_modules/**',
 			'dist/**',
 			'dist-ssr/**',
+			// Build estatico do Storybook (`npm run build-storybook`): milhares de
+			// arquivos minificados que nao sao codigo-fonte. Sem esta linha o
+			// `npm run lint` lia o bundle e acusava ~22 mil erros.
+			'storybook-static/**',
+			// Edicao offline: bundle do Electron, pesos GGUF e binarios do llama.cpp
+			// nunca sao codigo-fonte. Sem estas linhas o lint le ~2 GB de binarios.
+			'dist-desktop/**',
+			'offline/electron-dist/**',
+			'offline/models/**',
+			'offline/engine/**',
+			'.tmp/**',
 			'coverage/**',
 			'public/**',
 			'assets/**',
@@ -192,6 +203,20 @@ export default tseslint.config(
 	// --- Config de build e scripts (Node) --------------------------------------
 	{
 		files: ['*.config.{js,ts}', 'scripts/**/*.ts'],
+		languageOptions: {
+			globals: { ...globals.node },
+		},
+		rules: {
+			'no-console': 'off',
+		},
+	},
+
+	// --- Edição offline (Node/Electron) ---------------------------------------
+	// Runtime, scripts e main/preload falam com processos, disco e console: o
+	// bloco de browser acima não serve. `services/offline` continua no bloco de
+	// browser porque é código puro que também roda no renderer.
+	{
+		files: ['offline/**/*.{ts,mjs}'],
 		languageOptions: {
 			globals: { ...globals.node },
 		},

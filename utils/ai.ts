@@ -37,6 +37,7 @@ import {
 	validateCredentials,
 } from '../services/providers';
 import type { ImageAspect, ProviderCredentials, ReasoningEffort } from '../services/providers';
+import { createDesktopTextProvider, isOfflineDesktop } from '../services/offline/desktop';
 
 export interface LLMRequestConfig {
 	/**
@@ -239,6 +240,33 @@ export const queryLLM = async (
 		? [{ role: 'system', content: config.systemInstruction }, ...messages]
 		: messages;
 
+	/*
+	 * Edição desktop offline: a ponte do Electron entrega o LFM3 local. Este é o
+	 * caminho de COMPATIBILIDADE — os prompts antigos continuam funcionando até as
+	 * superfícies migrarem para `services/offline` (micro-prompts + decisão).
+	 */
+	if (isOfflineDesktop()) {
+		const local = createDesktopTextProvider();
+		if (!local) throw new Error('OFFLINE_BRIDGE_MISSING: preload do Electron não expôs a IA local');
+		const system = withSystem
+			.filter((message) => message.role === 'system')
+			.map((message) => message.content)
+			.join('\n\n');
+		const user = withSystem
+			.filter((message) => message.role !== 'system')
+			.map((message) => message.content)
+			.join('\n\n');
+		const result = await local.generate({
+			system,
+			user,
+			maxTokens: config.maxTokens ?? 1024,
+			temperature: config.temperature ?? 0.3,
+			thinking: false,
+			...(config.responseFormat === 'json' ? { jsonMode: true } : {}),
+		});
+		return { text: result.text };
+	}
+
 	if (config.task) {
 		// O registry manda no formato. Se o chamador pediu outro, ele está errado
 		// sobre a tarefa — e é melhor gritar do que devolver o formato errado calado.
@@ -313,6 +341,8 @@ export const transcribeAudioWithWhisper = async (
  * devolvem `true` (a chave existe) e deixam o erro real aparecer na chamada seguinte.
  */
 export const validateOpenAIKey = async (apiKey: string): Promise<boolean> => {
+	// Sem chave no desktop offline: quem responde é o motor local.
+	if (isOfflineDesktop()) return true;
 	try {
 		return await validateCredentials(credentialsFor(apiKey));
 	} catch (error) {

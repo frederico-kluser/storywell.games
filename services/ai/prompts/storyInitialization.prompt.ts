@@ -77,6 +77,11 @@ export interface StoryConfig {
   narrativeStyleMode?: NarrativeStyleMode;
   /** Instruções personalizadas para o estilo narrativo */
   customNarrativeStyle?: string;
+  /**
+   * Estilo de combate da campanha. Opcional aqui (o prompt nao o usa), mas o
+   * pipeline le para decidir se semeia o grid tatico na criacao.
+   */
+  combatStyle?: 'descriptive' | 'tactical';
 }
 
 /**

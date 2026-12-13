@@ -1,0 +1,90 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Introdução/Visão geral" />
+
+# storywell.games — Storybook
+
+Este Storybook é o **catálogo executável da interface** de storywell.games: cada componente do app
+tem uma story que mostra seus estados reais, os controls editam as props de verdade e a aba
+**Accessibility** roda o axe em cima do que está renderizado.
+
+Ele não substitui os testes (`npm test`) nem os documentos de contrato (`docs/`). Ele responde outra
+pergunta: *como isto se parece e se comporta quando o tema muda, o idioma muda ou o estado é outro?*
+
+## O que está coberto
+
+<table>
+  <thead>
+    <tr>
+      <th>Camada</th>
+      <th>Pasta no app</th>
+      <th>Componentes</th>
+      <th>O que mostra</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Átomos</td>
+      <td><code>components/atoms/</code></td>
+      <td>14</td>
+      <td>Botão, input, tipografia, avatar, spinner, superfícies</td>
+    </tr>
+    <tr>
+      <td>Moléculas</td>
+      <td><code>components/molecules/</code></td>
+      <td>12</td>
+      <td>Modal + partes, toast, formulário, opção, stat bar</td>
+    </tr>
+    <tr>
+      <td>Organismos</td>
+      <td><code>components/*</code></td>
+      <td>7</td>
+      <td>Card narrativo, mapa 10×10, barra de ação, fases</td>
+    </tr>
+    <tr>
+      <td>Telas</td>
+      <td><code>components/*</code></td>
+      <td>9</td>
+      <td>Landing, criação, ajustes, temas, voz, tutorial</td>
+    </tr>
+  </tbody>
+</table>
+
+São 42 componentes, 199 stories e 49 páginas de documentação — 43 autodocs gerados a partir das
+props (docgen), incluindo a visão de fluxo `Fluxos/Gameplay`, e 6 páginas escritas à mão (estas).
+
+## Como rodar
+
+```bash
+npm install
+npm run storybook          # http://localhost:6006
+npm run build-storybook    # gera storybook-static/ (artefato estático)
+npm run typecheck:storybook
+```
+
+O build estático é o artefato que pode ir para o GitHub Pages junto com o app: são arquivos
+autocontidos, sem servidor de API e sem chave.
+
+## Como navegar
+
+- **Barra lateral** — a ordem é a mesma do fluxo do jogo: `Introdução` → `Fundamentos` → `Átomos` →
+  `Moléculas` → `Organismos` → `Telas` → `Fluxos`.
+- **Toolbar › Tema** — troca a paleta de runtime (pedra, cyberpunk, fantasia, terror, sci-fi, alto
+  contraste, pixel 8-bit). O tema não é CSS fixo: o app o gera por história, e aqui ele é simulado.
+- **Toolbar › Chave** — liga/desliga o `ApiKeyContext`. Serve para ver os estados "sem chave" de
+  áudio, voz e criação.
+- **Controls** — edita as props. As funções aparecem em **Actions** quando são chamadas.
+- **Docs** — a aba de cada componente, com a tabela de props lida do TypeScript.
+- **Accessibility** — violações de axe com o nó culpado.
+
+## Convenções deste catálogo
+
+1. Story não chama rede. Estados que dependem de IA (opções de ação, áudio sintetizado, cores
+   geradas) aparecem apenas no estado inicial ou desabilitado; quando a rede é necessária, a story
+   diz isso no texto.
+2. Fixture é tipada e compartilhada (`stories/fixtures.ts`). Se `GameState`/`ChatMessage` mudar, o
+   `typecheck:storybook` acusa na fixture antes de a story quebrar no navegador.
+3. O mesmo CSS do app é carregado aqui (`src/styles/app.css` + Tailwind). Não existe cópia de
+   utilitário retrô dentro do Storybook.
+4. `stories/` fica fora de `components/` de propósito: o Jest mede cobertura sobre `components/**` e
+   story não é teste.

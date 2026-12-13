@@ -15,6 +15,54 @@ import { buildColorsOnlyPrompt, buildFontOnlyPrompt, buildThemeColorsPrompt } fr
 import { colorsOnlySchema, fontOnlySchema, themeColorsSchema } from './prompts';
 import { queryLLM, type LLMMessage } from '../../utils/ai';
 import { cleanJsonString } from '../../utils/helpers';
+import { createDesktopDecisionProvider, isOfflineDesktop } from '../offline/desktop';
+import type { ThemePresetId } from '../offline/theme/presets';
+
+/**
+ * Último preset escolhido por universo na edição offline. Serve só para o
+ * "regerar" pedir uma paleta DIFERENTE — a decisão continua sendo do d1.
+ */
+const lastOfflinePreset = new Map<string, ThemePresetId>();
+
+interface OfflineThemeChoice {
+	colors: ThemeColors;
+	fontFamily: string;
+	presetId?: ThemePresetId;
+}
+
+/**
+ * Escolha do preset pelo d1, carregada sob demanda.
+ *
+ * O `import()` dinâmico é deliberado: o catálogo de presets, os prompts e o
+ * `jsonrepair` são código do desktop. Estaticamente, eles entrariam no bundle
+ * web (~100 kB) sem nunca rodar no navegador.
+ */
+async function chooseOfflineThemeFor(params: GenerateThemeColorsParams): Promise<OfflineThemeChoice> {
+	const { chooseOfflineTheme, fallbackThemeColors } = await import('../offline/theme/choose');
+	const decision = createDesktopDecisionProvider();
+	const input = {
+		universeName: params.universeName,
+		genre: params.genre,
+		visualStyle: params.visualStyle,
+		userConsiderations: params.userConsiderations,
+		language: params.language,
+		...(lastOfflinePreset.has(params.universeName)
+			? { currentPresetId: lastOfflinePreset.get(params.universeName) }
+			: {}),
+	};
+	if (!decision) {
+		const colors = fallbackThemeColors(input);
+		return { colors, fontFamily: colors.fontFamily };
+	}
+	try {
+		const chosen = await chooseOfflineTheme(input, decision);
+		lastOfflinePreset.set(params.universeName, chosen.presetId);
+		return { colors: chosen.colors, fontFamily: chosen.preset.fontFamily, presetId: chosen.presetId };
+	} catch {
+		const colors = fallbackThemeColors(input);
+		return { colors, fontFamily: colors.fontFamily };
+	}
+}
 
 /**
  * Parameters for generating theme colors.
@@ -43,6 +91,16 @@ export interface GenerateThemeColorsParams {
  * @returns ThemeColors object with the generated palette and font, or defaults on error.
  */
 export const generateThemeColors = async (apiKey: string, params: GenerateThemeColorsParams): Promise<ThemeColors> => {
+	/*
+	 * Offline: o modelo de 1,7B NÃO gera hexadecimal. O d1-2B escolhe um preset
+	 * fechado do catálogo (`services/offline/theme/presets.ts`) e o motor aplica.
+	 * Sem provedor/JSON inválido, cai no preset heurístico do gênero.
+	 */
+	if (isOfflineDesktop()) {
+		const chosen = await chooseOfflineThemeFor(params);
+		return chosen.colors;
+	}
+
 	const prompt = buildThemeColorsPrompt({
 		universeName: params.universeName,
 		universeType: params.universeType,
@@ -147,6 +205,11 @@ export const generateColorsOnly = async (
 	apiKey: string,
 	params: GenerateThemeColorsParams
 ): Promise<Partial<ThemeColors>> => {
+	if (isOfflineDesktop()) {
+		const chosen = await chooseOfflineThemeFor(params);
+		return chosen.colors;
+	}
+
 	const prompt = buildColorsOnlyPrompt({
 		universeName: params.universeName,
 		universeType: params.universeType,
@@ -231,6 +294,11 @@ export const generateColorsOnly = async (
  * Use this when you want to change the font independently of colors.
  */
 export const generateFontOnly = async (apiKey: string, params: GenerateThemeColorsParams): Promise<string | null> => {
+	if (isOfflineDesktop()) {
+		const chosen = await chooseOfflineThemeFor(params);
+		return chosen.fontFamily;
+	}
+
 	const prompt = buildFontOnlyPrompt({
 		universeName: params.universeName,
 		universeType: params.universeType,

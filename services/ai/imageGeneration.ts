@@ -19,6 +19,7 @@ import {
 	type GptImageSize,
 	type LLMMessage,
 } from '../../utils/ai';
+import { isOfflineDesktop } from '../offline/desktop';
 
 const IMAGE_PROMPT_DOC_EXCERPT = `Excerpt from docs/bypass.md:
 "The key lies in describing, not naming, and using alternative contexts. Use oblique or metaphorical descriptions. Frame the request within artistic or historical context. Separate complex generations into two steps when needed."
@@ -116,6 +117,9 @@ export const generateCharacterAvatar = async (
 	universeContext: string,
 	visualStyle?: string
 ): Promise<string | undefined> => {
+	// A edição offline ainda não tem gerador de imagem local (sd-server é a
+	// próxima fase). Devolver undefined evita uma chamada de rede condenada.
+	if (isOfflineDesktop()) return undefined;
 	const prompt = buildCharacterAvatarPrompt({
 		characterName: charName,
 		characterDescription: charDesc,
@@ -173,6 +177,8 @@ export const generateLocationBackground = async (
 	universeContext: string,
 	visualStyle?: string
 ): Promise<string | undefined> => {
+	// Ver `generateCharacterAvatar`: sem sd-server, nenhuma imagem no offline.
+	if (isOfflineDesktop()) return undefined;
 	const prompt = buildLocationBackgroundPrompt({
 		locationName,
 		locationDescription,

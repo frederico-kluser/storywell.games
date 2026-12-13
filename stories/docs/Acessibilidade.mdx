@@ -1,0 +1,79 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Fundamentos/Acessibilidade" />
+
+# Acessibilidade
+
+O addon `@storybook/addon-a11y` roda o `axe-core` no iframe de toda story. A aba
+**Accessibility** mostra violações por impacto (critical, serious, moderate, minor) com o nó
+culpado. Ela não substitui teste manual, mas pega a maior parte dos erros de rótulo, contraste e
+estrutura.
+
+## O que o design system já garante
+
+<table>
+  <thead>
+    <tr>
+      <th>Garantia</th>
+      <th>Onde</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Nome acessível obrigatório em botão só de ícone</td>
+      <td><code>IconButton</code> (<code>label</code>), <code>CloseButton</code> (<code>label</code>)</td>
+    </tr>
+    <tr>
+      <td><code>aria-busy</code> + bloqueio de clique durante carregamento</td>
+      <td><code>Button</code>, <code>IconButton</code>, <code>AudioPlayButton</code></td>
+    </tr>
+    <tr>
+      <td>Foco preso, <code>Escape</code>, clique no backdrop e retorno de foco</td>
+      <td><code>Modal</code></td>
+    </tr>
+    <tr>
+      <td><code>role="status"</code> em contadores ao vivo</td>
+      <td><code>Badge</code> com <code>label</code></td>
+    </tr>
+    <tr>
+      <td>Erro de formulário ligado por <code>aria-describedby</code></td>
+      <td><code>FormField</code> + <code>Input</code>/<code>TextArea</code> com <code>invalid</code></td>
+    </tr>
+    <tr>
+      <td>Ícone decorativo escondido de leitores de tela</td>
+      <td><code>Spinner decorative</code>, ícones dentro de botões</td>
+    </tr>
+    <tr>
+      <td>Anúncio de falha de áudio (nunca silenciosa)</td>
+      <td><code>AudioPlayButton</code> com <code>state="error"</code></td>
+    </tr>
+  </tbody>
+</table>
+
+## Como revisar uma story
+
+1. Abra a story no preset **Alto contraste**.
+2. Confira a aba **Accessibility** (zero violações `critical`/`serious`).
+3. Navegue só com teclado: `Tab` alcança o controle, o foco é visível
+   (`focus-visible:ring-2`), `Escape` fecha o que abriu.
+4. Se a story tem animação, teste com **Toolbar › Tema › Pixel 8-bit** (fonte maior) e com o zoom do
+   navegador em 200% — o texto não pode ser cortado.
+
+## Textos e idioma
+
+O app fala 6 idiomas (`en`, `pt`, `es`, `fr`, `ru`, `zh`) via `i18n/locales.ts`. Toda story que
+recebe `t` usa `translations.en` por padrão e algumas oferecem uma variante `Em portugues` — é o
+teste barato de layout com strings mais longas.
+
+Convenções:
+
+- `aria-label` sempre traduzido (nunca "Close" hardcoded em componente que recebe `label`).
+- `lang` do documento é do app; dentro da story, não force `lang` por elemento sem necessidade.
+- Não use `title` como único nome acessível — o `disabledReason` dos controles é anexado ao nome,
+  não substitui o rótulo.
+
+## Movimento reduzido
+
+As animações usam puro CSS (`index.html`/`app.css`). Ao criar uma story com animação, verifique o
+comportamento com `prefers-reduced-motion` ligado nas ferramentas do navegador. Componentes que
+animam continuamente (spinner, blink do mapa) devem ser decorativos ou ter rótulo.

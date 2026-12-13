@@ -17,24 +17,34 @@
  */
 
 import { Character, GMResponse, GMResponseMessage, NewCharacterData } from '../../types';
+import { DEFAULT_PLAYER_STATS } from '../../constants/economy';
 import { normalizeInventory } from '../../utils/inventory';
 
 /**
  * Helper to transform stats array to object.
  */
-const transformStats = (statsArr: any): Record<string, number> => {
+const transformStats = (statsArr: any): Character['stats'] => {
+	let stats: Record<string, number> = {};
 	if (Array.isArray(statsArr)) {
-		const statsMap: Record<string, number> = {};
 		statsArr.forEach((s: any) => {
 			if (s.key && s.value !== undefined) {
-				statsMap[s.key] = s.value;
+				stats[s.key] = s.value;
 			}
 		});
-		return statsMap;
+	} else if (typeof statsArr === 'object' && statsArr !== null) {
+		// Se ja e um objeto, passa direto.
+		stats = statsArr;
 	}
-	// If it's already an object, pass it through
-	if (typeof statsArr === 'object' && statsArr !== null) return statsArr;
-	return {};
+
+	// `CharacterStats` exige hp/maxHp/gold. Antes o tipo mentia: o retorno era
+	// `Record<string, number>` e um personagem criado por dialogo podia nascer
+	// sem hp, estourando em qualquer consumidor que lesse `stats.hp`.
+	return {
+		...stats,
+		hp: typeof stats.hp === 'number' ? stats.hp : DEFAULT_PLAYER_STATS.hp,
+		maxHp: typeof stats.maxHp === 'number' ? stats.maxHp : DEFAULT_PLAYER_STATS.maxHp,
+		gold: typeof stats.gold === 'number' ? stats.gold : 0,
+	};
 };
 
 /**
