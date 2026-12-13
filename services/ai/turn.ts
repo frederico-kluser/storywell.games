@@ -33,6 +33,7 @@ import { queryLLM, type LLMMessage } from '../../utils/ai';
 import { cleanJsonString } from '../../utils/helpers';
 import { transformRawResponse } from './responseTransform';
 import { applyDifficultyToOption, assessDifficultyWithVeto, clampChances } from './difficulty';
+import { allowRuling, analyzeActionWithDecision, scoreActionOptionsWithDecision } from './decision';
 import { createDesktopDecisionProvider, createDesktopTextProvider, isOfflineDesktop } from '../offline/desktop';
 
 /**
@@ -203,7 +204,7 @@ export const generateActionOptions = async (
 		const parsed = JSON.parse(cleanJsonString(response.text!));
 
 		if (Array.isArray(parsed.options) && parsed.options.length >= OPTION_COUNT) {
-			return parsed.options.slice(0, OPTION_COUNT).map((opt: any) => {
+			const mapped = parsed.options.slice(0, OPTION_COUNT).map((opt: any) => {
 				const option: ActionOption = {
 					text: opt.text || opt,
 					goodChance: 0,
@@ -223,6 +224,10 @@ export const generateActionOptions = async (
 					{ goodChance: opt.goodChance, badChance: opt.badChance }
 				);
 			});
+			// O d1.3-ultra decide a dificuldade final em UMA chamada para as N
+			// opções; se a Decisions API não estiver disponível, os rótulos do
+			// texto permanecem (o d1 é enriquecimento, não ponto único de falha).
+			return scoreActionOptionsWithDecision(apiKey, gameState, mapped, language);
 		}
 
 		// Fallback generic options
@@ -305,6 +310,33 @@ export const analyzeCustomAction = async (
 		const { analyzeOfflineAction } = await import('../offline/actions/customAction');
 		const result = await analyzeOfflineAction({ story: gameState, action: customAction, language, decision });
 		return result;
+	}
+
+	/*
+	 * Decisão tipada primeiro: o d1.3-ultra responde veredito + dificuldade em uma
+	 * chamada. Para `allow` com confiança, o MOTOR escreve as chances e nenhum
+	 * texto do modelo entra no caminho. `translate`/`refuse` precisam de fala do
+	 * mundo, então caem no caminho de chat abaixo.
+	 */
+	const decision = await analyzeActionWithDecision(apiKey, gameState, customAction, language);
+	if (decision?.verdict === 'allow' && decision.rung !== undefined) {
+		const { assessment: difficulty, rungOverflow } = assessDifficultyWithVeto(
+			{ rung: decision.rung, reason: decision.reason, statKey: decision.statKey },
+			gameState
+		);
+		if (!rungOverflow) {
+			return {
+				goodChance: difficulty.goodChance,
+				badChance: difficulty.badChance,
+				goodHint: '',
+				badHint: '',
+				reasoning: difficulty.reason,
+				ruling: allowRuling(),
+				rung: difficulty.rung,
+				finalRung: difficulty.finalRung,
+				rungOverflow: false,
+			};
+		}
 	}
 
 	const prompt = buildCustomActionAnalysisPrompt({

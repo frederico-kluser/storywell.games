@@ -32,10 +32,10 @@ const jsonResponse = (status: number, body: unknown): Response =>
 		json: async () => body,
 	}) as unknown as Response;
 
-const CHAT_OK = { model: 'deepseek/deepseek-v4-pro', choices: [{ message: { content: 'ok' } }] };
+const CHAT_OK = { model: 'deepseek/deepseek-v4.1-flash-1017', choices: [{ message: { content: 'ok' } }] };
 
 /** Um id já qualificado (`autor/modelo`), que é o que o OpenRouter exige. */
-const QUALIFIED = 'deepseek/deepseek-v4-pro';
+const QUALIFIED = 'deepseek/deepseek-v4.1-flash-1017';
 
 const BOTH = { openrouter: 'sk-or', opencode: 'sk-zen' };
 const ONLY_ZEN = { openrouter: '', opencode: 'sk-zen' };
@@ -247,7 +247,7 @@ describe('services/providers — roteamento por capacidade', () => {
 			const body = bodyOf(0);
 			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/chat/completions');
 			expect(body.model).toBe(TASK_MODELS.gameMaster.model);
-			expect(body.reasoning).toEqual({ effort: 'xhigh' });
+			expect(body.reasoning).toEqual({ effort: 'max' });
 			expect(body.temperature).toBe(TASK_MODELS.gameMaster.temperature);
 			expect(body.response_format).toEqual({ type: 'json_object' });
 		});
@@ -288,7 +288,7 @@ describe('services/providers — roteamento por capacidade', () => {
 				BOTH
 			);
 
-			expect(bodyOf(0).reasoning).toEqual({ effort: 'xhigh' });
+			expect(bodyOf(0).reasoning).toEqual({ effort: 'max' });
 			expect(bodyOf(0).reasoning_effort).toBeUndefined();
 		});
 	});
@@ -309,17 +309,17 @@ describe('services/providers — roteamento por capacidade', () => {
 		 * ORDEM, não qual é a ordem. Quem tranca os nomes é
 		 * `__tests__/constants/modelRegistry.test.ts`, que é onde eles são contrato.
 		 */
-		it('desce a cadeia de modelos quando o primeiro falha', async () => {
-			(global.fetch as jest.Mock)
-				.mockResolvedValueOnce(jsonResponse(400, { error: { message: 'model overloaded' } }))
-				.mockResolvedValueOnce(jsonResponse(200, { data: [{ b64_json: 'QQ==', media_type: 'image/png' }] }));
+		it('usa o Nano Banana 3 em 1K', async () => {
+			(global.fetch as jest.Mock).mockResolvedValueOnce(
+				jsonResponse(200, { data: [{ b64_json: 'QQ==', media_type: 'image/png' }] })
+			);
 
 			const result = await generateImage('um castelo', BOTH);
 
 			expect(result.dataUri).toBe('data:image/png;base64,QQ==');
 			expect(bodyOf(0).model).toBe(IMAGE_MODEL_CHAIN[0]);
-			expect(bodyOf(1).model).toBe(IMAGE_MODEL_CHAIN[1]);
-			expect(global.fetch).toHaveBeenCalledTimes(2);
+			expect(bodyOf(0).resolution).toBe('1K');
+			expect(global.fetch).toHaveBeenCalledTimes(1);
 		});
 
 		it('vai até o fim da cadeia quando todos falham, sem pular nenhum', async () => {

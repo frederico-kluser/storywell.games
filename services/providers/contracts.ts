@@ -45,7 +45,7 @@ export type ReasoningEffort = 'minimal' | 'high' | 'xhigh';
 export type ProviderId = 'openrouter' | 'opencode-zen' | 'web-speech';
 
 /** Capacidades que um provedor pode oferecer. */
-export type ProviderCapability = 'text' | 'image' | 'speech' | 'transcription';
+export type ProviderCapability = 'text' | 'image' | 'speech' | 'transcription' | 'decision';
 
 /** Papéis de mensagem aceitos pelos endpoints de chat. */
 export type ChatRole = 'system' | 'user' | 'assistant';
@@ -158,6 +158,72 @@ export interface TranscriptionResponse {
 	text: string;
 	model: string;
 	provider: ProviderId;
+}
+
+/**
+ * Pergunta tipada da Decisions API do OpenRouter.
+ *
+ * O modelo de decisão NÃO gera texto: devolve probabilidade por rótulo. É o
+ * contrato que o site usa para o `liquid/d1.3-ultra`.
+ */
+export type DecisionQuestion =
+	| {
+			type: 'noul';
+			instructions: string;
+			criteria: { true: string; false: string };
+	  }
+	| {
+			type: 'choice';
+			instructions: string;
+			criteria: Record<string, string>;
+	  }
+	| {
+			type: 'score';
+			instructions: string;
+			criteria: readonly string[];
+	  };
+
+export interface DecisionRequest {
+	model: string;
+	state: string | Record<string, unknown> | unknown[];
+	questions: Record<string, DecisionQuestion>;
+	signal?: AbortSignal;
+	label?: string;
+}
+
+export type DecisionAnswer =
+	| {
+			type: 'noul';
+			noul: number;
+	  }
+	| {
+			type: 'choice';
+			choice: string;
+			confidence: number;
+			probabilities: Record<string, number>;
+	  }
+	| {
+			type: 'score';
+			score: number;
+			confidence: number;
+			legend: Record<string, string>;
+			probabilities: Record<string, number>;
+	  }
+	| {
+			type: 'refusal';
+			reason?: string;
+	  };
+
+export interface DecisionResponse {
+	answers: Record<string, DecisionAnswer>;
+	model: string;
+	provider: ProviderId;
+	usage?: TokenUsage;
+}
+
+export interface DecisionProvider {
+	readonly id: ProviderId;
+	decide(request: DecisionRequest, credentials: ProviderCredentials): Promise<DecisionResponse>;
 }
 
 /** Classificação de falha, estável entre provedores. */

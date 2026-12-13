@@ -6,6 +6,9 @@ ficheiro é o mapa curto e o estado atual.
 
 **Estado:** 2026-12-12 · versão 2.0.73 · branch `main` · modo web (OpenRouter BYOK)
 e **edição desktop offline** (Electron + LFM3-1.7B + d1-2B) no mesmo repo.
+**Modelos do site (2026-12-12):** texto `deepseek/deepseek-v4.1-flash-1017`,
+decisão `liquid/d1.3-ultra` na Decisions API, imagem `google/gemini-nano-banana-3`
+em 1K (sem 4K).
 
 ---
 
@@ -33,16 +36,16 @@ são **dinâmicos** para não entrar no bundle web.
 
 ```bash
 npm run dev
-npm test                    # 97 suítes / 2040 testes / 53 snapshots
+npm test                    # 99 suítes / 2005 testes / 53 snapshots
 npm run typecheck           # app: 0 erros (bloqueante)
 npm run typecheck:node
 npm run typecheck:storybook
 npm run typecheck:test      # 97 erros conhecidos, não bloqueante
 npm run lint                # 0 erros
 npm run format:check
-npm run build               # 1888 módulos
+npm run build               # 1890 módulos
 npm run build-storybook
-npm run test:coverage       # 78,33% statements / 64,39% branches
+npm run test:coverage       # 78,44% statements / 64,22% branches
 npm run validate:translations
 ```
 
@@ -109,10 +112,30 @@ Antes de E2E, rebuildar `dist-desktop` (`npm run build:desktop`); o script
   `theme.ts`, `imageGeneration.ts`, `hooks/useGameEngine.ts` e `types.ts` têm
   ramos offline; saves carregam `offlineNarrative`.
 - **Code splitting**: `services/offline` pesado é importado dinamicamente no modo
-  desktop; bundle web ficou em 604,69 kB (1888 módulos).
+  desktop; bundle web ficou em 611,97 kB (1890 módulos).
 - **E2E reais**: turno chega a `CICLO: 2`; criação percorre onboarding, executa o
   mundo e abre o jogo. Memória CoALA registra arquitetura, bug do `thinking`,
   presets e procedimento de E2E.
+
+### Site: modelos, decisão e imagem
+
+- **Texto**: `constants/models.ts` aponta todas as aliases/tarefas para
+  `deepseek/deepseek-v4.1-flash-1017`; raciocínio `max/high/low`, com `xhigh`
+  traduzido para `max` no adapter e `minimal` desligando o raciocínio.
+- **Decisão**: `services/providers/decisions.ts` fala a Decisions API
+  (`POST /api/alpha/decisions`) com `liquid/d1.3-ultra`;
+  `services/ai/decision.ts` usa `choice`/`score` para veredito e dificuldade.
+  Opções recebem um lote `score` (uma chamada); ação digitada recebe
+  veredito+dificuldade. Se a alpha falhar, o caminho de chat existente é o
+  fallback — a decisão não derruba o jogo.
+- **Imagem**: `IMAGE_MODEL_CHAIN = ['google/gemini-nano-banana-3']`,
+  `IMAGE_RESOLUTION = IMAGE_RESOLUTION_AVATAR = '1K'` (barato, sem 4K).
+  O fallback de prompt é **política, não evasão**: remove pessoa real/marca/
+  personagem protegido, propõe um personagem ORIGINAL e devolve `REFUSE` se o
+  pedido não couber na política. Nunca alega que a arte é o personagem bloqueado.
+- **Deploy**: push na `main` alimenta GitHub Pages (`www.storywell.games`, hoje
+  servido por GitHub.com) e o projeto Vercel (`storywell-games.vercel.app`);
+  `vercel.json` fixa framework Vite, build `npm run build` e saída `dist`.
 
 ### Documentação criada/atualizada
 
@@ -137,6 +160,8 @@ A lista detalhada e priorizada está no
 6. Migração explícita de `offlineNarrative` em saves/export v3.
 7. CI offline (build/typecheck) e E2E noturno com cache; segurança/distribuição.
 8. Dívida web: 97 erros de `typecheck:test`, cobertura por pasta, gates ausentes.
+9. Validar d1.3-ultra (alpha) com chave real e medir latência/concordância;
+   decidir o domínio canônico entre GitHub Pages e Vercel.
 
 ---
 

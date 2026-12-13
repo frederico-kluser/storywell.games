@@ -141,13 +141,14 @@ Em JSX vivo o número é **zero**.
 
 ## 3. Provedor: OpenRouter para tudo
 
-**Uma chave cobre o jogo inteiro** — texto, imagem, voz e transcrição — em
+**Uma chave cobre o jogo inteiro** — texto, decisão, imagem, voz e transcrição — em
 `https://openrouter.ai/api/v1`.
 
 | Capacidade   | Rota                          | Modelo (de `constants/models.ts`)                   |
 | ------------ | ----------------------------- | ---------------------------------------------------- |
-| Texto        | `POST /chat/completions`      | `deepseek/deepseek-v4-pro` · `deepseek/deepseek-v4-flash` |
-| Imagem       | `POST /images/generations`    | cadeia: `qwen/qwen-image-3` → `bytedance-seed/seedream-4.5` → `qwen/qwen-image-3-pro` → `google/gemini-3.1-flash-image` |
+| Texto        | `POST /chat/completions`      | `deepseek/deepseek-v4.1-flash-1017` (todas as tarefas) |
+| Decisão      | `POST /api/alpha/decisions`   | `liquid/d1.3-ultra` — `noul`/`choice`/`score`, sem prosa |
+| Imagem       | `POST /images/generations`    | `google/gemini-nano-banana-3`, somente 1K |
 | Voz          | `POST /audio/speech`          | cadeia: `hexgrad/kokoro-82m` → `microsoft/mai-voice-2-flash` → `qwen/qwen-audio-3.0-tts-flash` |
 | Transcrição  | `POST /audio/transcriptions`  | `openai/gpt-audio-mini`, reserva `google/gemini-3.5-flash-lite` |
 

@@ -32,29 +32,32 @@ const binaryResponse = (status: number, bytes: number[]): Response =>
 const creds: ProviderCredentials = { openrouter: 'sk-or-test', opencode: 'sk-zen' };
 
 /**
- * D6 — `ReasoningEffort` aceitava `low` e `medium`, e o adapter os mandava crus.
- * O catálogo declara `supported_efforts: ["xhigh","high"]` para o Pro E para o
- * Flash, então isso renderia 400. O tipo fechou; estes testes cobrem quem chega
- * por JavaScript ou por um `as`, que o compilador não alcança.
+ * D6 — o catálogo do DeepSeek V4.1 declara `supported_efforts: [max, high, low]`.
+ * O vocabulário interno continua `xhigh` (traduzido para `max` no adapter) e
+ * `minimal` (desliga). O teste cobre quem chega por JavaScript ou por um `as`.
  */
 describe('D6 — esforço de raciocínio recusado na fronteira do adapter', () => {
-	it.each(['low', 'medium', 'max', 'xxhigh', ''])('recusa "%s" antes de qualquer requisição', (effort) => {
+	it.each(['medium', 'xxhigh', ''])('recusa "%s" antes de qualquer requisição', (effort) => {
 		expect(() => buildReasoningField(effort as ReasoningEffort)).toThrow(/não é aceito/);
 	});
 
 	it('a mensagem diz quais valores existem e onde arrumar', () => {
-		expect(() => assertSupportedEffort('medium')).toThrow(/supported_efforts: \[high, xhigh\]/);
+		expect(() => assertSupportedEffort('medium')).toThrow(/supported_efforts: \[max, high, low\]/);
 		expect(() => assertSupportedEffort('medium')).toThrow(/constants\/models\.ts/);
 	});
 
 	it('o erro é um ProviderError de kind unsupported, não um Error solto', () => {
-		expect(() => assertSupportedEffort('low')).toThrow(
+		expect(() => assertSupportedEffort('medium')).toThrow(
 			expect.objectContaining({ name: 'ProviderError', kind: 'unsupported' })
 		);
 	});
 
-	it.each(['high', 'xhigh'] as const)('aceita %s, que o catálogo declara', (effort) => {
+	it.each(['high', 'low', 'max'] as const)('aceita %s, que o catálogo declara', (effort) => {
 		expect(buildReasoningField(effort)).toEqual({ effort });
+	});
+
+	it('traduz xhigh para max antes de enviar', () => {
+		expect(buildReasoningField('xhigh')).toEqual({ effort: 'max' });
 	});
 
 	it('minimal não passa pela validação — é desligar, não um effort', () => {
@@ -67,7 +70,7 @@ describe('D6 — esforço de raciocínio recusado na fronteira do adapter', () =
 			buildOpenRouterChatBody(
 				{
 					messages: [{ role: 'user', content: 'x' }],
-					model: 'deepseek/deepseek-v4-pro',
+					model: 'deepseek/deepseek-v4.1-flash-1017',
 					reasoningEffort: 'medium' as ReasoningEffort,
 				},
 				{ includeReasoning: true, includeJsonSchema: true }
@@ -383,7 +386,7 @@ describe('services/providers/openRouter', () => {
 
 	describe('D6 — degradação no OpenRouter', () => {
 		const rejection = (message: string): Response => jsonResponse(400, { error: { message } });
-		const okText = { model: 'deepseek/deepseek-v4-pro', choices: [{ message: { content: 'ok' } }] };
+		const okText = { model: 'deepseek/deepseek-v4.1-flash-1017', choices: [{ message: { content: 'ok' } }] };
 
 		it('repete sem reasoning quando o modelo recusa o campo', async () => {
 			(global.fetch as jest.Mock)
@@ -393,14 +396,14 @@ describe('services/providers/openRouter', () => {
 			const result = await provider.generateText(
 				{
 					messages: [{ role: 'user', content: 'oi' }],
-					model: 'deepseek/deepseek-v4-pro',
+					model: 'deepseek/deepseek-v4.1-flash-1017',
 					reasoningEffort: 'xhigh',
 				},
 				creds
 			);
 
 			expect(result.text).toBe('ok');
-			expect(JSON.parse(callArgs(0)[1].body).reasoning).toEqual({ effort: 'xhigh' });
+			expect(JSON.parse(callArgs(0)[1].body).reasoning).toEqual({ effort: 'max' });
 			expect(JSON.parse(callArgs(1)[1].body)).not.toHaveProperty('reasoning');
 		});
 
@@ -410,7 +413,11 @@ describe('services/providers/openRouter', () => {
 				.mockResolvedValueOnce(jsonResponse(200, okText));
 
 			await provider.generateText(
-				{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek/deepseek-v4-pro', reasoningEffort: 'xhigh' },
+				{
+					messages: [{ role: 'user', content: 'oi' }],
+					model: 'deepseek/deepseek-v4.1-flash-1017',
+					reasoningEffort: 'xhigh',
+				},
 				creds
 			);
 
@@ -426,7 +433,7 @@ describe('services/providers/openRouter', () => {
 			await provider.generateText(
 				{
 					messages: [{ role: 'user', content: 'oi' }],
-					model: 'deepseek/deepseek-v4-pro',
+					model: 'deepseek/deepseek-v4.1-flash-1017',
 					responseFormat: 'json',
 					jsonSchema: { name: 'x', schema: { type: 'object' } },
 				},
@@ -442,7 +449,11 @@ describe('services/providers/openRouter', () => {
 
 			await expect(
 				provider.generateText(
-					{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek/deepseek-v4-pro', reasoningEffort: 'high' },
+					{
+						messages: [{ role: 'user', content: 'oi' }],
+						model: 'deepseek/deepseek-v4.1-flash-1017',
+						reasoningEffort: 'high',
+					},
 					creds
 				)
 			).rejects.toMatchObject({ kind: 'bad_response' });
@@ -457,7 +468,7 @@ describe('services/providers/openRouter', () => {
 				provider.generateText(
 					{
 						messages: [{ role: 'user', content: 'oi' }],
-						model: 'deepseek/deepseek-v4-pro',
+						model: 'deepseek/deepseek-v4.1-flash-1017',
 						reasoningEffort: 'xhigh',
 						responseFormat: 'json',
 						jsonSchema: { name: 'x', schema: {} },
@@ -472,41 +483,41 @@ describe('services/providers/openRouter', () => {
 		it('minimal vira raciocínio DESLIGADO, não um effort inválido', () => {
 			const body = buildOpenRouterChatBody({
 				messages: [{ role: 'user', content: 'oi' }],
-				model: 'deepseek/deepseek-v4-pro',
+				model: 'deepseek/deepseek-v4.1-flash-1017',
 				reasoningEffort: 'minimal',
 			});
 			expect(body.reasoning).toEqual({ enabled: false });
 		});
 
-		it('buildReasoningField mantém xhigh (nome do OpenRouter, não "max")', () => {
-			expect(buildReasoningField('xhigh')).toEqual({ effort: 'xhigh' });
+		it('buildReasoningField traduz xhigh para max', () => {
+			expect(buildReasoningField('xhigh')).toEqual({ effort: 'max' });
 			expect(buildReasoningField('high')).toEqual({ effort: 'high' });
 			expect(buildReasoningField('minimal')).toEqual({ enabled: false });
 		});
 	});
 
 	describe('generateText (reserva)', () => {
-		it('usa o objeto ANINHADO reasoning.effort e mantém xhigh', () => {
+		it('usa o objeto ANINHADO reasoning.effort e traduz xhigh', () => {
 			const body = buildOpenRouterChatBody({
 				messages: [{ role: 'user', content: 'oi' }],
-				model: 'deepseek/deepseek-v4-pro',
+				model: 'deepseek/deepseek-v4.1-flash-1017',
 				reasoningEffort: 'xhigh',
 			});
-			expect(body.reasoning).toEqual({ effort: 'xhigh' });
+			expect(body.reasoning).toEqual({ effort: 'max' });
 			expect(body).not.toHaveProperty('reasoning_effort');
 		});
 
 		it('devolve conteúdo e raciocínio normalizados', async () => {
 			(global.fetch as jest.Mock).mockResolvedValue(
 				jsonResponse(200, {
-					model: 'deepseek/deepseek-v4-pro',
+					model: 'deepseek/deepseek-v4.1-flash-1017',
 					choices: [{ message: { content: 'oi', reasoning: 'pensei' } }],
 					usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
 				})
 			);
 
 			const result = await provider.generateText(
-				{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek/deepseek-v4-pro' },
+				{ messages: [{ role: 'user', content: 'oi' }], model: 'deepseek/deepseek-v4.1-flash-1017' },
 				creds
 			);
 

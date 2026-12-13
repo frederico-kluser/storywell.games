@@ -1,0 +1,11 @@
+# O site é o build Vite da raiz. Nada disto precisa subir para a Vercel.
+.tmp
+coverage
+dist
+dist-desktop
+storybook-static
+offline/models
+offline/engine
+offline/electron-dist
+offline/node_modules
+.agents

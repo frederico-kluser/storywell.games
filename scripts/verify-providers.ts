@@ -23,13 +23,20 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { IMAGE_MODEL_CHAIN, SPEECH_MODEL_CHAIN, TEXT_MODELS, TRANSCRIPTION_MODEL } from '../constants/models.ts';
+import {
+	DECISION_MODEL,
+	IMAGE_MODEL_CHAIN,
+	SPEECH_MODEL_CHAIN,
+	TEXT_MODELS,
+	TRANSCRIPTION_MODEL,
+} from '../constants/models.ts';
 import { ProviderError } from '../services/providers/contracts.ts';
 import type { ProviderCredentials } from '../services/providers/contracts.ts';
 import { isFatalForChain } from '../services/providers/http.ts';
 import { parseJsonResponse } from '../services/providers/json.ts';
 import { openRouterProvider } from '../services/providers/openRouter.ts';
 import { opencodeZenProvider } from '../services/providers/opencodeZen.ts';
+import { decide } from '../services/providers/index.ts';
 
 type Status = 'PASS' | 'FAIL' | 'SKIP';
 
@@ -205,6 +212,59 @@ const verifyText = async (
 		);
 	} catch (error) {
 		record(label, 'FAIL', describeError(error));
+	}
+};
+
+/**
+ * Prova a Decisions API real. Não é chat: uma resposta correta traz `answers`
+ * tipadas (`choice`/`score`), sem prosa. Se a conta não tiver a alpha, o
+ * resultado é SKIP explícito — o jogo continua pelo fallback de chat.
+ */
+const verifyDecision = async (): Promise<void> => {
+	heading(`decisão — ${DECISION_MODEL} via /api/alpha/decisions`);
+	if (!hasRouter) {
+		record('decisao', 'SKIP', 'OPENROUTER_API_KEY não definida no ambiente');
+		return;
+	}
+	const started = Date.now();
+	try {
+		const response = await decide(
+			{
+				model: DECISION_MODEL,
+				state: 'Um jogador tenta abrir uma porta trancada com um grampo.',
+				questions: {
+					possible: {
+						type: 'noul',
+						instructions: 'A ação é possível neste mundo?',
+						criteria: { true: 'Sim, é plausível.', false: 'Não, é impossível.' },
+					},
+					difficulty: {
+						type: 'score',
+						instructions: 'Qual a dificuldade?',
+						criteria: ['trivial', 'simples', 'padrão', 'exigente', 'difícil', 'formidável', 'heroica'],
+					},
+				},
+				label: 'verify-decision',
+			},
+			credentials
+		);
+		const answer = response.answers.possible;
+		if (!answer || answer.type === 'refusal') {
+			record('decisao', 'FAIL', `resposta sem veredito tipado: ${JSON.stringify(response.answers)}`);
+			return;
+		}
+		record(
+			'decisao',
+			'PASS',
+			`${response.model} devolveu answers em ${Date.now() - started}ms: ${JSON.stringify(response.answers).slice(0, 240)}`
+		);
+	} catch (error) {
+		const detail = describeError(error);
+		record(
+			'decisao',
+			/diagnóstico|404|unsupported|alpha/i.test(detail) ? 'SKIP' : 'FAIL',
+			`${detail} (o jogo cai no caminho de chat quando a alpha não está disponível)`
+		);
 	}
 };
 
@@ -441,6 +501,7 @@ const main = async (): Promise<void> => {
 	await verifyText('texto-pro', TEXT_MODELS.pro, 'xhigh');
 	await verifyText('texto-flash', TEXT_MODELS.flash, 'minimal');
 	await verifyText('texto-zen', TEXT_MODELS.pro, 'xhigh', 'opencode-zen');
+	await verifyDecision();
 
 	await verifyImage();
 	const mp3Path = await verifySpeech();

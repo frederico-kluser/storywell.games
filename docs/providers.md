@@ -10,7 +10,7 @@ Esta camada é o único lugar do app que fala com um serviço de IA. Nada fora d
 ## 1. Divisão de responsabilidade
 
 **OpenRouter é o provedor ÚNICO e OBRIGATÓRIO.** Uma chave só cobre o jogo
-inteiro: texto, imagem, voz e transcrição. O OpenCode Zen continua no código
+inteiro: texto, decisão, imagem, voz e transcrição. O OpenCode Zen continua no código
 como alternativa de texto, mas está **desligado**: `OPENCODE_ZEN_ENABLED` é
 `false` em `constants/models.ts` e `hasOpenCodeKey` em
 `services/providers/index.ts` só devolve `true` com a flag ligada. Uma chave
@@ -21,9 +21,23 @@ flag era decorativa.
 | ------------ | ----------------- | -------------------------------- | ---------------------------------------------- |
 | Texto        | **OpenRouter**    | `https://openrouter.ai/api/v1`   | Padrão. Modelo do registry, sempre `autor/modelo`. |
 | Texto (alternativa DESLIGADA) | **OpenCode Zen** | `https://opencode.ai/zen/v1` | Inalcançável: `OPENCODE_ZEN_ENABLED = false` e o roteador OBEDECE a flag. |
+| Decisão      | **OpenRouter**    | `POST /api/alpha/decisions`      | `liquid/d1.3-ultra`; resposta tipada, sem geração de texto. |
 | Imagem       | **OpenRouter**    | `POST /images/generations`       | Sem chave → erro `unsupported` legível.         |
 | Voz          | **OpenRouter**    | `POST /audio/speech`             | Sem chave → **Web Speech API**.                 |
 | Transcrição  | **OpenRouter**    | `POST /audio/transcriptions`     | Web Speech não transcreve arquivo.              |
+
+### 1.1 Modelos atuais (2026-12-12)
+
+| Uso | Modelo | Rota |
+| --- | --- | --- |
+| Texto | `deepseek/deepseek-v4.1-flash-1017` | `POST /chat/completions` (raciocínio `high`/`max`; `minimal` desliga) |
+| Decisão | `liquid/d1.3-ultra` | `POST /api/alpha/decisions` (alpha; `noul`/`choice`/`score`) |
+| Imagem | `google/gemini-nano-banana-3` | `POST /images/generations`, resolução **1K** (sem 4K) |
+
+`services/providers/decisions.ts` implementa a Decisions API. O modelo não gera
+texto: devolve probabilidade por rótulo. `services/ai/decision.ts` usa isso para
+veredito e dificuldade; o motor do jogo continua calculando as chances. Se a
+alpha falhar (404/401/402), o chamador cai no caminho de chat existente.
 
 ### A chave do jogador
 

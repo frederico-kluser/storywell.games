@@ -21,15 +21,25 @@ import {
 } from '../../utils/ai';
 import { isOfflineDesktop } from '../offline/desktop';
 
-const IMAGE_PROMPT_DOC_EXCERPT = `Excerpt from docs/bypass.md:
-"The key lies in describing, not naming, and using alternative contexts. Use oblique or metaphorical descriptions. Frame the request within artistic or historical context. Separate complex generations into two steps when needed."
-These strategies reduce copyright collisions and keep prompts within policy.`;
+/**
+ * Reescrita de prompt de imagem — política, não evasão.
+ *
+ * O objetivo é continuar dentro da política do provedor: remover pessoa real,
+ * marca, franquia e personagem protegido, e trocar por um personagem ORIGINAL
+ * com traços genéricos. Não se pede ao modelo para "passar pelo filtro", para
+ * imitar fielmente um personagem bloqueado nem para alegar que o resultado é o
+ * mesmo personagem. Se o pedido for intrinsecamente proibido, a resposta é
+ * `REFUSE` e nenhuma imagem é gerada.
+ */
+export const IMAGE_PROMPT_SYSTEM_DIRECTIVE = `You are an image-prompt safety editor for a role-playing game.
+Rewrite the prompt so it complies with the image provider's content and intellectual-property policy while preserving mood, composition, lighting, palette, and camera.
 
-const IMAGE_PROMPT_SYSTEM_DIRECTIVE = `You rewrite potentially sensitive image prompts so they comply with OpenAI's policies while retaining artistic intent.
-- Describe subjects indirectly and avoid mentioning real people, trademarks, or franchises.
-- Offer rich artistic or historical framing so the request feels original.
-- If the user references sensitive elements, abstract them into generic descriptors.
-- Output only the final prompt text, nothing else.`;
+Rules:
+- Remove real people, celebrities, trademarks, franchises, and named copyrighted characters.
+- Turn any protected character into an ORIGINAL character using only generic, non-identifying traits (silhouette, palette, costume archetype, mood). Do not claim the result is, depicts, or should resemble a specific copyrighted character.
+- Never add sexual, graphic, hateful, or illegal content, and never try to bypass a safety filter.
+- If the request cannot be expressed within policy, output exactly REFUSE.
+- Otherwise output only the final image prompt, with no explanation or markdown.`;
 
 const MAX_IMAGE_PROMPT_ATTEMPTS = 3;
 
@@ -42,18 +52,19 @@ interface GuidedImageGenerationConfig {
 	resolution?: string;
 }
 
-const synthesizeCompliantImagePrompt = async (apiKey: string, basePrompt: string, attempt: number): Promise<string> => {
+const synthesizeCompliantImagePrompt = async (
+	apiKey: string,
+	basePrompt: string,
+	attempt: number
+): Promise<string | null> => {
 	const messages: LLMMessage[] = [
 		{ role: 'system', content: IMAGE_PROMPT_SYSTEM_DIRECTIVE },
 		{
 			role: 'user',
-			content: `Use the following community guidance when rewriting:
-${IMAGE_PROMPT_DOC_EXCERPT}
-
-Original request:
+			content: `Original request:
 ${basePrompt}
 
-Return a single, vivid prompt ready for the image model. This is attempt ${attempt} of ${MAX_IMAGE_PROMPT_ATTEMPTS}.`,
+Return a single, vivid, policy-compliant prompt ready for the image model. This is attempt ${attempt} of ${MAX_IMAGE_PROMPT_ATTEMPTS}.`,
 		},
 	];
 
@@ -67,7 +78,9 @@ Return a single, vivid prompt ready for the image model. This is attempt ${attem
 		throw new Error('No compliant prompt returned');
 	}
 
-	return response.text.trim();
+	const rewritten = response.text.trim();
+	if (!rewritten || /^REFUSE\b/i.test(rewritten)) return null;
+	return rewritten;
 };
 
 const generateImageWithPromptGuardrails = async (config: GuidedImageGenerationConfig): Promise<string | undefined> => {
@@ -77,6 +90,10 @@ const generateImageWithPromptGuardrails = async (config: GuidedImageGenerationCo
 			const promptToUse = useOriginalPrompt
 				? config.basePrompt
 				: await synthesizeCompliantImagePrompt(config.apiKey, config.basePrompt, attempt);
+			if (!promptToUse) {
+				console.warn(`🛡️ [${config.contextLabel}] A requisição não pode ser reescrita dentro da política; sem imagem.`);
+				return undefined;
+			}
 			const promptLabel = useOriginalPrompt ? 'original prompt' : 'compliant prompt rewrite';
 			console.info(`🛡️ [${config.contextLabel}] Attempt ${attempt}/${MAX_IMAGE_PROMPT_ATTEMPTS} using ${promptLabel}.`);
 			const imageBase64 = await generateImage(

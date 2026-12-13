@@ -1,5 +1,12 @@
 # Advanced Techniques Guide: Navigating Constraints in GPT-image-1-mini
 
+> **Atualização de 2026-12-12 — este documento NÃO é usado para evasão.**
+> O pipeline de imagem (`services/ai/imageGeneration.ts`) usa uma diretiva
+> própria, de **política**: remove pessoa real/marca/personagem protegido,
+> propõe um personagem **original** e devolve `REFUSE` quando o pedido não cabe.
+> Nada aqui deve ser aplicado para enganar filtro, imitar personagem bloqueado
+> ou afirmar que o resultado é aquele personagem.
+
 > ## ⚠️ ESCOPO — leia antes de usar este documento
 >
 > **Revisado em 2026-08-06.** Este arquivo foi escrito quando o projeto gerava imagem pelo

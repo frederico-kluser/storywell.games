@@ -38,6 +38,9 @@ import type { AiTask } from '../../constants/models';
 import { ProviderError } from './contracts';
 import type {
 	ChatMessageInput,
+	DecisionProvider,
+	DecisionRequest,
+	DecisionResponse,
 	ImageAspect,
 	ImageProvider,
 	ImageResponse,
@@ -52,6 +55,7 @@ import type {
 } from './contracts';
 import { isFatalForChain } from './http';
 import { opencodeZenProvider } from './opencodeZen';
+import { openRouterDecisionProvider } from './decisions';
 import { openRouterProvider } from './openRouter';
 import { webSpeechProvider } from './webSpeech';
 
@@ -71,6 +75,7 @@ export {
 export { parseJsonResponse, tryParseJsonResponse } from './json';
 export { isInlineSynthesis, transcribeFromMicrophone, WEB_SPEECH_MIME } from './webSpeech';
 export { opencodeZenProvider } from './opencodeZen';
+export { openRouterDecisionProvider } from './decisions';
 export { openRouterProvider } from './openRouter';
 export { webSpeechProvider } from './webSpeech';
 
@@ -162,6 +167,24 @@ export const getSpeechProvider = (credentials: ProviderCredentials): SpeechProvi
 export const getTranscriptionProvider = (credentials: ProviderCredentials): TranscriptionProvider =>
 	hasOpenRouterKey(credentials) ? openRouterProvider : webSpeechProvider;
 
+/**
+ * Provedor de decisão (Liquid d1.3-ultra na Decisions API).
+ *
+ * Não tem fallback de provedor: se a conta não tiver acesso à alpha, o chamador
+ * de `services/ai/decision.ts` trata a falha e usa o caminho de chat existente.
+ */
+export const getDecisionProvider = (credentials: ProviderCredentials): DecisionProvider => {
+	if (hasOpenRouterKey(credentials)) {
+		return openRouterDecisionProvider;
+	}
+	throw new ProviderError({
+		kind: 'invalid_key',
+		message: 'Decisão exige a chave do OpenRouter',
+		provider: PRIMARY_PROVIDER,
+		retryable: false,
+	});
+};
+
 // ---------------------------------------------------------------------------
 // Texto
 // ---------------------------------------------------------------------------
@@ -231,6 +254,15 @@ export const generateTextForTask = async (
 	);
 };
 
+/** Atalho para a Decisions API; mantém credenciais e modelo no registry. */
+export const decide = async (
+	request: DecisionRequest,
+	credentials: ProviderCredentials = resolveCredentials()
+): Promise<DecisionResponse> => {
+	const provider = getDecisionProvider(credentials);
+	return provider.decide(request, credentials);
+};
+
 // ---------------------------------------------------------------------------
 // Imagem
 // ---------------------------------------------------------------------------
@@ -241,7 +273,7 @@ export interface GenerateImageOptions {
 	label?: string;
 	/** Sobrescreve a cadeia padrão; útil em teste. */
 	models?: readonly string[];
-	/** Resolucao ('512' | '1K' | '2K' | '4K'). Ausente = IMAGE_RESOLUTION ('1K'). */
+	/** Resolucao. Ausente = IMAGE_RESOLUTION ('1K'); não usamos 4K. */
 	resolution?: string;
 }
 
@@ -277,12 +309,8 @@ export const generateImage = async (
 			}
 			console.warn(`🖼️ [Providers] modelo de imagem "${model}" falhou; tentando o próximo.`, error);
 			lastError = error;
-			// Só o Gemini Flash aceita 512. Modelos chineses (qwen-image-3,
-			// seedream-4.5, qwen-image-3-pro) só aceitam 1K/2K. Se o primário
-			// falhar com 512, faz fallback para 1K nos modelos seguintes.
-			if (options.resolution === '512') {
-				options.resolution = '1K';
-			}
+			// A cadeia atual é Nano Banana 3 em 1K. Não descer para 4K nem
+			// trocar de resolução silenciosamente: o pedido do dono é barato.
 		}
 	}
 

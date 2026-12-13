@@ -231,7 +231,7 @@ const mapUsage = (usage: ChatCompletionResponse['usage']): TokenUsage | undefine
 	};
 };
 
-export type OpenRouterReasoningField = { effort: ReasoningEffort } | { enabled: false };
+export type OpenRouterReasoningField = { effort: ReasoningEffort | 'max' | 'low' } | { enabled: false };
 
 /** Identifica modelos Google pelo prefixo do OpenRouter. */
 const isGoogleModel = (model: string): boolean => model.startsWith('google/');
@@ -256,13 +256,16 @@ export const buildReasoningField = (effort: ReasoningEffort, model?: string): Op
 		}
 		return { enabled: false };
 	}
-	assertSupportedEffort(effort, model);
-	return { effort };
+	// DeepSeek V4.1 chama o topo de "max"; nosso vocabulário interno usa
+	// "xhigh" para não vazar o nome nativo para o resto do app.
+	const normalized = effort === 'xhigh' ? 'max' : effort;
+	assertSupportedEffort(normalized, model);
+	return { effort: normalized };
 };
 
 /**
  * A fronteira do adapter. A lista de efforts aceitos depende da família do modelo:
- * - DeepSeek V4: `xhigh`, `high`
+ * - DeepSeek V4.1 Flash 1017: `max`, `high`, `low`
  * - Google Gemini Flash: `high`, `medium`, `low`, `minimal`
  *
  * O tipo `ReasoningEffort` já não tem `low` nem `medium`, então o compilador barra

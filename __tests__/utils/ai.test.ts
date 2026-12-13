@@ -10,7 +10,7 @@ const jsonResponse = (status: number, body: unknown): Response =>
 		json: async () => body,
 	}) as unknown as Response;
 
-const CHAT_OK = { model: 'deepseek/deepseek-v4-pro', choices: [{ message: { content: 'ok' } }] };
+const CHAT_OK = { model: 'deepseek/deepseek-v4.1-flash-1017', choices: [{ message: { content: 'ok' } }] };
 
 const bodyOf = (index = 0) => JSON.parse((global.fetch as jest.Mock).mock.calls[index][1].body);
 const urlOf = (index = 0) => (global.fetch as jest.Mock).mock.calls[index][0];
@@ -35,7 +35,7 @@ describe('utils/ai — a fachada depois do pivô para o OpenRouter', () => {
 	 */
 	describe('A1 — a chave do jogador é a do OpenRouter', () => {
 		it('manda o texto para o OpenRouter, não para o OpenCode Zen', async () => {
-			await queryLLM('sk-do-jogador', MESSAGES, { model: 'deepseek/deepseek-v4-pro' });
+			await queryLLM('sk-do-jogador', MESSAGES, { model: 'deepseek/deepseek-v4.1-flash-1017' });
 
 			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/chat/completions');
 		});
@@ -43,13 +43,13 @@ describe('utils/ai — a fachada depois do pivô para o OpenRouter', () => {
 		it('continua no OpenRouter mesmo com uma chave do Zen salva no storage', async () => {
 			localStorage.setItem(CREDENTIAL_STORAGE_KEYS.opencode, 'sk-zen-antiga');
 
-			await queryLLM('sk-do-jogador', MESSAGES, { model: 'deepseek/deepseek-v4-pro' });
+			await queryLLM('sk-do-jogador', MESSAGES, { model: 'deepseek/deepseek-v4.1-flash-1017' });
 
 			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/chat/completions');
 		});
 
 		it('a chave digitada viaja no Authorization da requisição do OpenRouter', async () => {
-			await queryLLM('sk-do-jogador', MESSAGES, { model: 'deepseek/deepseek-v4-pro' });
+			await queryLLM('sk-do-jogador', MESSAGES, { model: 'deepseek/deepseek-v4.1-flash-1017' });
 
 			expect(headersOf(0).Authorization).toBe('Bearer sk-do-jogador');
 		});
@@ -91,14 +91,14 @@ describe('utils/ai — a fachada depois do pivô para o OpenRouter', () => {
 			await queryLLM('sk-do-jogador', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
 
 			expect(urlOf(0)).toBe('https://openrouter.ai/api/v1/chat/completions');
-			expect(bodyOf(0).model).toBe('deepseek/deepseek-v4-pro');
+			expect(bodyOf(0).model).toBe('deepseek/deepseek-v4.1-flash-1017');
 			expect(bodyOf(0).model).not.toMatch(/^gpt-/);
 		});
 
 		it('leva junto o esforço de raciocínio e a temperatura da tarefa', async () => {
 			await queryLLM('sk-do-jogador', MESSAGES, { task: 'gameMaster', responseFormat: 'json' });
 
-			expect(bodyOf(0).reasoning).toEqual({ effort: 'xhigh' });
+			expect(bodyOf(0).reasoning).toEqual({ effort: 'max' });
 			expect(bodyOf(0).temperature).toBe(TASK_MODELS.gameMaster.temperature);
 		});
 
@@ -106,7 +106,7 @@ describe('utils/ai — a fachada depois do pivô para o OpenRouter', () => {
 			await queryLLM('sk-do-jogador', MESSAGES, { task: 'textClassification', responseFormat: 'json' });
 
 			expect(bodyOf(0).reasoning).toEqual({ enabled: false });
-			expect(bodyOf(0).model).toBe('deepseek/deepseek-v4-flash');
+			expect(bodyOf(0).model).toBe('deepseek/deepseek-v4.1-flash-1017');
 		});
 
 		it('temperatura explícita do chamador ainda ganha do registry', async () => {

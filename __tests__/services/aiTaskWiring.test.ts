@@ -255,7 +255,7 @@ describe('A6 — services/ai só fala em tarefas do registry', () => {
 	 * persistente da campanha no tier cosmético: Flash, sem raciocínio.
 	 */
 	describe('o que o jogador lê resolve para o Pro, seja qual for o nome do meio', () => {
-		const PRO = 'deepseek/deepseek-v4-pro';
+		const PRO = 'deepseek/deepseek-v4.1-flash-1017';
 
 		/** As chamadas cuja saída o jogador LÊ ou entre as quais ele ESCOLHE. */
 		const PLAYER_FACING = CALL_SITES.filter(([name]) =>

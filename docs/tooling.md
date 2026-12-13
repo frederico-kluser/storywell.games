@@ -21,8 +21,8 @@ vale é sempre o da tabela de §1.
 
 | Comando                         | O que roda                    | Bloqueia?        | Estado hoje              |
 | ------------------------------- | ----------------------------- | ---------------- | ------------------------ |
-| `npm run build`                 | `vite build`                  | sim              | verde (1888 módulos)     |
-| `npm test`                      | jest                          | sim              | 97 suites/2040/53 ✓      |
+| `npm run build`                 | `vite build`                  | sim              | verde (1890 módulos)     |
+| `npm test`                      | jest                          | sim              | 99 suites/2005/53 ✓      |
 | `npm run test:coverage`         | jest + limiar de cobertura    | sim              | verde                    |
 | `npm run lint`                  | eslint                        | sim              | 0 erros/**101** avisos   |
 | `npm run format:check`          | prettier                      | sim              | verde (**193** arquivos) |
@@ -364,7 +364,7 @@ Duas decisões que merecem registro:
 ### 5.3 Cobertura — a catraca
 
 Medido em 2026-12-12, no commit `7aa70eca`, com
-`npx jest --coverage --coverageReporters=text-summary` (97 suites / 2040 testes):
+`npx jest --coverage --coverageReporters=text-summary` (99 suites / 2005 testes):
 
 | Métrica    | Real na Onda 1 | **Real hoje** | Piso em `jest.config.js` | Folga     |
 | ---------- | -------------- | ------------- | ------------------------ | --------- |
@@ -406,8 +406,8 @@ significa "aquilo que ele olha está certo".
 
 | Gate                            | Mede                                                                      | **Não** mede                                                                                                                                                                                                                                                                                          |
 | ------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run build`                 | Que o bundle compila e as importações resolvem. 1888 módulos.              | Tipo. O Vite/esbuild transpila sem checar tipo; o `typecheck` da aplicação é um gate separado (hoje 0 erros).                                                                                                                                                                                               |
-| `npm test`                      | Comportamento: 2040 asserções e 53 snapshots, em 97 suites.               | **Tipo, também.** O ts-jest roda em modo transpile-only (por causa de `isolatedModules: true`). Prova: `__tests__/components/NarrativeStyleModal.test.tsx` tem 32 erros de tipo e seus testes passam verdes. Antes de `typecheck:test` entrar no CI, tipo de teste não era verificado por ninguém.     |
+| `npm run build`                 | Que o bundle compila e as importações resolvem. 1890 módulos.              | Tipo. O Vite/esbuild transpila sem checar tipo; o `typecheck` da aplicação é um gate separado (hoje 0 erros).                                                                                                                                                                                               |
+| `npm test`                      | Comportamento: 2005 asserções e 53 snapshots, em 99 suites.               | **Tipo, também.** O ts-jest roda em modo transpile-only (por causa de `isolatedModules: true`). Prova: `__tests__/components/NarrativeStyleModal.test.tsx` tem 32 erros de tipo e seus testes passam verdes. Antes de `typecheck:test` entrar no CI, tipo de teste não era verificado por ninguém.     |
 | `npm run test:coverage`         | Que a cobertura global não caiu abaixo do piso.                           | Se os testes _valem alguma coisa_. Cobertura conta linha executada, não asserção feita. Também não mede cobertura por arquivo — um módulo novo sem teste nenhum passa se os outros compensarem. **E hoje o piso está ~31 pontos abaixo do real** (§5.3), então na prática ele não barra nada.           |
 | `npm run lint`                  | Erros (0 hoje) das regras marcadas `error`.                               | As 101 violações em `warn`. Elas **não** reprovam nada — são dívida visível, não gate.                                                                                                                                                                                                                |
 | `npm run format:check`          | Formatação de 193 dos 364 arquivos rastreados, **mais todo arquivo novo**. | Os 80 arquivos de código em quarentena + os 23 Markdown. A garantia real aqui é de fronteira ("não piora"), não de estado ("está formatado").                                                                                                                                                        |

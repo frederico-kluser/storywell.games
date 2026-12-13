@@ -5,97 +5,19 @@
  * Ponto ÚNICO de decisão de modelo. Nenhum outro arquivo deve conter o nome de um
  * modelo em literal.
  *
- * ============================================================================
- * OPENROUTER É O PROVEDOR OBRIGATÓRIO E ÚNICO — DECISÃO LIGADA AO CÓDIGO
- * ============================================================================
- * Texto, imagem, voz e transcrição saem de `https://openrouter.ai/api/v1`,
- * com UMA única chave (`OPENROUTER_API_KEY`, digitada na tela inicial). Isto
- * inverte a decisão anterior do projeto, que usava OpenCode Zen para texto.
+ * ESTADO (2026-12-12):
+ * - texto: `deepseek/deepseek-v4.1-flash-1017` em TODAS as tarefas;
+ * - decisão: `liquid/d1.3-ultra` na Decisions API (não é chat, não gera texto);
+ * - imagem: `google/gemini-nano-banana-3` em 1K, sem 4K.
  *
- * ESTADO REAL: o wiring existe. `services/providers/index.ts` importa
- * `TASK_MODELS`, `IMAGE_MODEL_CHAIN` e `PRIMARY_PROVIDER`; `utils/ai.ts` e
- * `services/ai/*` só falam em TAREFA, e nenhum id de modelo sobrou fora daqui.
- * Os testes de `__tests__/services/providers/taskOverOpenRouter.test.ts`
- * inspecionam o corpo REAL da requisição de cada tarefa.
+ * Raciocínio: o modelo declara `[max, high, low, none]`. O vocabulário interno
+ * continua `xhigh` (traduzido para `max` no adapter) e `minimal` (raciocínio
+ * desligado). `low`/`medium` não fazem parte de `ReasoningEffort` para manter o
+ * tipo fechado e evitar valores inválidos vindos de JavaScript/`as`.
  *
- * O QUE CONTINUA NÃO PROVADO: nada foi executado contra o serviço real com uma
- * chave válida. `scripts/verify-providers.ts` existe para isso e hoje devolve
- * 0 PASS por falta de chave. Sondagem de rota (schema Zod devolvido antes da
- * auth) é real e está citada onde foi usada; ela NÃO é prova de ponta a ponta.
- *
- * OpenCode Zen permanece no código apenas como alternativa OPCIONAL e
- * DESATIVADA (`OPENCODE_ZEN_ENABLED = false`). A flag é OBEDECIDA em
- * `services/providers/index.ts`: com ela em `false` nenhuma chave do Zen
- * consegue desviar o texto, nem que exista no `localStorage`.
- *
- * ============================================================================
- * INTERPRETAÇÃO DO PEDIDO "deepseek v4 pro para tudo"
- * ============================================================================
- * O pedido literal é `deepseek-v4-pro` para tudo. Aplicamos assim:
- *
- * - **Pro é o PADRÃO.** Toda tarefa que o jogador LÊ ou cujo resultado ele
- *   ESCOLHE — o turno do jogo, a criação do mundo, análise de ação, manutenção
- *   de estado, e as opções de ação — usa `deepseek/deepseek-v4-pro`.
- * - **Flash é a EXCEÇÃO**, restrita ao que é INERTE AO JOGADOR: saída que ele
- *   nunca lê como texto, só sente como formato. São CINCO, uma linha cada:
- *     `themeColors`        — devolve hex e nome de fonte; vira CSS, não prosa.
- *     `colorsOnly`         — `themeColors` decomposto; só a metade dos hex.
- *     `fontOnly`           — `themeColors` decomposto; só o nome da fonte.
- *     `textClassification` — rotula um texto num enum fechado; o rótulo é interno.
- *     `keyValidation`      — ping de 1 token só para ver se a chave responde.
- *
- * Essa lista é FECHADA e tem EXATAMENTE cinco itens. `__tests__/constants/
- * modelRegistry.test.ts` compara o conjunto inteiro: acrescentar um sexto nome
- * quebra o teste, e é assim que se percebe que alguém rebaixou uma tarefa que o
- * jogador lê.
- *
- * `actionOptions` NÃO está nessa lista, e essa é uma correção deliberada de uma
- * versão anterior deste arquivo. As opções de ação são o texto que o jogador lê
- * e entre as quais ele escolhe a cada turno: é a superfície que define o jogo.
- * Ela é Pro, com raciocínio LIGADO. Ver `TASK_MODELS.actionOptions`.
- *
- * `playerMessageProcessing` TAMBÉM não está, e pelo mesmo motivo — ver a entrada
- * dele em `TASK_MODELS`. Ele reaproveitava `textClassification` e por isso saía
- * em Flash, com raciocínio desligado e `temperature: 0`; só que o que ele produz
- * é a mensagem do jogador REESCRITA na voz do personagem, que aparece na tela a
- * cada turno. Determinismo total num trabalho de prosa é o defeito, não a
- * economia.
- *
- * Flash custa $0.0882/M in · $0.1764/M out contra $0.435/M · $0.87/M do Pro —
- * 4,9x mais barato — e é a única razão pela qual a exceção existe. Onde o
- * jogador lê a saída, 4,9x é barato demais para valer a perda.
- *
- * ============================================================================
- * RACIOCÍNIO — O QUE O CATÁLOGO REALMENTE ACEITA (sondado em 2026-08-05)
- * ============================================================================
- * `GET /api/v1/models` declara, para `deepseek/deepseek-v4-pro` E para
- * `deepseek/deepseek-v4-flash`:
- *
- *     "reasoning": { "mandatory": false,
- *                    "supported_efforts": ["xhigh", "high"],
- *                    "default_effort": "high" }
- *
- * Ou seja: **`low`, `medium` e `minimal` NÃO são valores aceitos** por este modelo.
- * Só existem `xhigh` e `high`. Como `mandatory` é `false`, o raciocínio pode ser
- * DESLIGADO — e é essa a semântica de `minimal` no nosso contrato.
- *
- * Por isso este registry usa apenas três valores, e todos têm tradução exata:
- *   `xhigh`   → `reasoning_effort: 'xhigh'` (topo real do DeepSeek V4 no OpenRouter)
- *   `high`    → `reasoning_effort: 'high'`  (o default do próprio modelo)
- *   `minimal` → raciocínio DESLIGADO, não uma string de effort
- *
- * A TRADUÇÃO VIVE NO ADAPTER, NÃO AQUI. O adapter DeepSeek deve observar que:
- * - `reasoning_effort` vai na RAIZ do corpo da requisição;   ← PREMISSA, não sondado
- * - `thinking` e `reasoning_effort` são MUTUAMENTE EXCLUSIVOS (mandar os dois dá
- *   400);                                                    ← PREMISSA, não sondado
- * - na API NATIVA da DeepSeek o valor de topo se chama `max`; no OpenRouter o
- *   catálogo declara `xhigh`. Use `DEEPSEEK_NATIVE_EFFORT_ALIAS` para converter
- *   quando/se falar direto com a DeepSeek.                   ← este SIM, sondado
- *
- * Os dois primeiros itens vieram de handoff, NÃO de sondagem: `/chat/completions`
- * autentica antes de validar o corpo, então sem chave válida não há como
- * confirmá-los. O bloco `"reasoning"` acima, esse é sondado e literal. Confirmem
- * os dois no primeiro teste com chave real.
+ * O que NÃO está provado: nenhuma chamada real com chave válida neste ambiente.
+ * `scripts/verify-providers.ts` existe para isso; os testes cobrem o corpo real
+ * da requisição com `fetch` mockado.
  */
 
 import type { ImageAspect, ProviderId, ReasoningEffort } from '../services/providers/contracts';
@@ -112,30 +34,29 @@ export const PRIMARY_PROVIDER: ProviderId = 'openrouter';
  */
 export const OPENCODE_ZEN_ENABLED = false;
 
-/** Modelos de texto no OpenRouter. */
+/**
+ * Modelo de texto do site, decidido pelo dono em 2026-12-12:
+ * `deepseek/deepseek-v4.1-flash-1017`.
+ *
+ * Contexto 1.048.576, saída máxima 393.216, entrada text+image. O modelo
+ * declara `reasoning.supported_efforts = [max, high, low, none]` — o adapter
+ * traduz o nosso vocabulário (`xhigh`→`max`, `minimal`→desligado).
+ *
+ * As três chaves continuam existindo porque o registry e os testes falam
+ * `pro`/`flash`/`geminiFlash`; todas apontam para o MESMO id. Não são tiers.
+ */
 export const TEXT_MODELS = {
-	/** 1.6T params (49B ativados). Máx. 384.000 de saída. $0.435/M in · $0.87/M out. */
-	pro: 'deepseek/deepseek-v4-pro',
-	/** 284B params (13B ativados). Máx. 131.072 de saída. $0.0882/M in · $0.1764/M out. */
-	flash: 'deepseek/deepseek-v4-flash',
-	/**
-	 * Gemini Flash — o modelo com reasoning mais rapido do catalogo.
-	 *
-	 * $0.15/M in · $0.90/M out. Raciocinio OBRIGATORIO (mandatory: true),
-	 * com default medium. Suporta high, medium, low, minimal.
-	 *
-	 * Usado para criacao de mundo (roda UMA vez) e actionOptions (roda a
-	 * CADA turno), onde a latencia domina o custo. O reasoning obrigatorio
-	 * garante opcoes condizentes mesmo no tier Flash.
-	 */
-	geminiFlash: 'google/gemini-3.5-flash',
+	default: 'deepseek/deepseek-v4.1-flash-1017',
+	pro: 'deepseek/deepseek-v4.1-flash-1017',
+	flash: 'deepseek/deepseek-v4.1-flash-1017',
+	geminiFlash: 'deepseek/deepseek-v4.1-flash-1017',
 } as const;
 
 /**
  * Esforços que o DeepSeek V4 realmente aceita, conforme `GET /models`.
  * O adapter deve usar esta lista para NUNCA enviar um valor inválido.
  */
-export const DEEPSEEK_SUPPORTED_EFFORTS = ['high', 'xhigh'] as const;
+export const DEEPSEEK_SUPPORTED_EFFORTS = ['max', 'high', 'low'] as const;
 
 /** O que o modelo usa quando o campo é omitido. */
 export const DEEPSEEK_DEFAULT_EFFORT = 'high';
@@ -160,6 +81,13 @@ export const GEMINI_SUPPORTED_EFFORTS = ['high', 'medium', 'low', 'minimal'] as 
 export const GEMINI_DEFAULT_EFFORT = 'medium';
 
 /**
+ * Modelo de DECISÃO do site (Liquid AI). Não gera texto: roda na Decisions API
+ * (`POST /api/alpha/decisions`) e devolve `noul`/`choice`/`score` com
+ * probabilidade. O motor do jogo continua dono das porcentagens.
+ */
+export const DECISION_MODEL = 'liquid/d1.3-ultra';
+
+/**
  * Modelos de imagem no OpenRouter, em ordem de preferência.
  * O provedor tenta o primeiro e desce a lista quando há falha recuperável.
  *
@@ -170,14 +98,12 @@ export const GEMINI_DEFAULT_EFFORT = 'medium';
  * antes (ver `docs/image-model-selection.md`).
  */
 export const IMAGE_MODEL_CHAIN = [
-	/** Google · ~$0.067/imagem em 1K. Flash = baixa latencia, ~10s. Aceita 512. */
-	'google/gemini-3.1-flash-image',
-	/** Alibaba · $0.030/imagem em 1K **e** em 2K (mesmo preço). 13 aspectos. */
-	'qwen/qwen-image-3',
-	/** ByteDance · $0.040/imagem flat em 1K/2K/4K. 18 aspectos, 14 refs, n até 10. */
-	'bytedance-seed/seedream-4.5',
-	/** Alibaba · $0.040/imagem em 1K. Mesma lista de aspectos do qwen-image-3. */
-	'qwen/qwen-image-3-pro',
+	/**
+	 * Google Nano Banana 3 — geração BARATA em 1K ($0,0336/imagem no padrão;
+	 * ~$0,038–$0,068 com tokens de raciocínio). O dono pediu Nano Banana 3,
+	 * sem 4K: `IMAGE_RESOLUTION` fica em 1K e não há fallback 4K na cadeia.
+	 */
+	'google/gemini-nano-banana-3',
 ] as const;
 
 /**
@@ -204,14 +130,8 @@ export const IMAGE_ASPECT_RATIO: Record<ImageAspect, string> = {
  * enquanto o mesmo corpo com `"1K"` passa da validação e para no `401`. Cada
  * modelo aceita um subconjunto desse enum — via `GET /images/models/{id}/endpoints`:
  *
- *     qwen/qwen-image-3            → ['1K','2K']
- *     bytedance-seed/seedream-4.5  → ['1K','2K','4K']
- *     qwen/qwen-image-3-pro        → ['1K','2K']
- *     google/gemini-3.1-flash-image→ ['512','1K','2K','4K']
- *
- * A INTERSEÇÃO da cadeia é **{1K, 2K}** — não `{1K}`. (Uma versão anterior deste
- * arquivo dizia que `1K` era o único valor comum; era falso, e a justificativa
- * citava o `flash-lite-image`, que é 1K-only mas NÃO está na cadeia.)
+ *     google/gemini-nano-banana-3 → ['1K','2K','4K','8K'] (o modelo é novo;
+ *     a cadeia usa SÓ 1K por decisão de custo do dono)
  *
  * Escolhemos `1K` mesmo assim, e o motivo NÃO é preço — é bytes persistidos:
  *
@@ -226,26 +146,18 @@ export const IMAGE_ASPECT_RATIO: Record<ImageAspect, string> = {
  *   lado; e o fundo de local fica sob um overlay de 85% de opacidade
  *   (`App.tsx`), ou seja, só 15% do sinal chega ao olho.
  *
- * Em preço, 2K seria quase de graça: $0 a mais no primário e no seedream-4.5
- * (preço flat), e só o `qwen-image-3-pro` ($0,040→$0,075) e o Gemini
- * (~$0,067→~$0,101) cobrariam a mais. É o peso no IndexedDB que decide, não a
- * fatura. Ver `docs/image-model-selection.md` para a conta completa.
+ * Em preço, 2K custa $0,0504 e 4K custa $0,113 por imagem no Nano Banana 3 —
+ * o dono pediu explicitamente "gerações baratas, não 4K". 1K é o teto.
  */
 export const IMAGE_RESOLUTION = '1K';
 
 /**
  * Resolucao dedicada para avatares de personagem.
  *
- * O avatar renderiza a 64 CSS px no desktop (`ChatBubble.view.tsx`,
- * `md:h-16 md:h-16`) — 512 px ja e 8x superamostrado por lado, o
- * suficiente para o olho humano. Cada pixel a menos na geracao e
- * latencia economizada, e o Gemini Flash aceita 512 nativamente
- * (`google/gemini-3.1-flash-image` → `['512','1K','2K','4K']`).
- *
- * 512 e a MENOR resolucao do enum sondado da rota
- * `POST /images/generations` — o mesmo enum de `IMAGE_RESOLUTION`.
+ * O Nano Banana 3 começa em 1K; 512 não é uma resolução válida para ele.
+ * Usar 1K no avatar mantém UMA cadeia e uma única resolução paga.
  */
-export const IMAGE_RESOLUTION_AVATAR = '512';
+export const IMAGE_RESOLUTION_AVATAR = '1K';
 
 /**
 	/**

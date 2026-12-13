@@ -1,5 +1,14 @@
 # Escolha do modelo de imagem
 
+> **Revisão de 2026-12-12 (vale sobre o resto do documento):** o dono pediu
+> **gerações baratas do Nano Banana 3, sem 4K**. A cadeia atual em
+> `constants/models.ts` é `['google/gemini-nano-banana-3']`, sempre em **1K**
+> ($0,0336/imagem de saída no padrão; ~$0,038–$0,068 com tokens de raciocínio).
+> As seções históricas abaixo descrevem a escolha anterior (Qwen/Seedream) e
+> ficam como registro; não são o estado atual. O fallback de prompt agora é
+> **política, não evasão**: remove IP/pessoa real e propõe um personagem
+> original; se não couber na política, devolve `REFUSE` e não gera imagem.
+
 _Decidido em 5 de agosto de 2026, a partir do catálogo real do OpenRouter.
 Revisado em 6 de agosto de 2026 após revisão adversarial: a seção de qualidade foi
 reescrita (a citação anterior estava mal atribuída e media um modelo que não está

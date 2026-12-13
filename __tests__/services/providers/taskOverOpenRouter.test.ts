@@ -31,7 +31,7 @@ const jsonResponse = (status: number, body: unknown): Response =>
 		json: async () => body,
 	}) as unknown as Response;
 
-const CHAT_OK = { model: 'deepseek/deepseek-v4-pro', choices: [{ message: { content: '{"ok":true}' } }] };
+const CHAT_OK = { model: 'deepseek/deepseek-v4.1-flash-1017', choices: [{ message: { content: '{"ok":true}' } }] };
 
 const bodyOf = (index = 0) => JSON.parse((global.fetch as jest.Mock).mock.calls[index][1].body);
 const urlOf = (index = 0) => (global.fetch as jest.Mock).mock.calls[index][0];
@@ -39,14 +39,14 @@ const headersOf = (index = 0) => (global.fetch as jest.Mock).mock.calls[index][1
 
 const MESSAGES = [{ role: 'user' as const, content: 'ataco o goblin' }];
 
-const PRO = 'deepseek/deepseek-v4-pro';
-const FLASH = 'deepseek/deepseek-v4-flash';
-const GEMINI_FLASH = 'google/gemini-3.5-flash';
+const PRO = 'deepseek/deepseek-v4.1-flash-1017';
+const FLASH = 'deepseek/deepseek-v4.1-flash-1017';
+const GEMINI_FLASH = 'deepseek/deepseek-v4.1-flash-1017';
 const CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 /** Tarefa → o corpo que deve sair. Escrito à mão, um por um. */
 const EXPECTED: ReadonlyArray<[AiTask, string, unknown]> = [
-	['gameMaster', PRO, { effort: 'xhigh' }],
+	['gameMaster', PRO, { effort: 'max' }],
 	['storyBlueprint', GEMINI_FLASH, { effort: 'high' }],
 	['startingLocation', GEMINI_FLASH, { effort: 'high' }],
 	['playerSheet', GEMINI_FLASH, { effort: 'high' }],
@@ -54,7 +54,7 @@ const EXPECTED: ReadonlyArray<[AiTask, string, unknown]> = [
 	['openingNarration', GEMINI_FLASH, { effort: 'high' }],
 	['questHooks', GEMINI_FLASH, { effort: 'high' }],
 	['gridSeed', GEMINI_FLASH, { effort: 'high' }],
-	['universeContext', PRO, { effort: 'xhigh' }],
+	['universeContext', PRO, { effort: 'max' }],
 	['customActionAnalysis', PRO, { effort: 'high' }],
 	['heavyContext', PRO, { effort: 'high' }],
 	['gridUpdate', PRO, { effort: 'high' }],
@@ -124,7 +124,7 @@ describe('tarefa → OpenRouter, com a chave que o app realmente tem', () => {
 
 			const body = bodyOf(0);
 			expect(body.model).toBe(PRO);
-			expect(body.reasoning).toEqual({ effort: 'xhigh' });
+			expect(body.reasoning).toEqual({ effort: 'max' });
 			expect(body.reasoning_effort).toBeUndefined();
 			expect(body.temperature).toBe(0.6);
 			expect(body.response_format).toEqual({ type: 'json_object' });
@@ -170,7 +170,7 @@ describe('tarefa → OpenRouter, com a chave que o app realmente tem', () => {
 
 			expect(urlOf(0)).toBe(CHAT_URL);
 			expect(bodyOf(0).model).toBe(PRO);
-			expect(bodyOf(0).reasoning).toEqual({ effort: 'xhigh' });
+			expect(bodyOf(0).reasoning).toEqual({ effort: 'max' });
 		});
 
 		it('queryLLM com task=playerMessageProcessing sai no Pro, não em Flash', async () => {

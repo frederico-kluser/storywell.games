@@ -5,6 +5,8 @@ Contexto para o Claude Code trabalhar neste repositório. Leia também
 
 **Estado:** 2026-12-12 · branch `main` · app web (OpenRouter BYOK) + edição
 desktop offline (Electron + LFM3-1.7B + d1-2B).
+**Modelos do site:** texto `deepseek/deepseek-v4.1-flash-1017`; decisão
+`liquid/d1.3-ultra` (Decisions API); imagem `google/gemini-nano-banana-3` em 1K.
 
 ---
 
@@ -60,10 +62,26 @@ porcentagem, degrau ou número de regra vir da LLM.
 - App integrado por `isOfflineDesktop()` em `utils/ai.ts`, `services/ai/init.ts`,
   `services/ai/turn.ts`, `services/ai/theme.ts`, `services/ai/playerInput.ts`,
   `services/ai/imageGeneration.ts`, `hooks/useGameEngine.ts` e `types.ts`.
-- Import dinâmico do offline mantém o bundle web em 604,69 kB; onboarding
+- Import dinâmico do offline mantém o bundle web em 611,97 kB; onboarding
   determinístico de 6 perguntas; `jsonrepair` para JSON do LFM3.
-- Evidências: 97 suítes/2040 testes/53 snapshots, 0 erros de tipo, 0 erros de
-  ESLint, cobertura 78,33%/64,39%, E2E de turno (`CICLO: 2`) e de criação.
+- Evidências: 99 suítes/2005 testes/53 snapshots, 0 erros de tipo, 0 erros de
+  ESLint, cobertura 78,44%/64,22%, E2E de turno (`CICLO: 2`) e de criação.
+
+### Site (modelos, decisão e imagem)
+
+- **Texto**: todas as tarefas do registry usam
+  `deepseek/deepseek-v4.1-flash-1017`; `xhigh` vira `max` no adapter e
+  `minimal` desliga o raciocínio.
+- **Decisão**: cliente em `services/providers/decisions.ts` e mapeamento em
+  `services/ai/decision.ts`; `liquid/d1.3-ultra` responde `choice`/`score` para
+  veredito e dificuldade. Opções usam um lote `score`; ação digitada usa
+  veredito+dificuldade; falha da alpha cai no chat existente.
+- **Imagem**: Nano Banana 3 em 1K (`IMAGE_MODEL_CHAIN` e resoluções em
+  `constants/models.ts`), sem 4K. O fallback de prompt é **política, não
+  evasão**: remove IP/pessoa real e propõe personagem original; se não couber,
+  `REFUSE`. Não alegar que a arte é o personagem bloqueado.
+- **Deploy**: push na `main` atualiza GitHub Pages e Vercel
+  (`storywell-games.vercel.app`); `vercel.json` fixa Vite/build/dist.
 
 ### Documentação/estado
 
@@ -88,6 +106,8 @@ Lista priorizada no `README.md#o-que-falta-ser-feito`; resumo:
 6. Migração/versionamento de `offlineNarrative` em saves antigos.
 7. CI offline e E2E noturno; revisar segurança do preload/IPC e licenças.
 8. Dívida web: 97 erros de `typecheck:test`, cobertura e gates ausentes.
+9. Validar o d1.3-ultra alpha com chave real; decidir o domínio canônico entre
+   GitHub Pages e Vercel.
 
 ---
 

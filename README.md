@@ -94,6 +94,20 @@ principal.
 
 ---
 
+## Deploy do site
+
+- **GitHub Pages:** `www.storywell.games` é publicado pelo workflow
+  `.github/workflows/deploy-pages.yml` a cada push na `main` (hoje responde com
+  `Server: GitHub.com`).
+- **Vercel:** o projeto `storywell-games.vercel.app` também acompanha a `main`
+  pelo Git; `vercel.json` fixa framework Vite, build `npm run build` e saída
+  `dist`. O domínio `storywell.games` ainda aponta para o Pages — unificar o
+  domínio canônico é uma pendência registrada em “O que falta ser feito”.
+- A CLI da Vercel nesta máquina está **deslogada**; o deploy validado é o
+  automático por push, não um `vercel deploy` manual.
+
+---
+
 ## Storybook: o catálogo da interface
 
 O app tem um Storybook próprio, com **42 componentes**, **199 stories** e **49 páginas de
@@ -196,9 +210,9 @@ outras línguas usam o roteiro em inglês).
   aleatória por spawn, CSP local, modelos verificados por sha256 e engine local.
 - **E2E Playwright** do turno (`CICLO: 2`) e da criação completa, com fixture
   versionada em `offline/scripts/fixtures/`.
-- **Medições desta rodada**: 97 suítes/2040 testes/53 snapshots, 0 erros de tipo
-  (app, node, storybook e offline), 0 erros de ESLint, build web de 1888 módulos,
-  cobertura 78,33% statements/64,39% branches.
+- **Medições desta rodada**: 99 suítes/2005 testes/53 snapshots, 0 erros de tipo
+  (app, node, storybook e offline), 0 erros de ESLint, build web de 1890 módulos,
+  cobertura 78,44% statements/64,22% branches.
 
 ---
 
@@ -246,15 +260,17 @@ responde com modelo, esforço de raciocínio, temperatura e formato.
 
 | Capacidade   | Modelo                                                                          |
 | ------------ | ------------------------------------------------------------------------------- |
-| Texto (padrão) | `deepseek/deepseek-v4-pro` — tudo que o jogador **lê** ou entre o que **escolhe** |
-| Texto (exceção) | `deepseek/deepseek-v4-flash` — só as 5 tarefas inertes ao jogador (paleta, fonte, classificação interna, ping de chave) |
-| Imagem       | `qwen/qwen-image-3` → `bytedance-seed/seedream-4.5` → `qwen/qwen-image-3-pro` → `google/gemini-3.1-flash-image` |
+| Texto        | `deepseek/deepseek-v4.1-flash-1017` — **todas** as tarefas de LLM (não há mais tier Pro/Flash) |
+| Decisão      | `liquid/d1.3-ultra` via **Decisions API** (`noul`/`choice`/`score`); escolhe dificuldade e veredito, o motor calcula as chances |
+| Imagem       | `google/gemini-nano-banana-3` **somente em 1K** (Nano Banana 3 barato; sem 2K/4K) |
 | Voz          | `openai/gpt-audio-mini` → `openai/gpt-audio`                                     |
 | Transcrição  | `openai/gpt-audio-mini`, reserva `google/gemini-3.5-flash-lite`                  |
 
-A cadeia de imagem é **chinesa por custo-benefício** ($0,030–0,040 por imagem), com um disjuntor
-não-chinês no fim para sobreviver a uma queda que atinja Alibaba e ByteDance ao mesmo tempo. A conta
-completa, com benchmark e preço, está em [`docs/image-model-selection.md`](docs/image-model-selection.md).
+A decisão é enriquecimento: se a chave/conta não tiver a alpha Decisions, o app cai no caminho de
+chat existente sem quebrar o turno. A imagem usa **uma** resolução paga (1K), a pedido do dono, e o
+fallback de prompt reescreve para um personagem **original** quando o pedido colide com política/IP —
+nunca alega que o resultado é o personagem bloqueado. A conta de imagem está em
+[`docs/image-model-selection.md`](docs/image-model-selection.md).
 
 **OpenCode Zen** continua no código como alternativa de texto, mas está **desligado**
 (`OPENCODE_ZEN_ENABLED = false`), e o roteador obedece à flag.
@@ -337,9 +353,9 @@ Medido em **2026-12-12**, no commit `7aa70eca` (base do lote de correções):
 
 | Comando                                    | Resultado                                     |
 | ------------------------------------------ | --------------------------------------------- |
-| `npm run build`                            | ✅ 1888 módulos transformados                  |
-| `npm test`                                 | ✅ 97 suítes · 2040 testes · 53 snapshots      |
-| `npm run test:coverage`                    | ✅ 78,33% statements · 64,39% branches         |
+| `npm run build`                            | ✅ 1890 módulos transformados                  |
+| `npm test`                                 | ✅ 99 suítes · 2005 testes · 53 snapshots      |
+| `npm run test:coverage`                    | ✅ 78,44% statements · 64,22% branches         |
 | `npm run lint`                             | ✅ 0 erros · 101 avisos                        |
 | `npm run format:check`                     | ✅                                             |
 | `npm run validate:translations`            | ✅                                             |
@@ -362,7 +378,9 @@ Registradas aqui porque escondê-las é pior do que tê-las.
    desenvolvimento; `npx tsx scripts/verify-providers.ts` devolve hoje **0 PASS · 4 FAIL · 2 SKIP**
    (as falhas são `401 invalid_key`). O que **está** provado é o que o app **manda** — rota, id de
    modelo, corpo e cabeçalho — por sondagem de rota e por testes com `fetch` mockado que inspecionam
-   a requisição real. A ida e a volta com um modelo respondendo, não.
+   a requisição real. A ida e a volta com um modelo respondendo, não. O mesmo vale para a Decisions
+   API alpha do `liquid/d1.3-ultra`: há cliente, fallback e teste de corpo, mas nenhuma chamada real
+   com chave nesta máquina.
 2. **A direção de tom emocional do TTS não é aplicada.** `POST /audio/speech` do OpenRouter aceita
    `model`, `input`, `voice`, `response_format` e `speed` — e nada mais. O jogo monta uma direção de
    tom por NPC e ela **não chega ao modelo**; o adapter a descarta em voz alta (`console.warn` +
@@ -372,9 +390,9 @@ Registradas aqui porque escondê-las é pior do que tê-las.
    `minimax/speech-2.8-*`) — que **não foram avaliados**, porque a base de cobrança é outra (token de
    texto de entrada contra token de áudio de saída) e faltou o dado para fechar a comparação. Fica em
    aberto.
-4. **Os modelos de imagem chineses são ~5% piores em benchmark.** Qwen-Image-Bench:
-   `seedream-4.5` = **56,78** contra **59,82** do Nano Banana 2. A troca foi feita pelo custo
-   2,2–3,4× menor, e é declarada, não escondida.
+4. **A imagem agora é Nano Banana 3 em 1K**, por decisão de custo do dono. O
+   fallback de prompt remove IP/pessoa real e propõe um personagem **original**;
+   não tenta enganar o filtro nem alegar que a arte é o personagem bloqueado.
 5. **A chave é gravada sob o nome legado `infinitum_api_key`**, embora a leitura prefira
    `storywell_openrouter_key` — nada no app escreve na chave nova. Ver a nota na seção da chave.
 6. **0 erros de tipo na aplicação e 97 nos testes**, medidos e visíveis no CI — o da aplicação é
@@ -426,13 +444,24 @@ frentes, em ordem de impacto.
 
 ### Web / qualidade
 
+- [ ] **Validar o d1.3-ultra em produção**: a Decisions API é alpha e exige
+  acesso na conta; o caminho tem fallback para chat, mas falta medir latência,
+  concordância com o motor e custo com uma chave real.
+- [ ] **Domínio do site**: `www.storywell.games` hoje é servido pelo GitHub Pages
+  (`Server: GitHub.com`) e o projeto Vercel responde em
+  `storywell-games.vercel.app`; decidir qual deve receber o domínio canônico e
+  configurar o DNS/redirect. O push na `main` alimenta os dois deploys.
+- [ ] **Fallback de imagem sob política**: o prompt é reescrito para um
+  personagem original quando há colisão de IP; falta um teste de aceitação com
+  a API real e uma mensagem na UI explicando que a arte é uma reinterpretação,
+  não o personagem bloqueado.
 - [ ] **97 erros de `typecheck:test`** seguem não bloqueantes; zerar por arquivo
   (NarrativeStyleModal 32, SettingsModal 26, systemPrompts 8, db 7, types 7).
 - [ ] **Storybook de estados de rede**: opções, cores e áudio reais ainda só
   aparecem no estado inicial/desabilitado (ver Limitações #7).
 - [ ] **Gates ausentes**: acessibilidade, tamanho de bundle, licenças, `npm audit`
   e performance (ver Limitações #8).
-- [ ] **Cobertura**: 78,33% statements/64,39% branches; definir metas por pasta e
+- [ ] **Cobertura**: 78,44% statements/64,22% branches; definir metas por pasta e
   incluir `services/offline` no relatório de forma explícita.
 
 ---
