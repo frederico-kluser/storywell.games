@@ -361,7 +361,7 @@ Medido em **2026-12-12**, no commit `7aa70eca` (base do lote de correções):
 | `npm run validate:translations`            | ✅                                             |
 | `npx tsc -p tsconfig.node.json --noEmit`   | ✅ 0 erros                                     |
 | `npx tsc -p tsconfig.json --noEmit`        | ✅ 0 erros (bloqueante desde 2026-12-12)       |
-| `npx tsc -p tsconfig.test.json --noEmit`   | ⚠️ 97 erros (não bloqueante, medidos)          |
+| `npx tsc -p tsconfig.test.json --noEmit`   | ⚠️ 98 erros (não bloqueante, medidos)          |
 | `npm run typecheck:storybook`              | ✅ 0 erros                                     |
 | `npm run build-storybook`                  | ✅ 199 stories · 49 docs                       |
 
@@ -455,7 +455,7 @@ frentes, em ordem de impacto.
   personagem original quando há colisão de IP; falta um teste de aceitação com
   a API real e uma mensagem na UI explicando que a arte é uma reinterpretação,
   não o personagem bloqueado.
-- [ ] **97 erros de `typecheck:test`** seguem não bloqueantes; zerar por arquivo
+- [ ] **98 erros de `typecheck:test`** seguem não bloqueantes; zerar por arquivo
   (NarrativeStyleModal 32, SettingsModal 26, systemPrompts 8, db 7, types 7).
 - [ ] **Storybook de estados de rede**: opções, cores e áudio reais ainda só
   aparecem no estado inicial/desabilitado (ver Limitações #7).
@@ -512,3 +512,4 @@ Estilo e nomenclatura: [`docs/coding-standards.md`](docs/coding-standards.md).
 ---
 
 *Licença: ver [`LICENSE`](LICENSE). Última revisão deste README: 2026-12-12.*
+

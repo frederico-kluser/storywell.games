@@ -29,7 +29,7 @@ vale é sempre o da tabela de §1.
 | `npm run validate:translations` | script próprio                | sim              | verde                    |
 | `npm run typecheck:node`        | `tsc -p tsconfig.node.json`   | sim              | 0 erros                  |
 | `npm run typecheck`             | `tsc -p tsconfig.json`        | **sim**          | **0 erros**              |
-| `npm run typecheck:test`        | `tsc -p tsconfig.test.json`   | **não**          | **97 erros**             |
+| `npm run typecheck:test`        | `tsc -p tsconfig.test.json`   | **não**          | **98 erros**             |
 | `npm run typecheck:strict`      | `tsc -p tsconfig.strict.json` | não (só medição) | **32 erros**             |
 | `npm run typecheck:storybook`   | `tsc -p tsconfig.storybook.json` | sim          | 0 erros                  |
 
@@ -106,9 +106,9 @@ e o Storybook. Nenhum era cosmético:
 **Histórico:** `utils/inventory.ts` caiu 15 → 0 (BUG-004); `TutorialModal` 3 → 0 e
 `useThemeColors` 3 → 0 desde a Onda 1.
 
-### 3.2 Testes — `npm run typecheck:test` — **97 erros**
+### 3.2 Testes — `npm run typecheck:test` — **98 erros**
 
-Com a aplicação zerada, os 97 erros são todos dos próprios testes:
+Com a aplicação zerada, os 98 erros são todos dos próprios testes:
 
 ```bash
 # contagem total (Linux/macOS)
@@ -552,3 +552,4 @@ diretório `.git`, que numa worktree é **compartilhado** com o repositório pri
 > diretório de instalação: cria uma pasta `--version/` e reescreve
 > `core.hooksPath=--version/_`. Para saber a versão:
 > `node -p "require('./node_modules/husky/package.json').version"`.
+

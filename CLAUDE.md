@@ -105,7 +105,7 @@ Lista priorizada no `README.md#o-que-falta-ser-feito`; resumo:
 5. Calibrar d1/reparos e latência/streaming (6–10 s por turno).
 6. Migração/versionamento de `offlineNarrative` em saves antigos.
 7. CI offline e E2E noturno; revisar segurança do preload/IPC e licenças.
-8. Dívida web: 97 erros de `typecheck:test`, cobertura e gates ausentes.
+8. Dívida web: 98 erros de `typecheck:test`, cobertura e gates ausentes.
 9. Validar o d1.3-ultra alpha com chave real; decidir o domínio canônico entre
    GitHub Pages e Vercel.
 
@@ -126,3 +126,4 @@ $COALA doctor
 
 A memória é ponto de entrada; código e documentos são a verdade. Não grave
 segredos nem estado volátil.
+
